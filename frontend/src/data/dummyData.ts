@@ -3,12 +3,11 @@ import type {
   AjuanSuratTugas,
   PresensiItem,
   RekapPresensiPribadi,
-  LokasiPenugasanPegawai,
 } from '@/types';
 
-export const PEGAWAI_STORAGE_KEY = 'sim_penugasan_pegawai_list';
+const PEGAWAI_STORAGE_KEY = 'sim_penugasan_pegawai_list';
 
-export const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
+const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
   {
     id: 'peg-01',
     nama: 'Taryadi',
@@ -18,7 +17,6 @@ export const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
     pangkatGolongan: 'Penata Muda / III/a',
     telepon: '081234567890',
     email: 'taryadi@pemda.go.id',
-    fotoAvatar: `${import.meta.env.BASE_URL}pp-navbar-2.jpg`,
     username: 'taryadi',
     password: 'password123',
     role: 'SUPER_ADMIN',
@@ -32,7 +30,6 @@ export const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
     pangkatGolongan: 'Penata / III/c',
     telepon: '081234567891',
     email: 'admin@pemda.go.id',
-    fotoAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150',
     username: 'admin',
     password: 'password123',
     role: 'ADMIN',
@@ -46,7 +43,6 @@ export const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
     pangkatGolongan: 'Pembina / IV/a',
     telepon: '081322334455',
     email: 'anita.purnamasari@pemda.go.id',
-    fotoAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150',
     username: 'anita.purnamasari',
     password: 'password123',
     role: 'APPROVAL',
@@ -60,7 +56,6 @@ export const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
     pangkatGolongan: 'Penata Tingkat I / III/d',
     telepon: '081298765432',
     email: 'mulyadi@pemda.go.id',
-    fotoAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150',
     username: 'mulyadi',
     password: 'password123',
     role: 'APPROVAL',
@@ -74,7 +69,6 @@ export const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
     pangkatGolongan: 'Penata / III/c',
     telepon: '081211223344',
     email: 'rahmat.hidayat@pemda.go.id',
-    fotoAvatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=150',
     username: 'rahmat.hidayat',
     password: 'password123',
     role: 'ADMIN',
@@ -88,7 +82,6 @@ export const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
     pangkatGolongan: 'Penata Muda Tingkat I / III/b',
     telepon: '081399887766',
     email: 'siti.nurhaliza@pemda.go.id',
-    fotoAvatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150',
     username: 'siti.nurhaliza',
     password: 'password123',
     role: 'USER',
@@ -102,7 +95,6 @@ export const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
     pangkatGolongan: 'Penata Muda / III/a',
     telepon: '081244556677',
     email: 'budi.santoso@pemda.go.id',
-    fotoAvatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=150',
     username: 'budi.santoso',
     password: 'password123',
     role: 'USER',
@@ -116,7 +108,6 @@ export const DEFAULT_PEGAWAI_LIST: Pegawai[] = [
     pangkatGolongan: 'Pengatur / II/c',
     telepon: '081355667788',
     email: 'pegawai@pemda.go.id',
-    fotoAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150',
     username: 'pegawai',
     password: 'password123',
     role: 'USER',
@@ -184,14 +175,8 @@ export const dummyPresensiPribadi: RekapPresensiPribadi = {
   },
 };
 
-// Data Sampel Riwayat Presensi Pribadi (Dikosongkan)
-export const dummyRiwayatPresensiPribadi: PresensiItem[] = [];
-
 // Data Sampel Presensi Pegawai Lain (Dikosongkan)
 export const dummyPresensiPegawaiLain: PresensiItem[] = [];
-
-// Data Sampel Lokasi Penugasan Pegawai (Dikosongkan)
-export const dummyLokasiPenugasan: LokasiPenugasanPegawai[] = [];
 
 // Helper Warna per Unit Kerja
 export const UNIT_COLORS: Record<string, { bg: string; text: string; border: string; hex: string }> = {

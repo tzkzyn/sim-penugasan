@@ -6,6 +6,7 @@ import type {
 import { usePenugasan } from '@/context/PenugasanContext';
 import { useAuth } from '@/hooks/useAuth';
 import { A4WordEditorCanvas } from '@/components/ui/A4WordEditorCanvas';
+import { formatLocalTimestamp } from '@/utils/formatter';
 import {
   downloadFileUrl,
   readFileAsDataUrl,
@@ -55,6 +56,11 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
   const [draftHtml, setDraftHtml] = useState(() => currentSurat.dokumenDraftText || '');
   const [editedNomorSurat, setEditedNomorSurat] = useState(() => currentSurat.nomorSurat);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'warning'; text: string } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const canEditSurat = ['SUPER_ADMIN', 'ADMIN', 'APPROVAL'].includes(
+    (user?.role || '').toUpperCase(),
+  );
 
   const modalAllowedRole: SignatureRole =
     showApprovalActions || user?.role?.toUpperCase() === 'APPROVAL' ? 'approval' : 'user';
@@ -107,7 +113,7 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
   const handleUploadPerbaikan = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
     e.target.value = '';
-    if (!selectedFile) return;
+    if (!selectedFile || isSubmitting) return;
 
     const validationError = validateDocumentFile(selectedFile);
     if (validationError) {
@@ -115,6 +121,7 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
       return;
     }
 
+    setIsSubmitting(true);
     try {
       const dataUrl = await readFileAsDataUrl(selectedFile);
       await updateTask(currentSurat.id, {
@@ -130,26 +137,40 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
         type: 'warning',
         text: err instanceof Error ? err.message : 'Gagal membaca file perbaikan.',
       });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleSaveChanges = async () => {
+    if (isSubmitting) return;
     const cleanHtml = getLatestHtml();
     const finalNomor = editedNomorSurat.trim() || currentSurat.nomorSurat;
-    await updateTask(currentSurat.id, {
-      nomorSurat: finalNomor,
-      dokumenDraftText: cleanHtml,
-    });
-    setFeedback({
-      type: 'success',
-      text: 'Perubahan nomor surat & naskah pada kertas A4 berhasil disimpan ke sistem!',
-    });
+    setIsSubmitting(true);
+    try {
+      await updateTask(currentSurat.id, {
+        nomorSurat: finalNomor,
+        dokumenDraftText: cleanHtml,
+      });
+      setFeedback({
+        type: 'success',
+        text: 'Perubahan nomor surat & naskah pada kertas A4 berhasil disimpan ke sistem!',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'warning',
+        text: err instanceof Error ? err.message : 'Gagal menyimpan perubahan surat ke server.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSaveAndResend = async () => {
+    if (isSubmitting) return;
     const cleanHtml = getLatestHtml();
     const finalNomor = editedNomorSurat.trim() || currentSurat.nomorSurat;
-    const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 16);
+    const timestamp = formatLocalTimestamp();
     const nextWorkflow: WorkflowStep[] = [
       ...(currentSurat.workflow || []),
       {
@@ -160,39 +181,69 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
         status: 'COMPLETED',
         catatan: `Surat diperbarui (Nomor: ${finalNomor}) dan dikirim ulang untuk persetujuan.`,
       },
+      {
+        stage: 'PERSETUJUAN_PIMPINAN',
+        label: 'Persetujuan Pimpinan',
+        actor: 'Pimpinan',
+        status: 'IN_PROGRESS',
+        catatan: 'Menunggu peninjauan ulang pimpinan.',
+      },
     ];
 
-    await updateTask(currentSurat.id, {
-      nomorSurat: finalNomor,
-      dokumenDraftText: cleanHtml,
-      alasanPenolakan: undefined,
-      status: 'DRAFT',
-      workflow: nextWorkflow,
-    });
-    setFeedback({
-      type: 'success',
-      text: `Surat Tugas (${finalNomor}) berhasil disimpan dan dikirim kembali ke antrian persetujuan!`,
-    });
+    setIsSubmitting(true);
+    try {
+      await updateTask(currentSurat.id, {
+        nomorSurat: finalNomor,
+        dokumenDraftText: cleanHtml,
+        alasanPenolakan: '',
+        status: 'PERSETUJUAN_PIMPINAN',
+        workflow: nextWorkflow,
+      });
+      setFeedback({
+        type: 'success',
+        text: `Surat Tugas (${finalNomor}) berhasil disimpan dan dikirim kembali ke antrian persetujuan!`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'warning',
+        text: err instanceof Error ? err.message : 'Gagal mengirim ulang surat ke server.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSaveAndApprove = async () => {
+    if (isSubmitting) return;
     const cleanHtml = getLatestHtml();
+    const finalNomor = editedNomorSurat.trim() || currentSurat.nomorSurat;
 
     const updatedWorkflow: WorkflowStep[] = (currentSurat.workflow || []).map((w) => ({
       ...w,
       status: 'COMPLETED',
-      tanggal: w.tanggal || new Date().toISOString().replace('T', ' ').substring(0, 16),
+      tanggal: w.tanggal || formatLocalTimestamp(),
     }));
 
-    await updateTask(currentSurat.id, {
-      dokumenDraftText: cleanHtml,
-      status: 'SURAT_TERBIT',
-      workflow: updatedWorkflow,
-    });
-    setFeedback({
-      type: 'success',
-      text: 'Naskah kertas A4 disimpan & Surat Tugas resmi disetujui (SURAT TERBIT)! Siap dicetak.',
-    });
+    setIsSubmitting(true);
+    try {
+      await updateTask(currentSurat.id, {
+        nomorSurat: finalNomor,
+        dokumenDraftText: cleanHtml,
+        status: 'SURAT_TERBIT',
+        workflow: updatedWorkflow,
+      });
+      setFeedback({
+        type: 'success',
+        text: 'Naskah kertas A4 disimpan & Surat Tugas resmi disetujui (SURAT TERBIT)! Siap dicetak.',
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'warning',
+        text: err instanceof Error ? err.message : 'Persetujuan surat tugas ditolak oleh server.',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -216,27 +267,36 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleSaveChanges}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" /> Simpan Perubahan
-            </button>
+            {canEditSurat && (
+              <>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={handleSaveChanges}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <Save className="w-3.5 h-3.5" /> Simpan Perubahan
+                </button>
 
-            <button
-              type="button"
-              onClick={handleSaveAndResend}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#5D87FF] hover:bg-[#4A75F2] text-white rounded-lg text-xs font-semibold shadow-xs transition cursor-pointer"
-            >
-              <Send className="w-3.5 h-3.5" /> Simpan &amp; Kirim Kembali
-            </button>
+                {currentSurat.status !== 'SURAT_TERBIT' && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={handleSaveAndResend}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#5D87FF] hover:bg-[#4A75F2] text-white rounded-lg text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    <Send className="w-3.5 h-3.5" /> Simpan &amp; Kirim Kembali
+                  </button>
+                )}
+              </>
+            )}
 
-            {showApprovalActions && currentSurat.status !== 'SURAT_TERBIT' && (
+            {canEditSurat && showApprovalActions && currentSurat.status !== 'SURAT_TERBIT' && (
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={handleSaveAndApprove}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" /> Setujui &amp; Terbitkan SPT
               </button>
@@ -261,32 +321,43 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
             <label htmlFor="modal-edit-nomor-surat" className="text-xs font-semibold text-slate-600">
               Nomor Surat:
             </label>
-            <input
-              id="modal-edit-nomor-surat"
-              type="text"
-              value={editedNomorSurat}
-              onChange={(e) => handleNomorSuratChange(e.target.value)}
-              placeholder="Contoh: 094/125/DISKOMINFO/2026"
-              className="w-60 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-semibold text-slate-800 focus:border-[#5D87FF] focus:outline-none focus:ring-2 focus:ring-[#5D87FF]/15"
-            />
+            {canEditSurat ? (
+              <input
+                id="modal-edit-nomor-surat"
+                type="text"
+                value={editedNomorSurat}
+                onChange={(e) => handleNomorSuratChange(e.target.value)}
+                placeholder="Contoh: 094/125/DISKOMINFO/2026"
+                className="w-60 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-semibold text-slate-800 focus:border-[#5D87FF] focus:outline-none focus:ring-2 focus:ring-[#5D87FF]/15"
+              />
+            ) : (
+              <span className="font-mono text-xs font-semibold text-slate-800">
+                {currentSurat.nomorSurat || '-'}
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={uploadPerbaikanInputRef}
-              type="file"
-              accept=".pdf,.doc,.docx"
-              onChange={handleUploadPerbaikan}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => uploadPerbaikanInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#5D87FF]/25 bg-[#ECF2FF] px-3 py-1.5 text-xs font-semibold text-[#5D87FF] hover:bg-blue-100 transition cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              {currentSurat.filePerbaikanUrl ? 'Ganti File Perbaikan (Word/PDF)' : 'Upload File Perbaikan (Word/PDF)'}
-            </button>
+            {canEditSurat && (
+              <>
+                <input
+                  ref={uploadPerbaikanInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  onChange={handleUploadPerbaikan}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => uploadPerbaikanInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#5D87FF]/25 bg-[#ECF2FF] px-3 py-1.5 text-xs font-semibold text-[#5D87FF] hover:bg-blue-100 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  {currentSurat.filePerbaikanUrl ? 'Ganti File Perbaikan (Word/PDF)' : 'Upload File Perbaikan (Word/PDF)'}
+                </button>
+              </>
+            )}
             {currentSurat.filePerbaikanUrl && (
               <button
                 type="button"
@@ -344,7 +415,8 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
           onChangeHtml={setDraftHtml}
           autoSyncFromData={false}
           maxHeightClass="max-h-none"
-          showSyncButton={true}
+          showSyncButton={canEditSurat}
+          readOnly={!canEditSurat}
           editorRef={canvasEditorRef}
           signerDefaultName={currentSurat.pengaju?.nama || user?.nama}
           defaultSignatureRole={modalAllowedRole}

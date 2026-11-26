@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { UNIT_COLORS } from '@/data/dummyData';
 import type { LokasiPenugasanPegawai } from '@/types';
+import { isSafeFileUrl } from '@/utils/penugasanHelpers';
+import { escapeHtml } from '@/utils/suratHtmlHelpers';
+import { getInitials, sanitizeCustomAvatar } from '@/utils/formatter';
 
 interface PenugasanMapProps {
   locations: LokasiPenugasanPegawai[];
@@ -156,13 +159,30 @@ export const PenugasanMap = ({
         return; // Skip marker jika pegawai tidak valid
       }
 
+      const customAvatar = sanitizeCustomAvatar(loc.pegawai.fotoAvatar);
+      const safeAvatar = customAvatar && isSafeFileUrl(customAvatar) ? customAvatar : undefined;
+      const safeNama = escapeHtml(loc.pegawai.nama);
+      const safeInitials = escapeHtml(getInitials(loc.pegawai.nama));
+      const avatarHtml = safeAvatar
+        ? `<img src="${escapeHtml(safeAvatar)}" alt="${safeNama}" class="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0" />`
+        : `<div class="w-10 h-10 rounded-full flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-200 text-xs font-bold shrink-0">${safeInitials}</div>`;
+      const safeNip = escapeHtml(loc.pegawai.nip);
+      const safeUnit = escapeHtml(loc.unitKerja);
+      const safeNomor = escapeHtml(loc.nomorSurat);
+      const safePerihal = escapeHtml(loc.perihal);
+      const safeLokasi = escapeHtml(loc.lokasi);
+      const safeMulai = escapeHtml(loc.tanggalMulai);
+      const safeSelesai = escapeHtml(loc.tanggalSelesai);
+      const safeStatus = escapeHtml(loc.status);
+      const safeMapsUrl = escapeHtml(googleMapsUrl);
+
       const popupHTML = `
         <div style="width: 280px; font-family: sans-serif; padding: 12px;" class="text-slate-800">
           <div class="flex items-center gap-2 mb-2 pb-2 border-b border-slate-100">
-            <img src="${loc.pegawai.fotoAvatar || 'https://via.placeholder.com/40'}" alt="${loc.pegawai.nama}" class="w-10 h-10 rounded-full object-cover border border-slate-200" />
+            ${avatarHtml}
             <div>
-              <h4 class="font-bold text-sm text-slate-900 leading-tight">${loc.pegawai.nama}</h4>
-              <p class="text-xs text-slate-500">NIP: ${loc.pegawai.nip}</p>
+              <h4 class="font-bold text-sm text-slate-900 leading-tight">${safeNama}</h4>
+              <p class="text-xs text-slate-500">NIP: ${safeNip}</p>
             </div>
           </div>
           
@@ -170,31 +190,31 @@ export const PenugasanMap = ({
             <div class="flex items-center justify-between">
               <span class="text-slate-500 font-medium">Unit Kerja:</span>
               <span class="px-2 py-0.5 rounded text-[11px] font-semibold" style="background-color: ${colorConfig.hex}20; color: ${colorConfig.hex}">
-                ${loc.unitKerja}
+                ${safeUnit}
               </span>
             </div>
             
             <div class="mt-1 pt-1">
               <span class="text-slate-500 block font-medium">Surat Tugas:</span>
-              <span class="font-semibold text-slate-800 text-[11px] block">${loc.nomorSurat}</span>
+              <span class="font-semibold text-slate-800 text-[11px] block">${safeNomor}</span>
             </div>
             
             <div>
               <span class="text-slate-500 block font-medium">Perihal:</span>
-              <span class="text-slate-700 text-[11px] line-clamp-2">${loc.perihal}</span>
+              <span class="text-slate-700 text-[11px] line-clamp-2">${safePerihal}</span>
             </div>
             
             <div class="pt-1 flex items-center gap-1 text-slate-600">
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-              <span class="font-medium text-[11px]">${loc.lokasi}</span>
+              <span class="font-medium text-[11px]">${safeLokasi}</span>
             </div>
             
             <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-              <span class="text-[10px] text-slate-400">Tgl: ${loc.tanggalMulai} s/d ${loc.tanggalSelesai}</span>
+              <span class="text-[10px] text-slate-400">Tgl: ${safeMulai} s/d ${safeSelesai}</span>
               <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${loc.status === 'AKTIF' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-        }">${loc.status}</span>
+        }">${safeStatus}</span>
             </div>
-            <a href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" style="display: block; margin-top: 10px; padding: 7px 10px; border-radius: 6px; background: #2563eb; color: #fff; text-align: center; font-size: 11px; font-weight: 600; text-decoration: none;">Buka di Google Maps</a>
+            <a href="${safeMapsUrl}" target="_blank" rel="noopener noreferrer" style="display: block; margin-top: 10px; padding: 7px 10px; border-radius: 6px; background: #2563eb; color: #fff; text-align: center; font-size: 11px; font-weight: 600; text-decoration: none;">Buka di Google Maps</a>
           </div>
         </div>
       `;

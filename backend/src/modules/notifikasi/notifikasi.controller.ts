@@ -3,62 +3,85 @@ import {
   Controller,
   Delete,
   Get,
-  NotFoundException,
   Param,
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
-import { type NotifikasiEntity, PrismaService } from '../../prisma.service';
+import { type NotifikasiEntity } from '../../prisma.service';
+import { type AuthenticatedRequest } from '../auth/auth.guard';
+import { NotifikasiService } from './notifikasi.service';
+
+const normalizeCallerRole = (rawRole?: string): string => {
+  const upper = (rawRole || 'USER').trim().toUpperCase();
+  return upper === 'PEGAWAI' ? 'USER' : upper;
+};
+
+const resolveAllowedTargetRole = (
+  req: AuthenticatedRequest,
+  requestedRole?: string,
+): string => {
+  const userRole = normalizeCallerRole(req.user?.role);
+  if (userRole === 'SUPER_ADMIN' && requestedRole?.trim()) {
+    return normalizeCallerRole(requestedRole);
+  }
+  return userRole;
+};
 
 @Controller('notifikasi')
 export class NotifikasiController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly notifikasiService: NotifikasiService) {}
 
   @Get()
-  getNotifikasi(@Query('role') role?: string) {
-    return this.prisma.notifikasi.findMany(role);
+  getNotifikasi(
+    @Req() req: AuthenticatedRequest,
+    @Query('role') role?: string,
+  ) {
+    return this.notifikasiService.findAll(resolveAllowedTargetRole(req, role));
   }
 
   @Post()
-  createNotifikasi(@Body() body: Partial<NotifikasiEntity>) {
-    return this.prisma.notifikasi.create({ data: body });
+  createNotifikasi(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: Partial<NotifikasiEntity>,
+  ) {
+    const targetRole = resolveAllowedTargetRole(req, body.targetRole);
+    return this.notifikasiService.create({ ...body, targetRole });
   }
 
   @Patch('mark-all-read')
-  async markAllRead(@Query('role') role?: string) {
-    await this.prisma.notifikasi.markAllRead(role);
-    return { ok: true };
+  markAllRead(@Req() req: AuthenticatedRequest, @Query('role') role?: string) {
+    return this.notifikasiService.markAllRead(
+      resolveAllowedTargetRole(req, role),
+    );
   }
 
   @Patch(':id')
-  async updateNotifikasi(
+  updateNotifikasi(
+    @Req() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body() body: { unread?: boolean },
   ) {
-    const updated = await this.prisma.notifikasi.update({
-      where: { id },
-      data: { unread: body.unread },
-    });
-    if (!updated) {
-      throw new NotFoundException('Notifikasi tidak ditemukan.');
-    }
-    return updated;
+    const userRole = normalizeCallerRole(req.user?.role);
+    return this.notifikasiService.updateReadStatus(
+      id,
+      body.unread,
+      userRole === 'SUPER_ADMIN' ? undefined : userRole,
+    );
   }
 
   @Delete(':id')
-  async deleteNotifikasi(@Param('id') id: string) {
-    const ok = await this.prisma.notifikasi.delete({ where: { id } });
-    if (!ok) {
-      throw new NotFoundException('Notifikasi tidak ditemukan.');
-    }
-    return { ok: true };
+  deleteNotifikasi(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    const userRole = normalizeCallerRole(req.user?.role);
+    return this.notifikasiService.delete(
+      id,
+      userRole === 'SUPER_ADMIN' ? undefined : userRole,
+    );
   }
 
   @Delete()
-  async clearAll(@Query('role') role?: string) {
-    await this.prisma.notifikasi.clearAll(role);
-    return { ok: true };
+  clearAll(@Req() req: AuthenticatedRequest, @Query('role') role?: string) {
+    return this.notifikasiService.clearAll(resolveAllowedTargetRole(req, role));
   }
 }
-

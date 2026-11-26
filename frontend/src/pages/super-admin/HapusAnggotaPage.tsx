@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { UserMinus, ArrowLeft, AlertTriangle, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
+import { isSamePegawai } from '@/utils/penugasanHelpers';
 
 export const HapusAnggotaPage = () => {
   const navigate = useNavigate();
@@ -27,11 +29,13 @@ export const HapusAnggotaPage = () => {
   const isProtectedRootAdmin = targetId === 'peg-01';
 
   // Check active tasks
-  const activeTasks = tasks.filter(
-    (t) =>
-      t.status === 'SURAT_TERBIT' &&
-      t.pegawaiDitugaskan.some((p) => p.id === targetId)
-  );
+  const activeTasks = currentPegawai
+    ? tasks.filter(
+        (t) =>
+          t.status === 'SURAT_TERBIT' &&
+          t.pegawaiDitugaskan.some((p) => isSamePegawai(p, currentPegawai))
+      )
+    : [];
 
   const handleDelete = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,10 +136,11 @@ export const HapusAnggotaPage = () => {
         <form onSubmit={handleDelete} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
           {/* Target Profile Card */}
           <div className="flex items-center gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <img
-              src={currentPegawai.fotoAvatar || `${import.meta.env.BASE_URL}pp-navbar-2.jpg`}
-              alt={currentPegawai.nama}
-              className="h-14 w-14 rounded-full object-cover border-2 border-slate-300"
+            <PegawaiAvatar
+              nama={currentPegawai.nama}
+              src={currentPegawai.fotoAvatar}
+              className="h-14 w-14 border-2 border-slate-300"
+              textClassName="text-base"
             />
             <div className="min-w-0 flex-1">
               <h3 className="font-bold text-base text-slate-800">{currentPegawai.nama}</h3>

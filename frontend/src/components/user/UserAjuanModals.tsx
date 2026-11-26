@@ -14,12 +14,21 @@ import {
 export const AjuanStatusBadge = ({ status }: { status: AjuanSuratTugas['status'] }) => {
   const statusIsApproved = status === 'SURAT_TERBIT';
   const statusIsRejected = status === 'DITOLAK';
-  const label = statusIsApproved ? 'Diapprove' : statusIsRejected ? 'Dibatalkan' : 'Diproses';
+  const statusIsDraft = status === 'DRAFT';
+  const label = statusIsApproved
+    ? 'Diapprove'
+    : statusIsRejected
+      ? 'Dibatalkan'
+      : statusIsDraft
+        ? 'Draft'
+        : 'Diproses';
   const classes = statusIsApproved
     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
     : statusIsRejected
       ? 'bg-rose-100 text-rose-800 border border-rose-300'
-      : 'bg-slate-100 text-slate-700 border border-slate-300';
+      : statusIsDraft
+        ? 'bg-slate-100 text-slate-600 border border-slate-300'
+        : 'bg-amber-50 text-amber-800 border border-amber-300';
 
   return (
     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${classes}`}>
@@ -27,6 +36,8 @@ export const AjuanStatusBadge = ({ status }: { status: AjuanSuratTugas['status']
         <CheckCircle2 className="w-3.5 h-3.5" />
       ) : statusIsRejected ? (
         <X className="w-3.5 h-3.5 text-rose-600" />
+      ) : statusIsDraft ? (
+        <FileText className="w-3.5 h-3.5" />
       ) : (
         <Hourglass className="w-3.5 h-3.5" />
       )}

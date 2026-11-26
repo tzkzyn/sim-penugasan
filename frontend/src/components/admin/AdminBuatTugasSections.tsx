@@ -8,7 +8,12 @@ import type {
 import {
   detectScheduleConflicts,
   getPegawaiDinasStats,
+  isSamePegawai,
 } from '@/utils/penugasanHelpers';
+import {
+  formatDayMonthShort as formatShortRangeDate,
+  toIsoDateString,
+} from '@/utils/formatter';
 import { A4WordEditorCanvas } from '@/components/ui/CetakSuratTugasModal';
 import { ChevronDown, FileEdit, FileText, Search } from 'lucide-react';
 
@@ -27,24 +32,6 @@ interface AdminPegawaiPickerDropdownProps {
   onReset: () => void;
   onTogglePegawai: (id: string) => void;
 }
-
-const formatShortRangeDate = (isoDate: string): string => {
-  if (!isoDate) return '-';
-  try {
-    return new Date(isoDate).toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'short',
-    });
-  } catch {
-    return isoDate.slice(0, 10);
-  }
-};
-
-const isSamePegawaiOption = (a: Pegawai, b: Pegawai): boolean => {
-  if (a.id && b.id && a.id === b.id) return true;
-  if (a.nip && b.nip && a.nip.trim() === b.nip.trim()) return true;
-  return a.nama.trim().toLowerCase() === b.nama.trim().toLowerCase();
-};
 
 export function AdminPegawaiPickerDropdown({
   pegawaiList,
@@ -94,7 +81,7 @@ export function AdminPegawaiPickerDropdown({
       {isOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={onClose} />
-          <div className="absolute right-0 left-0 sm:left-auto sm:min-w-[360px] z-50 mt-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+          <div className="absolute left-0 right-0 z-50 mt-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-2 pb-2 text-xs">
               <span className="font-bold text-slate-700">
                 Pilih Pegawai ({selectedIds.length} / {pegawaiList.length})
@@ -147,14 +134,14 @@ export function AdminPegawaiPickerDropdown({
                   allTasks,
                 );
                 const hasConflict = pConflicts.length > 0;
-                const todayIso = new Date().toISOString().slice(0, 10);
+                const todayIso = toIsoDateString();
                 const scheduledTasks = allTasks
                   .filter(
                     (t) =>
                       t.status !== 'DITOLAK' &&
                       (t.tanggalSelesai || t.tanggalMulai).slice(0, 10) >= todayIso &&
                       (t.pegawaiDitugaskan || []).some((assigned) =>
-                        isSamePegawaiOption(assigned, p),
+                        isSamePegawai(assigned, p),
                       ),
                   )
                   .sort((a, b) => a.tanggalMulai.localeCompare(b.tanggalMulai));

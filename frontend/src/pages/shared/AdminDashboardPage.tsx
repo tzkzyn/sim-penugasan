@@ -1,7 +1,13 @@
-import { useState, useMemo, useEffect } from 'react';
-import { apiService } from '@/api/apiService';
-import { formatDate } from '@/utils/formatter';
+import { useState, useMemo } from 'react';
+import {
+  formatDate,
+  formatLokasiDisplay,
+  getAdminBasePath,
+  parseLocalDate,
+  toIsoDateString,
+} from '@/utils/formatter';
 import { useAuth } from '@/hooks/useAuth';
+import { usePengajuanCuti } from '@/hooks/usePengajuanCuti';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { PenugasanMap } from '@/components/map/PenugasanMap';
 import { PenugasanCalendar } from '@/components/calendar/PenugasanCalendar';
@@ -13,6 +19,8 @@ import type { AjuanSuratTugas } from '@/types';
 import { Link } from 'react-router-dom';
 import { usePemetaanFilter } from '@/hooks/usePemetaanFilter';
 import { PemetaanFilterBar } from '@/components/penugasan/PemetaanFilterBar';
+import { sortTasksNewestFirst } from '@/utils/penugasanHelpers';
+import { TaskLaunchTimestampInfo, TaskNewTodayBadge } from '@/components/ui/TaskLaunchTimestampInfo';
 import {
   FileText,
   CalendarCheck,
@@ -35,8 +43,8 @@ import { DashboardDataStatusBar } from '@/components/ui/DashboardDataStatusBar';
 
 export const DashboardPage = () => {
   const { user } = useAuth();
-  const basePrefix = user?.role === 'SUPER_ADMIN' ? '/super-admin' : '/admin';
-  const todayFormatted = formatDate(new Date().toISOString());
+  const basePrefix = getAdminBasePath(user?.role);
+  const todayFormatted = formatDate(toIsoDateString());
 
   const [selectedAjuan, setSelectedAjuan] = useState<AjuanSuratTugas | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -53,7 +61,7 @@ export const DashboardPage = () => {
   } = usePemetaanFilter();
 
   const { tasks, pegawaiList } = usePenugasan();
-  const recentAjuan = tasks.slice(0, 8);
+  const recentAjuan = useMemo(() => sortTasksNewestFirst(tasks).slice(0, 8), [tasks]);
   const recentPresensi = dummyPresensiPegawaiLain.slice(0, 8);
 
   const summaryStats = useMemo(() => {
@@ -74,8 +82,8 @@ export const DashboardPage = () => {
   const monthlyStats = useMemo(() => {
     const counts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     tasks.forEach((t) => {
-      const d = new Date(t.tanggalMulai);
-      if (d.getFullYear() === currentYear || d.getFullYear() === 2026) {
+      const d = parseLocalDate(t.tanggalMulai);
+      if (d && (d.getFullYear() === currentYear || d.getFullYear() === 2026)) {
         const m = d.getMonth();
         if (m >= 0 && m < 12) {
           counts[m] += t.pegawaiDitugaskan?.length || 1;
@@ -91,63 +99,31 @@ export const DashboardPage = () => {
     });
   }, [tasks, currentYear]);
 
-  const [cutiList, setCutiList] = useState<Array<{ status?: string; mulai?: string; selesai?: string }>>(() => {
-    try {
-      const saved = localStorage.getItem('sim_pengajuan_cuti');
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        return Array.isArray(parsed) ? parsed : [];
-      }
-    } catch {
-      // ignore
-    }
-    return [];
-  });
-
-  useEffect(() => {
-    let active = true;
-    const loadCuti = async () => {
-      const res = await apiService.getCuti();
-      if (active && res.success && Array.isArray(res.data)) {
-        setCutiList(res.data);
-      }
-    };
-    void loadCuti();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { cutiList } = usePengajuanCuti();
 
   const cutiStats = useMemo(() => {
+    const userNip = (user?.nip || '').trim();
+    const userNama = (user?.nama || '').trim().toLowerCase();
     let terpakai = 0;
     cutiList.forEach((item) => {
-      if (item.status === 'DISETUJUI' && item.mulai && item.selesai) {
-        const d1 = new Date(item.mulai).getTime();
-        const d2 = new Date(item.selesai).getTime();
-        const days = Math.max(Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1, 1);
-        terpakai += days;
-      }
+      if (item.status !== 'DISETUJUI' || !item.mulai || !item.selesai) return;
+      const matchesUser =
+        (userNip && userNip !== '-' && item.nip.trim() === userNip) ||
+        Boolean(userNama && item.nama.trim().toLowerCase() === userNama);
+      const startObj = parseLocalDate(item.mulai);
+      const endObj = parseLocalDate(item.selesai);
+      if (!matchesUser || !startObj || !endObj || startObj.getFullYear() !== currentYear) return;
+      const days = Math.max(
+        Math.round((endObj.getTime() - startObj.getTime()) / (1000 * 60 * 60 * 24)) + 1,
+        1,
+      );
+      terpakai += days;
     });
     const kuota = 12;
     const sisa = Math.max(kuota - terpakai, 0);
     const persenTersisa = Math.round((sisa / kuota) * 100);
     return { kuota, terpakai, sisa, persenTersisa };
-  }, [cutiList]);
-
-
-  const formatLokasiDisplay = (lokasi: string) => {
-    const cleaned = lokasi.trim();
-    if (!cleaned) return '';
-    if (cleaned.toLowerCase().includes('jawa barat')) return cleaned;
-    if (
-      cleaned.toLowerCase().includes('kota ') ||
-      cleaned.toLowerCase().includes('kabupaten ') ||
-      cleaned.toLowerCase().includes('kecamatan ')
-    ) {
-      return `${cleaned}, Jawa Barat`;
-    }
-    return cleaned;
-  };
+  }, [cutiList, user, currentYear]);
 
   return (
     <div className="p-2 sm:p-4 space-y-6 max-w-7xl mx-auto">
@@ -455,12 +431,17 @@ export const DashboardPage = () => {
       <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-[0_6px_24px_-6px_rgba(30,64,175,0.08)] flex flex-col">
           <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-[#EEF3FB] text-[#1D4ED8] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-[#EEF3FB] text-[#1D4ED8] flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
-              <h3 className="font-bold text-slate-800 text-base">
-                Proses Ajuan Surat Tugas Terbaru
-              </h3>
+              <div>
+                <h3 className="font-bold text-slate-800 text-base">
+                  Proses Ajuan Surat Tugas Terbaru
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Diurutkan dari surat tugas yang paling baru diluncurkan beserta tanggal &amp; jam tercatat.
+                </p>
+              </div>
             </div>
             <Link
               to="/tugas"
@@ -475,12 +456,21 @@ export const DashboardPage = () => {
               const unitColor = UNIT_COLORS[item.unitKerja] || { bg: 'bg-slate-100', text: 'text-slate-800' };
               const statusIsApproved = item.status === 'SURAT_TERBIT';
               const statusIsRejected = item.status === 'DITOLAK';
-              const statusLabel = statusIsApproved ? 'DiApprove' : statusIsRejected ? 'Ditolak' : 'Diproses';
+              const statusIsDraft = item.status === 'DRAFT';
+              const statusLabel = statusIsApproved
+                ? 'DiApprove'
+                : statusIsRejected
+                  ? 'Ditolak'
+                  : statusIsDraft
+                    ? 'Draft'
+                    : 'Diproses';
               const statusBadgeClass = statusIsApproved
                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                 : statusIsRejected
                   ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                  : 'bg-amber-50 text-amber-700 border border-amber-200';
+                  : statusIsDraft
+                    ? 'bg-slate-100 text-slate-600 border border-slate-200'
+                    : 'bg-amber-50 text-amber-700 border border-amber-200';
 
               return (
                 <button
@@ -493,7 +483,10 @@ export const DashboardPage = () => {
                   className="w-full rounded-xl border border-slate-100 bg-[#F8FAFD] p-4 text-left transition-all hover:border-blue-200 hover:bg-white hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-300 cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <span className="font-mono text-xs font-bold text-[#1D4ED8] truncate">{item.nomorSurat}</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-xs font-bold text-[#1D4ED8] truncate">{item.nomorSurat}</span>
+                      <TaskNewTodayBadge task={item} />
+                    </div>
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${statusBadgeClass}`}>
                       {statusIsApproved ? (
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -517,6 +510,7 @@ export const DashboardPage = () => {
                       <span className="line-clamp-1">{formatLokasiDisplay(item.lokasiPenugasan)}</span>
                     </span>
                   </div>
+                  <TaskLaunchTimestampInfo task={item} showPengaju compact />
                 </button>
               );
             })}

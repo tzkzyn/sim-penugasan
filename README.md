@@ -55,10 +55,11 @@ cd kp-26-sim-penugasan
 ### 2. Menjalankan Backend (NestJS)
 ```bash
 cd backend
+cp .env.example .env # Sesuaikan DATABASE_URL, JWT_SECRET, dan TRUST_PROXY (opsional)
 npm install
 npm run start:dev
 ```
-Backend berjalan di: `http://localhost:3001`
+Backend berjalan di: `http://localhost:3001` (prefix endpoint: `/api`)
 
 ### 3. Menjalankan Frontend (React + Vite)
 Buka terminal baru:
@@ -71,14 +72,16 @@ Frontend berjalan di: `http://localhost:5173/kp-26-sim-penugasan/`
 
 ---
 
-## 👥 Akun Demo untuk Pengujian
+## 👥 Akun Demo untuk Pengujian (Seed Development)
 
-| Peran (Role) | Username | Password | Deskripsi |
+| Peran (Role) | Username / NIP | Password Bawaan | Deskripsi |
 | :--- | :--- | :--- | :--- |
-| **Super Admin** | `superadmin` | `password` | Akses penuh seluruh master data |
-| **Admin** | `admin` | `password` | Manajemen penugasan operasional |
-| **Approval** | `approval` | `password` | Pejabat penelaah dan penyetuju tugas |
-| **User (Pegawai)** | `user` | `password` | Pengajuan tugas dan absensi mandiri |
+| **Super Admin** | `taryadi` / `2350081041` | `password123` | Akses penuh master pegawai, POKJA, akun & rekap |
+| **Admin** | `admin` / `198503122010011002` | `password123` | Pengelolaan draf/tugas dinas, unggah & monitoring |
+| **Approval** | `anita.purnamasari` / `198106142006042011` | `password123` | Pejabat penelaah, pemberi ACC/Tolak & penandatangan |
+| **User (Pegawai)** | `mulyadi` / `siti.nurhaliza` / `rahmat.hidayat` | `password123` | Pengajuan tugas mandiri, absensi, cuti & laporan |
+
+> **Catatan Keamanan:** Password bawaan hanya dipakai saat seeding environment development dan otomatis ditingkatkan ke hash `scrypt` ketika login berhasil. Untuk deployment `NODE_ENV=production`, `JWT_SECRET` wajib dikonfigurasi pada `.env` dan password pegawai baru wajib diisi eksplisit (minimal 6 karakter).
 
 ---
 

@@ -12,6 +12,7 @@ import {
   addDays,
 } from 'date-fns';
 import { id } from 'date-fns/locale';
+import { parseLocalDate, toIsoDateString } from '@/utils/formatter';
 import type { AjuanSuratTugas, Pegawai } from '@/types';
 import {
   Calendar as CalendarIcon,
@@ -30,13 +31,6 @@ interface KalenderRekapDinasModalProps {
   pegawai: Pegawai | null;
   tasks: AjuanSuratTugas[];
 }
-
-const toIsoDateString = (d: Date): string => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 export const KalenderRekapDinasModal = ({
   isOpen,
@@ -72,9 +66,10 @@ export const KalenderRekapDinasModal = ({
       const startStr = t.tanggalMulai.slice(0, 10);
       const endStr = (t.tanggalSelesai || t.tanggalMulai).slice(0, 10);
 
-      // Iterate dates
-      let cur = new Date(startStr);
-      const end = new Date(endStr);
+      // Iterate dates safely in local timezone
+      let cur = parseLocalDate(startStr);
+      const end = parseLocalDate(endStr);
+      if (!cur || !end || end < cur) continue;
       while (cur <= end) {
         const iso = toIsoDateString(cur);
         const existing = map.get(iso) || [];

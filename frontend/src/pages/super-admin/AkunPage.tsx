@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Plus,
   Search,
@@ -9,12 +9,17 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { usePokja } from '@/hooks/usePokja';
+import { deriveUsernameFromEmail, getRoleBadgeClass } from '@/utils/formatter';
+import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
 import type { Pegawai, UnitKerjaType } from '@/types';
 
 type PegawaiRole = NonNullable<Pegawai['role']>;
 
 export const AkunPage = () => {
   const { pegawaiList, addPegawai, updatePegawai } = usePenugasan();
+  const { pokjas } = usePokja();
+  const unitOptions = useMemo(() => buildUnitKerjaOptions(pokjas), [pokjas]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [banner, setBanner] = useState<{
@@ -78,6 +83,12 @@ export const AkunPage = () => {
       return;
     }
 
+    const cleanPassword = newAkun.password.trim();
+    if (cleanPassword.length < 6) {
+      setModalError('Password awal minimal 6 karakter.');
+      return;
+    }
+
     setIsSubmitting(true);
     const res = await addPegawai({
       nama: newAkun.nama.trim(),
@@ -86,7 +97,7 @@ export const AkunPage = () => {
       unitKerja: newAkun.unitKerja,
       email: newAkun.email.trim() || `${newAkun.username.trim().toLowerCase()}@pemda.go.id`,
       username: newAkun.username.trim().toLowerCase(),
-      password: newAkun.password.trim() || 'password123',
+      password: cleanPassword,
       role: newAkun.role,
     });
     setIsSubmitting(false);
@@ -179,13 +190,6 @@ export const AkunPage = () => {
     setIsRoleModalOpen(true);
   };
 
-  const getRoleBadgeClass = (role?: string) => {
-    if (role === 'SUPER_ADMIN') return 'bg-purple-50 text-purple-700 border-purple-200';
-    if (role === 'ADMIN') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
-    if (role === 'APPROVAL') return 'bg-amber-50 text-amber-700 border-amber-200';
-    return 'bg-slate-100 text-slate-700 border-slate-200';
-  };
-
   return (
     <div className="p-2 sm:p-4 max-w-7xl mx-auto space-y-5">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -251,7 +255,7 @@ export const AkunPage = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredPegawai.map((pegawai) => {
-                const username = pegawai.username || pegawai.email?.split('@')[0] || '-';
+                const username = pegawai.username || deriveUsernameFromEmail(pegawai.email) || '-';
                 const isRootSuperAdmin = pegawai.id === 'peg-01';
                 return (
                   <tr key={pegawai.id} className="hover:bg-slate-50/80 transition-colors group">
@@ -263,7 +267,7 @@ export const AkunPage = () => {
                       <span
                         className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider border ${getRoleBadgeClass(pegawai.role)}`}
                       >
-                        {pegawai.role || 'USER'}
+                        {!pegawai.role || pegawai.role === 'USER' ? 'PEGAWAI' : pegawai.role}
                       </span>
                     </td>
                     <td className="px-5 py-3.5">
@@ -272,20 +276,20 @@ export const AkunPage = () => {
                           onClick={() => openRoleModal(pegawai)}
                           disabled={isRootSuperAdmin}
                           title={isRootSuperAdmin ? 'Role akun utama Super Admin terlindungi' : 'Ubah Role'}
-                          className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold border rounded-lg transition-colors shadow-sm w-full ${
+                          className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold border rounded-lg transition-colors shadow-sm whitespace-nowrap ${
                             isRootSuperAdmin
                               ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
                               : 'bg-white border-blue-200 text-blue-700 hover:bg-blue-50 cursor-pointer'
                           }`}
                         >
-                          <UserCog className="w-3.5 h-3.5" />
+                          <UserCog className="w-3.5 h-3.5 shrink-0" />
                           Ubah Role
                         </button>
                         <button
                           onClick={() => openResetModal(pegawai.id)}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-amber-200 text-amber-700 hover:bg-amber-50 rounded-lg transition-colors shadow-sm w-full cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-amber-200 text-amber-700 hover:bg-amber-50 rounded-lg transition-colors shadow-sm whitespace-nowrap cursor-pointer"
                         >
-                          <KeyRound className="w-3.5 h-3.5" />
+                          <KeyRound className="w-3.5 h-3.5 shrink-0" />
                           Reset Pwd
                         </button>
                       </div>
@@ -334,10 +338,11 @@ export const AkunPage = () => {
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Unit Kerja</label>
                   <select value={newAkun.unitKerja} onChange={e => setNewAkun({ ...newAkun, unitKerja: e.target.value as UnitKerjaType })} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                    <option value="RBI">RBI</option>
-                    <option value="Fastingkom">Fastingkom</option>
-                    <option value="Kepeg">Kepeg</option>
-                    <option value="PM">PM</option>
+                    {unitOptions.map((unit) => (
+                      <option key={unit.kode} value={unit.kode}>
+                        {unit.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -429,8 +434,7 @@ export const AkunPage = () => {
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Pilih Level Akses</label>
                 <select value={newRole} onChange={e => setNewRole(e.target.value as PegawaiRole)} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
-                  <option value="USER">USER (Pegawai Pelaksana)</option>
-                  <option value="PEGAWAI">PEGAWAI (User Biasa)</option>
+                  <option value="USER">PEGAWAI</option>
                   <option value="ADMIN">ADMIN (Administrator Unit)</option>
                   <option value="APPROVAL">APPROVAL (Pejabat Approval)</option>
                   <option value="SUPER_ADMIN">SUPER ADMIN</option>

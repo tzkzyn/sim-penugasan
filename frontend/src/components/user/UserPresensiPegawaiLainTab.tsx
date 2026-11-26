@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { dummyPresensiPegawaiLain, UNIT_COLORS } from '@/data/dummyData';
+import { usePokja } from '@/hooks/usePokja';
 import type { PresensiItem } from '@/types';
+import { formatDate, toIsoDateString } from '@/utils/formatter';
+import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
 import { Filter, Search } from 'lucide-react';
 
 interface UserPresensiPegawaiLainTabProps {
@@ -10,6 +13,8 @@ interface UserPresensiPegawaiLainTabProps {
 export function UserPresensiPegawaiLainTab({
   riwayatPresensi,
 }: UserPresensiPegawaiLainTabProps) {
+  const { pokjas } = usePokja();
+  const unitOptions = useMemo(() => buildUnitKerjaOptions(pokjas), [pokjas]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUnits, setSelectedUnits] = useState<string[]>([]);
   const [isUnitFilterOpen, setIsUnitFilterOpen] = useState(false);
@@ -33,7 +38,11 @@ export function UserPresensiPegawaiLainTab({
         (item.lokasiPresensiMasuk &&
           item.lokasiPresensiMasuk.toLowerCase().includes(searchQuery.toLowerCase()));
       const matchesUnit = selectedUnits.length === 0 || selectedUnits.includes(item.unitKerja);
-      const matchesStatus = filterStatus === 'ALL' || item.status === filterStatus;
+      const matchesStatus =
+        filterStatus === 'ALL' ||
+        (filterStatus === 'IZIN'
+          ? item.status === 'IZIN' || item.status === 'SAKIT'
+          : item.status === filterStatus);
       return matchesSearch && matchesUnit && matchesStatus;
     });
   }, [combinedPresensiLain, searchQuery, selectedUnits, filterStatus]);
@@ -76,7 +85,7 @@ export function UserPresensiPegawaiLainTab({
                   )}
                 </div>
                 <div className="space-y-1 pt-2">
-                  {['RBI', 'Fastingkom', 'Kepeg', 'PM'].map((unit) => (
+                  {unitOptions.map(({ kode: unit }) => (
                     <label key={unit} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-xs text-slate-700 hover:bg-slate-50">
                       <input
                         type="checkbox"
@@ -120,7 +129,7 @@ export function UserPresensiPegawaiLainTab({
         <div className="p-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
           <h3 className="font-bold text-slate-800 text-sm">Daftar Log Presensi Pegawai Lintas Unit Kerja</h3>
           <span className="text-xs text-slate-400">
-            Update Realtime • {new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+            Update Realtime • {formatDate(toIsoDateString())}
           </span>
         </div>
 

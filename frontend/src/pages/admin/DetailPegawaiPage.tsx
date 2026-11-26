@@ -1,14 +1,19 @@
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Briefcase, Mail, Building2, UserCircle, Activity } from 'lucide-react';
-import { dummyPegawaiList } from '@/data/dummyData';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
+import { isSamePegawai } from '@/utils/penugasanHelpers';
 
 export const DetailPegawaiPage = () => {
-  const { id } = useParams();
+  const { id: paramId } = useParams();
+  const [searchParams] = useSearchParams();
+  const id = paramId || searchParams.get('id');
   const navigate = useNavigate();
-  const { tasks } = usePenugasan();
+  const { tasks, pegawaiList } = usePenugasan();
   
-  const pegawai = dummyPegawaiList.find(p => p.id === id);
+  const pegawai = id
+    ? pegawaiList.find((p) => p.id === id || p.nip === id)
+    : pegawaiList[0];
 
   if (!pegawai) {
     return (
@@ -29,7 +34,7 @@ export const DetailPegawaiPage = () => {
   }
 
   // Derive real activities dynamically from tasks assigned to this pegawai
-  const pegawaiTasks = tasks.filter(t => t.pegawaiDitugaskan.some(p => p.id === pegawai.id));
+  const pegawaiTasks = tasks.filter(t => t.pegawaiDitugaskan.some(p => isSamePegawai(p, pegawai)));
 
   return (
     <div className="space-y-6">
@@ -51,10 +56,11 @@ export const DetailPegawaiPage = () => {
         <div className="md:col-span-1 space-y-6">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col items-center text-center">
-              <img 
-                src={pegawai.fotoAvatar} 
-                alt={pegawai.nama} 
-                className="h-28 w-28 rounded-full border-4 border-slate-50 object-cover shadow-sm"
+              <PegawaiAvatar
+                nama={pegawai.nama}
+                src={pegawai.fotoAvatar}
+                className="h-28 w-28 border-4 border-slate-50 shadow-sm"
+                textClassName="text-2xl"
               />
               <h2 className="mt-4 text-xl font-bold text-slate-800">{pegawai.nama}</h2>
               <p className="font-medium text-slate-500">NIP. {pegawai.nip}</p>

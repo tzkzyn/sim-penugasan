@@ -1,5 +1,11 @@
 import { useState, useMemo } from 'react';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { parseLocalDate, toIsoDateString as toLocalYmd } from '@/utils/formatter';
+import {
+  getJenisDinas,
+  hasLaporan,
+} from '@/utils/penugasanHelpers';
+import { ArsipLaporanPreviewModal } from '@/components/penugasan/ArsipLaporanPreviewModal';
 import type { AjuanSuratTugas } from '@/types';
 import { Link } from 'react-router-dom';
 import {
@@ -7,22 +13,13 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  Eye,
   UploadCloud,
   Search,
   BarChart3,
   AlertCircle,
   X,
 } from 'lucide-react';
-
-const hasLaporan = (task: AjuanSuratTugas): boolean =>
-  Boolean(task.fileLaporanUrl || task.fileDraftUrl);
-
-const toLocalYmd = (date: Date): string => {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-};
 
 const getOffsetYmd = (daysAgo: number): string => {
   const dt = new Date();
@@ -38,38 +35,31 @@ export const LaporanTugasPage = () => {
   const [selectedJenisDinas, setSelectedJenisDinas] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [previewLaporan, setPreviewLaporan] = useState<AjuanSuratTugas | null>(null);
   const [isRekapModalOpen, setIsRekapModalOpen] = useState(false);
   const [rekapStartDate, setRekapStartDate] = useState<string>(() => toLocalYmd(new Date()));
   const [rekapEndDate, setRekapEndDate] = useState<string>(() => toLocalYmd(new Date()));
 
-  // Helper detect jenis dinas
-  const getJenisDinas = (lokasi: string) => {
-    const l = (lokasi || '').toLowerCase();
-    if (l.includes('daring') || l.includes('zoom') || l.includes('online')) return 'Daring';
-    if (l.includes('pusat') || l.includes('kantor') || l.includes('internal')) return 'Dalam';
-    return 'Luar';
-  };
-
   // Helper calculate JP (Jam Penugasan) based on days
-  const calculateJP = (mulai: string, selesai: string) => {
-    const d1 = new Date(mulai).getTime();
-    const d2 = new Date(selesai).getTime();
-    const diffDays = Math.max(Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1, 1);
+  const calculateJP = (mulai?: string, selesai?: string) => {
+    const d1 = parseLocalDate(mulai);
+    const d2 = parseLocalDate(selesai || mulai);
+    if (!d1 || !d2) return 0;
+    const diffDays = Math.max(Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24)) + 1, 1);
     return diffDays * 6; // Standard 6 JP per hari penugasan
   };
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
+      const mulaiDate = parseLocalDate(t.tanggalMulai);
       // Year filter
       if (selectedTahun !== 'ALL') {
-        const year = new Date(t.tanggalMulai).getFullYear().toString();
-        if (year !== selectedTahun) return false;
+        if (!mulaiDate || mulaiDate.getFullYear().toString() !== selectedTahun) return false;
       }
 
       // Month filter
       if (selectedBulan !== 'ALL') {
-        const month = (new Date(t.tanggalMulai).getMonth() + 1).toString();
-        if (month !== selectedBulan) return false;
+        if (!mulaiDate || (mulaiDate.getMonth() + 1).toString() !== selectedBulan) return false;
       }
 
       // Jenis dinas filter
@@ -112,34 +102,14 @@ export const LaporanTugasPage = () => {
     };
   }, [filteredTasks]);
 
-  const handleDownloadLaporan = (t: AjuanSuratTugas) => {
-    const fileUrl = t.fileLaporanUrl || t.fileDraftUrl;
-    if (!fileUrl) {
+  const handleOpenLaporanPreview = (t: AjuanSuratTugas) => {
+    if (!hasLaporan(t)) {
       setFeedbackMsg(
         `Berkas laporan untuk ${t.nomorSurat} belum diunggah. Silakan klik tombol Upload terlebih dahulu.`,
       );
       return;
     }
-
-    const isSafeUrl =
-      fileUrl.startsWith('data:') ||
-      fileUrl.startsWith('blob:') ||
-      fileUrl.startsWith('https://') ||
-      fileUrl.startsWith('http://') ||
-      fileUrl.startsWith('/');
-    if (!isSafeUrl) {
-      setFeedbackMsg(`Format tautan berkas untuk ${t.nomorSurat} tidak valid.`);
-      return;
-    }
-
-    const safeNomor = (t.nomorSurat || t.id).replace(/[^a-zA-Z0-9._-]/g, '_');
-    const fileName = t.fileLaporanNama || `Laporan_${safeNomor}.pdf`;
-    const link = document.createElement('a');
-    link.href = fileUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    setPreviewLaporan(t);
   };
 
   const rekapFilteredTasks = useMemo(() => {
@@ -159,8 +129,9 @@ export const LaporanTugasPage = () => {
     }
 
     const escapeCsv = (val: string | number) => {
-      const s = String(val ?? '').replace(/"/g, '""');
-      return `"${s}"`;
+      const raw = String(val ?? '');
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
     };
 
     const headers = [
@@ -446,15 +417,15 @@ export const LaporanTugasPage = () => {
                         </Link>
                         <button
                           type="button"
-                          onClick={() => handleDownloadLaporan(t)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+                          onClick={() => handleOpenLaporanPreview(t)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
                           title={
                             uploaded
-                              ? 'Unduh berkas laporan tugas'
+                              ? 'Lihat pratinjau & unduh berkas laporan tugas'
                               : 'Berkas laporan belum diunggah'
                           }
                         >
-                          <Download className="h-3.5 w-3.5" /> Unduh
+                          <Eye className="h-3.5 w-3.5" /> Lihat Laporan
                         </button>
                       </div>
                     </td>
@@ -581,6 +552,11 @@ export const LaporanTugasPage = () => {
           </div>
         </div>
       )}
+
+      <ArsipLaporanPreviewModal
+        laporan={previewLaporan}
+        onClose={() => setPreviewLaporan(null)}
+      />
     </div>
   );
 };

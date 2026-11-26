@@ -1,21 +1,56 @@
 import { useState } from 'react';
-import { UploadCloud, FileText, X, CheckCircle, ArrowLeft } from 'lucide-react';
+import { UploadCloud, FileText, X, CheckCircle, ArrowLeft, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { getAdminBasePath } from '@/utils/formatter';
+import { readFileAsDataUrl, validateDocumentFile } from '@/utils/penugasanHelpers';
 
 export const UploadSuratPage = () => {
   const navigate = useNavigate();
-  const { tasks } = usePenugasan();
+  const { user } = useAuth();
+  const { tasks, updateTask } = usePenugasan();
   const [dragActive, setDragActive] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [selectedTask, setSelectedTask] = useState('');
   const [catatan, setCatatan] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
 
-  const handleSubmitUpload = () => {
-    if (!file) return;
-    alert(`Dokumen "${file.name}" berhasil disimpan dan diunggah ke sistem! Status tugas diperbarui menjadi "Surat Terbit".`);
-    const isSuperAdmin = window.location.pathname.startsWith('/super-admin');
-    navigate(isSuperAdmin ? '/super-admin/tugas' : '/admin/tugas');
+  const handleSelectFile = (candidate: File | null) => {
+    setErrorMsg('');
+    if (!candidate) return;
+    const validationError = validateDocumentFile(candidate);
+    if (validationError) {
+      setErrorMsg(validationError);
+      return;
+    }
+    setFile(candidate);
+  };
+
+  const handleSubmitUpload = async () => {
+    if (!file || isUploading) return;
+    if (!selectedTask) {
+      setErrorMsg('Silakan pilih penugasan terkait terlebih dahulu sebelum mengunggah dokumen.');
+      return;
+    }
+    setErrorMsg('');
+    setIsUploading(true);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      await updateTask(selectedTask, {
+        filePerbaikanUrl: dataUrl,
+        filePerbaikanNama: file.name,
+        deskripsi: catatan.trim() || undefined,
+        status: 'SURAT_TERBIT',
+      });
+      alert(`Dokumen "${file.name}" berhasil disimpan dan diunggah ke sistem! Status tugas diperbarui menjadi "Surat Terbit".`);
+      navigate(`${getAdminBasePath(user?.role)}/tugas`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal membaca dokumen.');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -33,14 +68,14 @@ export const UploadSuratPage = () => {
     e.stopPropagation();
     setDragActive(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      setFile(e.dataTransfer.files[0]);
+      handleSelectFile(e.dataTransfer.files[0]);
     }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     e.preventDefault();
     if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+      handleSelectFile(e.target.files[0]);
     }
   };
 
@@ -58,6 +93,13 @@ export const UploadSuratPage = () => {
           <p className="text-sm text-slate-500">Unggah dokumen fisik surat tugas yang telah disetujui dan ditandatangani.</p>
         </div>
       </div>
+
+      {errorMsg && (
+        <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <AlertCircle className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" />
+          <p className="flex-1">{errorMsg}</p>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
@@ -121,7 +163,7 @@ export const UploadSuratPage = () => {
                   <UploadCloud className="h-8 w-8 text-blue-600" />
                 </div>
                 <p className="text-base font-semibold text-slate-700">Klik atau seret file ke area ini</p>
-                <p className="mt-1 text-sm text-slate-500">Format yang didukung: PDF, DOC, DOCX (Max. 5MB)</p>
+                <p className="mt-1 text-sm text-slate-500">Format yang didukung: PDF, DOC, DOCX (Max. 10 MB)</p>
               </div>
             ) : (
               <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -168,16 +210,16 @@ export const UploadSuratPage = () => {
             </ul>
 
             <button 
-              disabled={!file}
+              disabled={!file || !selectedTask || isUploading}
               onClick={handleSubmitUpload}
               className={`w-full rounded-xl px-4 py-3.5 text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 ${
-                file 
+                file && selectedTask && !isUploading
                   ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-600/20 transform hover:-translate-y-0.5 cursor-pointer' 
                   : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
               }`}
             >
               <UploadCloud className="h-5 w-5" />
-              Simpan & Unggah Dokumen
+              {isUploading ? 'Mengunggah...' : 'Simpan & Unggah Dokumen'}
             </button>
           </div>
         </div>

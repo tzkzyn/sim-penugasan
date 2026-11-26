@@ -28,7 +28,18 @@ export const DocxPreviewViewer = ({ fileUrl, fileName }: DocxPreviewViewerProps)
       container.innerHTML = '';
 
       try {
-        const res = await fetch(fileUrl);
+        const trimmedUrl = fileUrl.trim();
+        const isSafeFetchUrl =
+          trimmedUrl.startsWith('data:') ||
+          trimmedUrl.startsWith('blob:') ||
+          (trimmedUrl.startsWith('/') && !trimmedUrl.startsWith('//')) ||
+          trimmedUrl.startsWith('https://') ||
+          trimmedUrl.startsWith('http://');
+        if (!isSafeFetchUrl) {
+          throw new Error('Skema tautan dokumen tidak diizinkan.');
+        }
+
+        const res = await fetch(trimmedUrl);
         if (!res.ok) {
           throw new Error('Berkas tidak dapat dimuat.');
         }
@@ -47,6 +58,22 @@ export const DocxPreviewViewer = ({ fileUrl, fileName }: DocxPreviewViewerProps)
           renderFootnotes: true,
           renderEndnotes: true,
           useBase64URL: true,
+        });
+
+        container.querySelectorAll('script, iframe, object, embed, base, form').forEach((el) => el.remove());
+        container.querySelectorAll('*').forEach((el) => {
+          Array.from(el.attributes).forEach((attr) => {
+            const name = attr.name.toLowerCase();
+            const val = attr.value.replace(/\s+/g, '').toLowerCase();
+            if (
+              name.startsWith('on') ||
+              name === 'srcdoc' ||
+              ((name === 'href' || name === 'src') &&
+                (val.startsWith('javascript:') || val.startsWith('vbscript:')))
+            ) {
+              el.removeAttribute(attr.name);
+            }
+          });
         });
 
         if (!cancelled) {

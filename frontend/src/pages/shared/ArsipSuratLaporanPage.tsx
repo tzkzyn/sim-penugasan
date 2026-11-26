@@ -1,13 +1,26 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { usePokja } from '@/hooks/usePokja';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { UNIT_COLORS } from '@/data/dummyData';
 import type { AjuanSuratTugas, Pegawai } from '@/types';
-import { downloadFileUrl } from '@/utils/penugasanHelpers';
+import {
+  buildUnitKerjaOptions,
+  downloadFileUrl,
+  hasLaporan,
+  isPegawaiLockedFromTask,
+  isTaskBerkelompok,
+  type JenisPenugasanFilter,
+  matchesJenisPenugasanFilter,
+  resolveLivePegawai,
+  sortTasksNewestFirst,
+} from '@/utils/penugasanHelpers';
+import { TaskLaunchTimestampInfo, TaskNewTodayBadge } from '@/components/ui/TaskLaunchTimestampInfo';
 import { DashboardAjuanDetailModal } from '@/components/ui/DashboardAjuanDetailModal';
 import { CetakSuratTugasModal } from '@/components/ui/CetakSuratTugasModal';
-import { DocxPreviewViewer } from '@/components/ui/DocxPreviewViewer';
+import { ArsipLaporanPreviewModal } from '@/components/penugasan/ArsipLaporanPreviewModal';
+import { TableRowActionMenu, type TableRowActionItem } from '@/components/ui/TableRowActionMenu';
 import {
   Archive,
   ArrowLeft,
@@ -18,38 +31,9 @@ import {
   MapPin,
   Printer,
   Search,
-  X,
 } from 'lucide-react';
 
 type ArsipTab = 'SURAT_TERBIT' | 'LAPORAN' | 'BELUM_LAPORAN';
-
-const hasLaporan = (task: AjuanSuratTugas): boolean =>
-  Boolean(task.fileLaporanUrl || task.fileLaporanNama || task.tanggalLaporan);
-
-const isImagePreview = (url?: string, name?: string) => {
-  const target = `${url || ''} ${name || ''}`.toLowerCase();
-  return target.startsWith('data:image/') || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(target);
-};
-
-const isPdfPreview = (url?: string, name?: string) => {
-  const target = `${url || ''} ${name || ''}`.toLowerCase();
-  return target.startsWith('data:application/pdf') || /\.pdf(\?|$)/i.test(target);
-};
-
-const isDocxPreview = (url?: string, name?: string) => {
-  const target = `${url || ''} ${name || ''}`.toLowerCase();
-  return (
-    target.includes('wordprocessingml.document') ||
-    /\.docx(\?|$)/i.test(target)
-  );
-};
-
-const normalizeInlinePdfUrl = (fileUrl: string): string => {
-  if (fileUrl.startsWith('data:') && !fileUrl.startsWith('data:application/pdf')) {
-    return fileUrl.replace(/^data:[^;]*;/i, 'data:application/pdf;');
-  }
-  return fileUrl;
-};
 
 const getPegawaiKey = (p: Pegawai): string => p.id || p.nip || p.nama;
 
@@ -67,7 +51,11 @@ export const ArsipSuratLaporanPage = () => {
   const [searchParams] = useSearchParams();
   const isUserRole = user?.role === 'USER';
   const { tasks: allTasks, myTasks, pegawaiList } = usePenugasan();
-  const tasks = isUserRole ? myTasks : allTasks;
+  const { pokjas } = usePokja();
+  const tasks = useMemo(
+    () => (isUserRole ? myTasks : allTasks).filter((t) => t.status !== 'DRAFT'),
+    [isUserRole, myTasks, allTasks],
+  );
 
   const initialTabParam = searchParams.get('tab');
   const [viewMode, setViewMode] = useState<'FOLDER' | 'SEMUA'>(
@@ -78,28 +66,38 @@ export const ArsipSuratLaporanPage = () => {
     initialTabParam === 'belum-laporan' ? 'BELUM_LAPORAN' : 'SURAT_TERBIT',
   );
   const [selectedUnit, setSelectedUnit] = useState<string>('ALL');
+  const [jenisFilter, setJenisFilter] = useState<JenisPenugasanFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAjuan, setSelectedAjuan] = useState<AjuanSuratTugas | null>(null);
   const [suratToPrint, setSuratToPrint] = useState<AjuanSuratTugas | null>(null);
   const [previewLaporan, setPreviewLaporan] = useState<AjuanSuratTugas | null>(null);
 
-  const unitOptions = useMemo(() => {
-    const units = new Set<string>(['RBI', 'Fastingkom', 'Kepeg', 'PM']);
-    pegawaiList.forEach((p) => {
-      if (p.unitKerja?.trim()) units.add(p.unitKerja.trim());
-    });
-    tasks.forEach((t) => {
-      if (t.unitKerja?.trim()) units.add(t.unitKerja.trim());
-    });
-    return Array.from(units).sort((a, b) => a.localeCompare(b, 'id'));
-  }, [pegawaiList, tasks]);
+  const unitOptions = useMemo(
+    () =>
+      buildUnitKerjaOptions(pokjas, [
+        ...pegawaiList.map((p) => p.unitKerja),
+        ...tasks.map((t) => t.unitKerja),
+      ])
+        .map((u) => u.kode)
+        .sort((a, b) => a.localeCompare(b, 'id')),
+    [pokjas, pegawaiList, tasks],
+  );
+
+  const jenisFilteredTasks = useMemo(
+    () => tasks.filter((t) => matchesJenisPenugasanFilter(t, jenisFilter)),
+    [tasks, jenisFilter],
+  );
 
   const pegawaiFolders = useMemo<PegawaiFolder[]>(() => {
     const map = new Map<string, PegawaiFolder>();
-    tasks.forEach((t) => {
+
+    jenisFilteredTasks.forEach((t) => {
+      if (t.status !== 'SURAT_TERBIT' && !hasLaporan(t)) return;
       const involved = t.pegawaiDitugaskan.length > 0 ? t.pegawaiDitugaskan : [t.pengaju];
       const seenInTask = new Set<string>();
-      involved.forEach((p) => {
+      involved.forEach((rawPegawai) => {
+        const p = resolveLivePegawai(rawPegawai, pegawaiList);
+        if (isPegawaiLockedFromTask(p)) return;
         const key = getPegawaiKey(p);
         if (seenInTask.has(key)) return;
         seenInTask.add(key);
@@ -148,7 +146,7 @@ export const ArsipSuratLaporanPage = () => {
             t.nomorSurat.toLowerCase().includes(q),
         ),
     );
-  }, [tasks, selectedUnit, searchQuery]);
+  }, [jenisFilteredTasks, pegawaiList, selectedUnit, searchQuery]);
 
   const activeFolder = useMemo(
     () =>
@@ -163,10 +161,10 @@ export const ArsipSuratLaporanPage = () => {
       return activeFolder.tasks;
     }
     if (selectedUnit !== 'ALL') {
-      return tasks.filter((t) => t.unitKerja === selectedUnit);
+      return jenisFilteredTasks.filter((t) => t.unitKerja === selectedUnit);
     }
-    return tasks;
-  }, [isUserRole, viewMode, activeFolder, tasks, selectedUnit]);
+    return jenisFilteredTasks;
+  }, [isUserRole, viewMode, activeFolder, jenisFilteredTasks, selectedUnit]);
 
   const stats = useMemo(() => {
     const total = scopedTasks.length;
@@ -177,25 +175,27 @@ export const ArsipSuratLaporanPage = () => {
   }, [scopedTasks]);
 
   const filteredTasks = useMemo(() => {
-    return scopedTasks.filter((t) => {
-      if (activeTab === 'SURAT_TERBIT' && t.status !== 'SURAT_TERBIT') return false;
-      if (activeTab === 'LAPORAN' && !hasLaporan(t)) return false;
-      if (activeTab === 'BELUM_LAPORAN' && (t.status !== 'SURAT_TERBIT' || hasLaporan(t))) return false;
-      if (selectedUnit !== 'ALL' && t.unitKerja !== selectedUnit) return false;
+    return sortTasksNewestFirst(
+      scopedTasks.filter((t) => {
+        if (activeTab === 'SURAT_TERBIT' && t.status !== 'SURAT_TERBIT') return false;
+        if (activeTab === 'LAPORAN' && !hasLaporan(t)) return false;
+        if (activeTab === 'BELUM_LAPORAN' && (t.status !== 'SURAT_TERBIT' || hasLaporan(t))) return false;
+        if (selectedUnit !== 'ALL' && t.unitKerja !== selectedUnit) return false;
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const pegawaiMatch = t.pegawaiDitugaskan.some((p) => p.nama.toLowerCase().includes(q));
-        return (
-          t.perihal.toLowerCase().includes(q) ||
-          t.nomorSurat.toLowerCase().includes(q) ||
-          t.pengaju.nama.toLowerCase().includes(q) ||
-          (t.lokasiPenugasan || '').toLowerCase().includes(q) ||
-          pegawaiMatch
-        );
-      }
-      return true;
-    });
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const pegawaiMatch = t.pegawaiDitugaskan.some((p) => p.nama.toLowerCase().includes(q));
+          return (
+            t.perihal.toLowerCase().includes(q) ||
+            t.nomorSurat.toLowerCase().includes(q) ||
+            t.pengaju.nama.toLowerCase().includes(q) ||
+            (t.lokasiPenugasan || '').toLowerCase().includes(q) ||
+            pegawaiMatch
+          );
+        }
+        return true;
+      }),
+    );
   }, [scopedTasks, activeTab, selectedUnit, searchQuery]);
 
   const getStatusBadge = (status: AjuanSuratTugas['status']) => {
@@ -228,10 +228,10 @@ export const ArsipSuratLaporanPage = () => {
         <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
             <span className="h-2 w-2 rounded-full bg-slate-400" />
-            Total Penugasan
+            Total Dokumen Surat
           </span>
           <span className="text-2xl font-bold text-slate-900 mt-1.5 block">{stats.total}</span>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">Seluruh surat tercatat</span>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">Dokumen unik non-draft</span>
         </div>
 
         <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
@@ -240,7 +240,7 @@ export const ArsipSuratLaporanPage = () => {
             Surat Resmi Terbit
           </span>
           <span className="text-2xl font-bold text-slate-900 mt-1.5 block">{stats.suratTerbit}</span>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">Disetujui pimpinan</span>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">Dokumen disetujui pimpinan</span>
         </div>
 
         <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
@@ -249,7 +249,7 @@ export const ArsipSuratLaporanPage = () => {
             Laporan Hasil Tugas
           </span>
           <span className="text-2xl font-bold text-slate-900 mt-1.5 block">{stats.adaLaporan}</span>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">Berkas laporan tersedia</span>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">Dokumen sudah dilapor</span>
         </div>
 
         <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)]">
@@ -258,7 +258,7 @@ export const ArsipSuratLaporanPage = () => {
             Menunggu Laporan
           </span>
           <span className="text-2xl font-bold text-slate-900 mt-1.5 block">{stats.belumLaporan}</span>
-          <span className="text-[11px] text-slate-400 mt-0.5 block">Surat terbit belum dilapor</span>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">Dokumen terbit belum dilapor</span>
         </div>
       </div>
 
@@ -300,7 +300,7 @@ export const ArsipSuratLaporanPage = () => {
                 </h2>
               </div>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                Klik folder untuk melihat surat &amp; laporan pegawai
+                Klik folder (surat tim tampil di tiap pegawai)
               </span>
             </div>
           ) : (
@@ -350,12 +350,26 @@ export const ArsipSuratLaporanPage = () => {
 
             <div className="flex flex-wrap items-center gap-2">
               <select
+                aria-label="Filter jenis penugasan"
+                value={jenisFilter}
+                onChange={(e) => {
+                  setJenisFilter(e.target.value as JenisPenugasanFilter);
+                  setSelectedPegawaiKey(null);
+                }}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-[#5D87FF] cursor-pointer"
+              >
+                <option value="ALL">Semua Jenis</option>
+                <option value="INDIVIDU">Individu (1 Orang)</option>
+                <option value="BERKELOMPOK">Berkelompok (&gt;1 Orang)</option>
+              </select>
+
+              <select
                 value={selectedUnit}
                 onChange={(e) => {
                   setSelectedUnit(e.target.value);
                   setSelectedPegawaiKey(null);
                 }}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-[#5D87FF]"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none focus:border-[#5D87FF] cursor-pointer"
               >
                 <option value="ALL">Semua Unit</option>
                 {unitOptions.map((unit) => (
@@ -491,6 +505,12 @@ export const ArsipSuratLaporanPage = () => {
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${unitColor.bg} ${unitColor.text}`}>
                           {t.unitKerja}
                         </span>
+                        {isTaskBerkelompok(t) && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+                            Berkelompok ({t.pegawaiDitugaskan.length})
+                          </span>
+                        )}
+                        <TaskNewTodayBadge task={t} />
                         <span aria-hidden="true">•</span>
                         <span className="whitespace-nowrap">
                           {t.tanggalMulai}
@@ -501,6 +521,7 @@ export const ArsipSuratLaporanPage = () => {
                         <MapPin className="h-3 w-3 text-rose-400 shrink-0" />
                         <span className="line-clamp-1">{t.lokasiPenugasan}</span>
                       </p>
+                      <TaskLaunchTimestampInfo task={t} showPengaju={!isUserRole} compact />
                     </td>
 
                     <td className="px-6 py-4 text-xs text-slate-700">
@@ -544,70 +565,42 @@ export const ArsipSuratLaporanPage = () => {
                     )}
 
                     <td className="px-6 py-4 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedAjuan(t)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-                          title="Lihat detail penugasan"
-                        >
-                          <Eye className="h-3.5 w-3.5" /> Detail
-                        </button>
-
-                        {activeTab !== 'LAPORAN' && t.status === 'SURAT_TERBIT' && (
-                          <button
-                            type="button"
-                            onClick={() => setSuratToPrint(t)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#5D87FF]/25 bg-[#ECF2FF] px-2.5 py-1.5 text-xs font-semibold text-[#5D87FF] hover:bg-blue-100 transition cursor-pointer"
-                            title="Lihat / cetak surat tugas"
-                          >
-                            <Printer className="h-3.5 w-3.5" /> {activeTab === 'SURAT_TERBIT' ? 'Buka Surat' : 'Surat'}
-                          </button>
-                        )}
-
-                        {activeTab === 'SURAT_TERBIT' && (t.filePerbaikanUrl || t.fileDraftUrl) && (
-                          <button
-                            type="button"
-                            onClick={() =>
+                      {(() => {
+                        const actionItems: TableRowActionItem[] = [];
+                        if (activeTab !== 'LAPORAN' && t.status === 'SURAT_TERBIT') {
+                          actionItems.push({
+                            label: 'Lihat Surat',
+                            icon: Printer,
+                            variant: 'primary',
+                            onClick: () => setSuratToPrint(t),
+                          });
+                        }
+                        actionItems.push({
+                          label: 'Detail',
+                          icon: Eye,
+                          onClick: () => setSelectedAjuan(t),
+                        });
+                        if (activeTab === 'SURAT_TERBIT' && (t.filePerbaikanUrl || t.fileDraftUrl)) {
+                          actionItems.push({
+                            label: 'Unduh Surat',
+                            icon: Download,
+                            onClick: () =>
                               downloadFileUrl(
                                 t.filePerbaikanUrl || t.fileDraftUrl,
                                 t.filePerbaikanNama || t.fileDraftNama || `${t.nomorSurat}.docx`,
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-                            title="Unduh file surat"
-                          >
-                            <Download className="h-3.5 w-3.5" /> Unduh
-                          </button>
-                        )}
-
-                        {activeTab !== 'SURAT_TERBIT' && hasLaporan(t) && (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewLaporan(t)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
-                            title="Lihat pratinjau laporan hasil tugas"
-                          >
-                            <Eye className="h-3.5 w-3.5" /> {activeTab === 'LAPORAN' ? 'Lihat Laporan' : 'Laporan'}
-                          </button>
-                        )}
-
-                        {activeTab === 'LAPORAN' && t.fileLaporanUrl && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadFileUrl(
-                                t.fileLaporanUrl,
-                                t.fileLaporanNama || `Laporan_${t.nomorSurat.replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`,
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-                            title="Unduh file laporan"
-                          >
-                            <Download className="h-3.5 w-3.5" /> Unduh
-                          </button>
-                        )}
-                      </div>
+                              ),
+                          });
+                        }
+                        if (hasLaporan(t)) {
+                          actionItems.push({
+                            label: 'Lihat Laporan',
+                            icon: Eye,
+                            variant: 'emerald',
+                            onClick: () => setPreviewLaporan(t),
+                          });
+                        }
+                        return <TableRowActionMenu items={actionItems} />;
+                      })()}
                     </td>
                   </tr>
                 );
@@ -615,7 +608,7 @@ export const ArsipSuratLaporanPage = () => {
 
               {filteredTasks.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-slate-500">
+                  <td colSpan={4} className="px-6 py-12 text-center text-slate-500">
                     <FileText className="mx-auto h-8 w-8 text-slate-300 mb-2" />
                     <p className="font-semibold text-sm">Belum ada arsip yang sesuai</p>
                     <p className="text-xs text-slate-400 mt-1">Ubah filter atau kata kunci pencarian untuk melihat data lain.</p>
@@ -641,106 +634,10 @@ export const ArsipSuratLaporanPage = () => {
         onClose={() => setSuratToPrint(null)}
       />
 
-      {previewLaporan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
-          <div className="w-full max-w-3xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
-              <div className="min-w-0">
-                <h3 className="text-base font-bold text-slate-900 truncate">
-                  Pratinjau Laporan Hasil Tugas
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5 truncate">
-                  {previewLaporan.nomorSurat} • {previewLaporan.perihal}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewLaporan(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer shrink-0"
-                aria-label="Tutup pratinjau"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="p-6 overflow-y-auto space-y-4 flex-1">
-              {previewLaporan.catatanLaporan && (
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs text-slate-700">
-                  <span className="font-semibold text-slate-900 block mb-1">Catatan Laporan:</span>
-                  <p className="whitespace-pre-wrap">{previewLaporan.catatanLaporan}</p>
-                </div>
-              )}
-
-              {previewLaporan.fileLaporanUrl ? (
-                isImagePreview(previewLaporan.fileLaporanUrl, previewLaporan.fileLaporanNama) ? (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex justify-center">
-                    <img
-                      src={previewLaporan.fileLaporanUrl}
-                      alt={previewLaporan.fileLaporanNama || 'Pratinjau Laporan'}
-                      className="max-h-[60vh] rounded-lg object-contain"
-                    />
-                  </div>
-                ) : isPdfPreview(previewLaporan.fileLaporanUrl, previewLaporan.fileLaporanNama) ? (
-                  <iframe
-                    src={normalizeInlinePdfUrl(previewLaporan.fileLaporanUrl)}
-                    title={previewLaporan.fileLaporanNama || 'Pratinjau Laporan PDF'}
-                    className="w-full h-[60vh] rounded-xl border border-slate-200 bg-slate-50"
-                  />
-                ) : isDocxPreview(previewLaporan.fileLaporanUrl, previewLaporan.fileLaporanNama) ? (
-                  <DocxPreviewViewer
-                    fileUrl={previewLaporan.fileLaporanUrl}
-                    fileName={previewLaporan.fileLaporanNama}
-                  />
-                ) : (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center space-y-2">
-                    <FileText className="mx-auto h-10 w-10 text-[#5D87FF]" />
-                    <p className="text-sm font-semibold text-slate-800">
-                      {previewLaporan.fileLaporanNama || 'Berkas Laporan'}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Format berkas ini tidak mendukung pratinjau langsung di browser. Klik <strong>Unduh Berkas</strong> untuk membukanya.
-                    </p>
-                  </div>
-                )
-              ) : (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center space-y-1.5">
-                  <FileText className="mx-auto h-9 w-9 text-slate-300" />
-                  <p className="text-sm font-semibold text-slate-700">Tidak ada lampiran berkas</p>
-                  <p className="text-xs text-slate-400">
-                    Laporan tercatat pada {previewLaporan.tanggalLaporan || '-'}, tanpa file lampiran.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-6 py-3.5 bg-slate-50/70">
-              <button
-                type="button"
-                onClick={() => setPreviewLaporan(null)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                Tutup
-              </button>
-              {previewLaporan.fileLaporanUrl && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadFileUrl(
-                      previewLaporan.fileLaporanUrl!,
-                      previewLaporan.fileLaporanNama ||
-                        `Laporan_${previewLaporan.nomorSurat.replace(/[^a-zA-Z0-9._-]/g, '_')}.pdf`,
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#5D87FF] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4A75F2] cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Unduh Berkas
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <ArsipLaporanPreviewModal
+        laporan={previewLaporan}
+        onClose={() => setPreviewLaporan(null)}
+      />
 
     </div>
   );

@@ -5,6 +5,13 @@ import type {
   TemplateSuratResmi,
 } from '@/types';
 import { resolveKategoriTemplate } from '@/utils/penugasanHelpers';
+import {
+  buildPegawaiTableHtml,
+  buildSumberBiayaText,
+  escapeHtml,
+  formatTanggalIndo,
+  sanitizeSafeHtml,
+} from '@/utils/suratHtmlHelpers';
 
 export const DEFAULT_STARTER_TEMPLATE_HTML = `<div style="text-align:center;margin:18px 0 22px 0;">
   <div style="font-size:14pt;font-weight:700;letter-spacing:1px;text-transform:uppercase;">SURAT TUGAS</div>
@@ -34,30 +41,6 @@ export const DEFAULT_STARTER_TEMPLATE_HTML = `<div style="text-align:center;marg
     </td>
   </tr>
 </table>`;
-
-const escapeHtml = (value?: string): string => {
-  if (!value) return '';
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-};
-
-const formatTanggalIndoLocal = (tglStr?: string): string => {
-  if (!tglStr) return '';
-  const isoDateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tglStr.trim());
-  const dateObj = isoDateOnly
-    ? new Date(Number(isoDateOnly[1]), Number(isoDateOnly[2]) - 1, Number(isoDateOnly[3]))
-    : new Date(tglStr);
-  if (Number.isNaN(dateObj.getTime())) return tglStr;
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(dateObj);
-};
 
 interface ZipFileEntry {
   name: string;
@@ -400,7 +383,7 @@ export const parseDocxFileToTemplate = async (file: File): Promise<ParsedDocxTem
   }
 
   return {
-    kontenHtml: htmlBlocks.join('\n'),
+    kontenHtml: sanitizeSafeHtml(htmlBlocks.join('\n')),
     plainLines,
     prefillData: detectPrefillFromLines(plainLines),
   };
@@ -422,73 +405,6 @@ export interface TemplateSubstitutionData {
   namaKepala?: string;
   pegawaiDitugaskan: Pegawai[];
 }
-
-const buildPegawaiTableHtml = (
-  pegawaiList: Pegawai[],
-  kategori: KategoriTemplateSurat,
-): string => {
-  const list = pegawaiList.length > 0
-    ? pegawaiList
-    : [
-        {
-          id: 'placeholder',
-          nama: '...........................',
-          nip: '...........................',
-          unitKerja: 'RBI' as const,
-          jabatan: '...........................',
-          pangkatGolongan: '...........................',
-        },
-      ];
-
-  if (kategori === 'INDIVIDU') {
-    const p = list[0];
-    return `<table class="spt-layout-table" width="100%" style="font-size:11pt;line-height:1.55;margin:6px 0 14px 0;width:100%;border-collapse:collapse;">
-      <tr><td width="28" style="width:28px;">&nbsp;</td><td width="185" style="width:185px;">nama</td><td width="14" style="width:14px;">:</td><td style="font-weight:700;">${escapeHtml(p.nama)}</td></tr>
-      <tr><td width="28" style="width:28px;">&nbsp;</td><td width="185" style="width:185px;letter-spacing:1.5px;">N I P</td><td width="14" style="width:14px;">:</td><td>${escapeHtml(p.nip || '-')}</td></tr>
-      <tr><td width="28" style="width:28px;">&nbsp;</td><td width="185" style="width:185px;">Pangkat dan Golongan</td><td width="14" style="width:14px;">:</td><td>${escapeHtml(p.pangkatGolongan || '-')}</td></tr>
-      <tr><td width="28" style="width:28px;">&nbsp;</td><td width="185" style="width:185px;">jabatan</td><td width="14" style="width:14px;">:</td><td>${escapeHtml(p.jabatan || '-')}</td></tr>
-    </table>`;
-  }
-
-  if (kategori === 'BERDUA') {
-    return list
-      .slice(0, 2)
-      .map(
-        (p, idx) => `<table class="spt-layout-table" width="100%" style="font-size:11pt;line-height:1.5;margin:0 0 10px 0;width:100%;border-collapse:collapse;">
-          <tr><td width="28" style="width:28px;">&nbsp;</td><td width="22" style="width:22px;font-weight:700;">${idx + 1}.</td><td width="170" style="width:170px;">nama</td><td width="14" style="width:14px;">:</td><td style="font-weight:700;">${escapeHtml(p.nama)}</td></tr>
-          <tr><td width="28" style="width:28px;">&nbsp;</td><td width="22" style="width:22px;">&nbsp;</td><td width="170" style="width:170px;letter-spacing:1.5px;">N I P</td><td width="14" style="width:14px;">:</td><td>${escapeHtml(p.nip || '-')}</td></tr>
-          <tr><td width="28" style="width:28px;">&nbsp;</td><td width="22" style="width:22px;">&nbsp;</td><td width="170" style="width:170px;">Pangkat dan Golongan</td><td width="14" style="width:14px;">:</td><td>${escapeHtml(p.pangkatGolongan || '-')}</td></tr>
-          <tr><td width="28" style="width:28px;">&nbsp;</td><td width="22" style="width:22px;">&nbsp;</td><td width="170" style="width:170px;">jabatan</td><td width="14" style="width:14px;">:</td><td>${escapeHtml(p.jabatan || '-')}</td></tr>
-        </table>`,
-      )
-      .join('');
-  }
-
-  const rows = list
-    .map(
-      (p, idx) => `<tr>
-        <td style="text-align:center;font-weight:700;border:1px solid #334155;padding:6px;">${idx + 1}</td>
-        <td style="font-weight:700;border:1px solid #334155;padding:6px;">${escapeHtml(p.nama)}</td>
-        <td style="text-align:center;border:1px solid #334155;padding:6px;">${escapeHtml(p.nip || '-')}</td>
-        <td style="text-align:center;border:1px solid #334155;padding:6px;">${escapeHtml(p.pangkatGolongan || '-')}</td>
-        <td style="border:1px solid #334155;padding:6px;">${escapeHtml(p.jabatan || '-')}</td>
-      </tr>`,
-    )
-    .join('');
-
-  return `<table class="spt-data-table" style="width:100%;border-collapse:collapse;margin:10px 0 16px 0;font-size:10pt;">
-    <thead>
-      <tr>
-        <th style="width:32px;border:1px solid #334155;padding:6px;background:#f8fafc;">No</th>
-        <th style="border:1px solid #334155;padding:6px;background:#f8fafc;">Nama Pegawai &amp; Gelar</th>
-        <th style="border:1px solid #334155;padding:6px;background:#f8fafc;">NIP</th>
-        <th style="border:1px solid #334155;padding:6px;background:#f8fafc;">Pangkat / Golongan</th>
-        <th style="border:1px solid #334155;padding:6px;background:#f8fafc;">Jabatan</th>
-      </tr>
-    </thead>
-    <tbody>${rows}</tbody>
-  </table>`;
-};
 
 const replacePlainTextInHtmlNodes = (html: string, fromText: string, toText: string): string => {
   if (!fromText || !toText || fromText === toText) return html;
@@ -521,8 +437,8 @@ export const renderApprovalTemplateHtml = (
     data.kategoriTemplate ?? template.kategoriTemplate,
   );
 
-  const tglMulai = formatTanggalIndoLocal(data.tanggalMulai) || template.prefillData?.tanggalMulai || '....................';
-  const tglSelesai = formatTanggalIndoLocal(data.tanggalSelesai || data.tanggalMulai);
+  const tglMulai = formatTanggalIndo(data.tanggalMulai, '') || template.prefillData?.tanggalMulai || '....................';
+  const tglSelesai = formatTanggalIndo(data.tanggalSelesai || data.tanggalMulai, '');
   const rentangTanggal =
     tglSelesai && tglSelesai !== tglMulai ? `${tglMulai} sampai dengan tanggal ${tglSelesai}` : tglMulai;
 
@@ -539,19 +455,12 @@ export const renderApprovalTemplateHtml = (
     dasarTanggal ? `, tanggal ${dasarTanggal}` : ''
   }.`;
 
-  const biayaText = (() => {
-    const mode = data.sumberBiaya ?? template.prefillData?.sumberBiaya ?? 'PENYELENGGARA';
-    if (mode === 'DIPA') {
-      const yr = /^(\d{4})-/.exec(data.tanggalMulai || '')?.[1] || '2026';
-      return `Seluruh biaya perjalanan dinas yang berkaitan dengan kegiatan tersebut dibebankan pada DIPA BBPPMPV BMTI Tahun Anggaran ${yr}.`;
-    }
-    if (mode === 'LAINNYA') {
-      return 'Seluruh biaya perjalanan dinas yang berkaitan dengan kegiatan tersebut dibebankan pada pihak penyelenggara (akomodasi) dan DIPA BBPPMPV BMTI (perjalanan dinas).';
-    }
-    return 'Seluruh biaya perjalanan dinas yang berkaitan dengan kegiatan tersebut dibebankan pada pihak penyelenggara sesuai dengan ketentuan yang berlaku.';
-  })();
+  const biayaText = buildSumberBiayaText(
+    data.sumberBiaya ?? template.prefillData?.sumberBiaya ?? 'PENYELENGGARA',
+    data.tanggalMulai,
+  );
 
-  let bodyHtml = template.kontenHtml;
+  let bodyHtml = sanitizeSafeHtml(template.kontenHtml);
 
   // 1. Substitusi variabel {{...}}
   const tokens: Record<string, string> = {

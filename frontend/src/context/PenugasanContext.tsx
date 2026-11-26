@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type {
   AjuanSuratTugas,
   Pegawai,
@@ -9,6 +9,12 @@ import type {
 import { apiService } from '@/api/apiService';
 import { dummyAjuanSuratTugas, dummyPegawaiList, syncDummyPegawaiList } from '@/data/dummyData';
 import { useAuth } from '@/hooks/useAuth';
+import {
+  deriveUsernameFromEmail,
+  formatDateTimeShort,
+  formatLocalTimestamp,
+  toIsoDateString,
+} from '@/utils/formatter';
 import { downloadFileUrl } from '@/utils/penugasanHelpers';
 import {
   isPegawaiMatch,
@@ -53,19 +59,6 @@ interface PenugasanContextType {
 }
 
 const PenugasanContext = createContext<PenugasanContextType | undefined>(undefined);
-
-const extractApiErrorInfo = (err: unknown): { status?: number; message?: string } => {
-  if (!err || typeof err !== 'object') return {};
-  const rec = err as { response?: { status?: number; data?: { message?: unknown } } };
-  const status = rec.response?.status;
-  const rawMessage = rec.response?.data?.message;
-  const message = Array.isArray(rawMessage)
-    ? rawMessage.filter((m): m is string => typeof m === 'string').join(', ')
-    : typeof rawMessage === 'string'
-      ? rawMessage
-      : undefined;
-  return { status, message };
-};
 
 export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
@@ -224,23 +217,45 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [refreshTasks, refreshPegawai, refreshTemplates]);
 
+  const isBackgroundSyncingRef = useRef(false);
+
   useEffect(() => {
-    const syncAll = () => {
-      void refreshTasks();
-      void refreshPegawai();
-      void refreshTemplates();
+    if (!user) return;
+    const syncAll = async () => {
+      if (isBackgroundSyncingRef.current) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      isBackgroundSyncingRef.current = true;
+      try {
+        await Promise.all([refreshTasks(), refreshPegawai(), refreshTemplates()]);
+      } finally {
+        isBackgroundSyncingRef.current = false;
+      }
     };
-    const initialTimer = window.setTimeout(syncAll, 0);
-    // Polling interval 3 detik untuk sinkronisasi realtime lintas tab/role
-    const interval = window.setInterval(syncAll, 3000);
+    const initialTimer = window.setTimeout(() => {
+      void syncAll();
+    }, 0);
+    // Polling latar 15 detik dengan penjaga in-flight & tab aktif
+    const interval = window.setInterval(() => {
+      void syncAll();
+    }, 15_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void syncAll();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.clearTimeout(initialTimer);
       window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [refreshTasks, refreshPegawai, refreshTemplates]);
+  }, [user, refreshTasks, refreshPegawai, refreshTemplates]);
 
   const createTask = async (newTaskData: Partial<AjuanSuratTugas>): Promise<AjuanSuratTugas> => {
     setIsLoading(true);
+    const nowIso = new Date().toISOString();
     const newTask: AjuanSuratTugas = {
       id: newTaskData.id || `st-${Date.now()}`,
       nomorSurat: newTaskData.nomorSurat || `ST/00${tasks.length + 1}/2026`,
@@ -248,8 +263,8 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       pengaju: (newTaskData.pengaju || dummyPegawaiList[0]) as Pegawai,
       pegawaiDitugaskan: newTaskData.pegawaiDitugaskan || [],
       unitKerja: (newTaskData.unitKerja || 'RBI') as UnitKerjaType,
-      tanggalMulai: newTaskData.tanggalMulai || new Date().toISOString().substring(0, 10),
-      tanggalSelesai: newTaskData.tanggalSelesai || new Date().toISOString().substring(0, 10),
+      tanggalMulai: newTaskData.tanggalMulai || toIsoDateString(),
+      tanggalSelesai: newTaskData.tanggalSelesai || toIsoDateString(),
       lokasiPenugasan: newTaskData.lokasiPenugasan || 'Kantor Pusat',
       lokasiSpesifik: newTaskData.lokasiSpesifik,
       koordinat: newTaskData.koordinat || [-6.9147, 107.6098],
@@ -265,13 +280,18 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ttdApprovalPng: newTaskData.ttdApprovalPng,
       ttdApprovalSignerName: newTaskData.ttdApprovalSignerName,
       ttdApprovalSignedAt: newTaskData.ttdApprovalSignedAt,
+      createdAt: newTaskData.createdAt || nowIso,
+      updatedAt: newTaskData.updatedAt || nowIso,
+      terbitAt:
+        newTaskData.terbitAt ||
+        (newTaskData.status === 'SURAT_TERBIT' ? nowIso : undefined),
       status: newTaskData.status || 'DRAFT',
       workflow: newTaskData.workflow || [
         {
           stage: 'DRAFT',
           label: 'Pengajuan Draft ST',
           actor: 'Pengaju',
-          tanggal: new Date().toISOString().replace('T', ' ').substring(0, 16),
+          tanggal: formatLocalTimestamp(),
           status: 'COMPLETED',
           catatan: 'Draft tugas telah masuk ke sistem antrean.',
         },
@@ -301,36 +321,49 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextTasks = [newTask, ...tasks];
     syncTasks(nextTasks);
 
-    // Sync to backend asynchronously
-    try {
-      await apiService.createTugas(newTask);
-      setLoadError(null);
-    } catch (err) {
-      const apiErr = extractApiErrorInfo(err);
-      if (apiErr.status && apiErr.status >= 400 && apiErr.status < 500) {
-        syncTasks(previousTasks);
-        setLoadError(apiErr.message || 'Pengajuan ditolak oleh server.');
-      } else {
-        setLoadError('Gagal menyinkronkan pengajuan ke server. Data tersimpan sementara di cache lokal.');
-        setIsUsingCache(true);
+    const res = await apiService.createTugas(newTask);
+    if (res.success) {
+      if (res.data) {
+        syncTasks(normalizeTaskList([res.data, ...previousTasks]));
       }
+      setLoadError(null);
+      setIsUsingCache(false);
+      setIsLoading(false);
+      return res.data || newTask;
     }
 
+    if (!res.fallback) {
+      syncTasks(previousTasks);
+      const errMsg = res.message || 'Pengajuan ditolak oleh server.';
+      setLoadError(errMsg);
+      setIsLoading(false);
+      throw new Error(errMsg);
+    }
+
+    setLoadError('Gagal menyinkronkan pengajuan ke server. Data tersimpan sementara di cache lokal.');
+    setIsUsingCache(true);
     setIsLoading(false);
     return newTask;
   };
 
   const updateTaskStatus = async (id: string, status: string): Promise<void> => {
     const previousTasks = tasks;
+    const nowIso = new Date().toISOString();
+    const nowLocalTs = formatLocalTimestamp();
     const nextTasks: AjuanSuratTugas[] = tasks.map((t) => {
       if (t.id === id) {
         return {
           ...t,
           status: status as StatusSuratTugas,
+          updatedAt: nowIso,
+          terbitAt: status === 'SURAT_TERBIT' ? t.terbitAt || nowIso : t.terbitAt,
           workflow: (t.workflow || []).map((w) => {
-            if (status === 'SURAT_TERBIT') return { ...w, status: 'COMPLETED' };
-            if (status === 'DITOLAK' && w.stage === 'PERSETUJUAN_PIMPINAN')
-              return { ...w, status: 'REJECTED' };
+            if (status === 'SURAT_TERBIT') {
+              return { ...w, status: 'COMPLETED', tanggal: w.tanggal || nowLocalTs };
+            }
+            if (status === 'DITOLAK' && w.stage === 'PERSETUJUAN_PIMPINAN') {
+              return { ...w, status: 'REJECTED', tanggal: w.tanggal || nowLocalTs };
+            }
             return w;
           }),
         };
@@ -340,29 +373,36 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     syncTasks(nextTasks);
 
-    // Sync to backend
-    try {
-      await apiService.updateStatusTugas(id, status);
+    const res = await apiService.updateStatusTugas(id, status);
+    if (res.success) {
       setLoadError(null);
-    } catch (err) {
-      const apiErr = extractApiErrorInfo(err);
-      if (apiErr.status && apiErr.status >= 400 && apiErr.status < 500) {
-        syncTasks(previousTasks);
-        setLoadError(apiErr.message || 'Perubahan status ditolak oleh server.');
-      } else {
-        setLoadError('Gagal mengirim pembaruan status ke server. Perubahan tersimpan di cache lokal.');
-        setIsUsingCache(true);
-      }
+      setIsUsingCache(false);
+      return;
     }
+
+    if (!res.fallback) {
+      syncTasks(previousTasks);
+      const errMsg = res.message || 'Perubahan status ditolak oleh server.';
+      setLoadError(errMsg);
+      throw new Error(errMsg);
+    }
+
+    setLoadError('Gagal mengirim pembaruan status ke server. Perubahan tersimpan di cache lokal.');
+    setIsUsingCache(true);
   };
 
   const updateTask = async (id: string, updatedData: Partial<AjuanSuratTugas>): Promise<void> => {
     const previousTasks = tasks;
+    const nowIso = new Date().toISOString();
     const nextTasks: AjuanSuratTugas[] = tasks.map((t) => {
       if (t.id === id) {
         return {
           ...t,
           ...updatedData,
+          updatedAt: nowIso,
+          ...(updatedData.status === 'SURAT_TERBIT'
+            ? { terbitAt: updatedData.terbitAt || t.terbitAt || nowIso }
+            : {}),
         };
       }
       return t;
@@ -370,19 +410,22 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     syncTasks(nextTasks);
 
-    try {
-      await apiService.updateTugas(id, updatedData);
+    const res = await apiService.updateTugas(id, updatedData);
+    if (res.success) {
       setLoadError(null);
-    } catch (err) {
-      const apiErr = extractApiErrorInfo(err);
-      if (apiErr.status && apiErr.status >= 400 && apiErr.status < 500) {
-        syncTasks(previousTasks);
-        setLoadError(apiErr.message || 'Pembaruan data ditolak oleh server.');
-      } else {
-        setLoadError('Gagal menyimpan perubahan ke server. Perubahan tersimpan di cache lokal.');
-        setIsUsingCache(true);
-      }
+      setIsUsingCache(false);
+      return;
     }
+
+    if (!res.fallback) {
+      syncTasks(previousTasks);
+      const errMsg = res.message || 'Pembaruan data ditolak oleh server.';
+      setLoadError(errMsg);
+      throw new Error(errMsg);
+    }
+
+    setLoadError('Gagal menyimpan perubahan ke server. Perubahan tersimpan di cache lokal.');
+    setIsUsingCache(true);
   };
 
   const deleteTask = async (id: string): Promise<void> => {
@@ -390,19 +433,22 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextTasks = tasks.filter((t) => t.id !== id);
     syncTasks(nextTasks);
 
-    try {
-      await apiService.deleteTugas(id);
+    const res = await apiService.deleteTugas(id);
+    if (res.success) {
       setLoadError(null);
-    } catch (err) {
-      const apiErr = extractApiErrorInfo(err);
-      if (apiErr.status && apiErr.status >= 400 && apiErr.status < 500) {
-        syncTasks(previousTasks);
-        setLoadError(apiErr.message || 'Penghapusan data ditolak oleh server.');
-      } else {
-        setLoadError('Gagal menghapus data di server. Perubahan tersimpan di cache lokal.');
-        setIsUsingCache(true);
-      }
+      setIsUsingCache(false);
+      return;
     }
+
+    if (!res.fallback) {
+      syncTasks(previousTasks);
+      const errMsg = res.message || 'Penghapusan data ditolak oleh server.';
+      setLoadError(errMsg);
+      throw new Error(errMsg);
+    }
+
+    setLoadError('Gagal menghapus data di server. Perubahan tersimpan di cache lokal.');
+    setIsUsingCache(true);
   };
 
   const addPegawai = async (
@@ -413,9 +459,7 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const jabatan = (newPegawaiData.jabatan || '').trim();
     const email = newPegawaiData.email?.trim() || undefined;
     const rawUsername = newPegawaiData.username?.trim().toLowerCase();
-    const derivedFromEmail = email?.includes('@')
-      ? email.split('@')[0].trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
-      : '';
+    const derivedFromEmail = deriveUsernameFromEmail(email);
     const derivedFromNama = nama
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '.')
@@ -454,9 +498,7 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       pangkatGolongan: newPegawaiData.pangkatGolongan?.trim() || undefined,
       telepon: newPegawaiData.telepon?.trim() || undefined,
       email,
-      fotoAvatar:
-        newPegawaiData.fotoAvatar?.trim() ||
-        `${import.meta.env.BASE_URL}pp-navbar-2.jpg`,
+      fotoAvatar: newPegawaiData.fotoAvatar?.trim() || undefined,
       username,
       password: rawPassword || 'password123',
       role: newPegawaiData.role || 'USER',
@@ -474,10 +516,12 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
     }
 
-    syncPegawai([...pegawaiList, candidate]);
+    const { password: _ignoredPwd, ...safeCandidate } = candidate;
+    void _ignoredPwd;
+    syncPegawai([...pegawaiList, safeCandidate]);
     return {
       success: true,
-      data: candidate,
+      data: safeCandidate,
       message: 'Backend offline: data pegawai disimpan sementara di browser.',
     };
   };
@@ -551,9 +595,11 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
     }
 
-    const nextList = pegawaiList.map((p) => (p.id === id ? merged : p));
+    const { password: _ignoredPwd, ...safeMerged } = merged;
+    void _ignoredPwd;
+    const nextList = pegawaiList.map((p) => (p.id === id ? safeMerged : p));
     syncPegawai(nextList);
-    return { success: true, data: merged };
+    return { success: true, data: safeMerged };
   };
 
   const deletePegawai = async (id: string): Promise<PenugasanActionResult> => {
@@ -584,13 +630,8 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     async (
       tpl: Omit<TemplateSuratResmi, 'id' | 'diperbaruiPada'> & { id?: string },
     ): Promise<{ data: TemplateSuratResmi; persistedToDb: boolean }> => {
-      const nowStr = new Date().toLocaleString('id-ID', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      const previousTemplates = templates;
+      const nowStr = formatDateTimeShort();
       if (tpl.id) {
         const existing = templates.find((item) => item.id === tpl.id);
         if (existing) {
@@ -603,14 +644,32 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           syncTemplates(templates.map((item) => (item.id === existing.id ? updated : item)));
           const res = await apiService.updateTemplate(existing.id, updated);
           if (res.success && res.data) {
+            setLoadError(null);
+            setIsUsingCache(false);
             return { data: res.data, persistedToDb: true };
           }
-          // Jika belum ada di DB (misalnya baru dibuat offline sebelumnya), coba create
-          const createRes = await apiService.createTemplate(updated);
-          return {
-            data: createRes.success && createRes.data ? createRes.data : updated,
-            persistedToDb: createRes.success,
-          };
+          if (!res.fallback && res.status !== 404) {
+            syncTemplates(previousTemplates);
+            const errMsg = res.message || 'Gagal memperbarui template surat.';
+            setLoadError(errMsg);
+            throw new Error(errMsg);
+          }
+          if (res.status === 404) {
+            // Jika belum ada di DB (misalnya baru dibuat offline sebelumnya), coba create
+            const createRes = await apiService.createTemplate(updated);
+            if (createRes.success && createRes.data) {
+              setLoadError(null);
+              setIsUsingCache(false);
+              return { data: createRes.data, persistedToDb: true };
+            }
+            if (!createRes.fallback) {
+              syncTemplates(previousTemplates);
+              const errMsg = createRes.message || 'Gagal menyimpan template surat ke database.';
+              setLoadError(errMsg);
+              throw new Error(errMsg);
+            }
+          }
+          return { data: updated, persistedToDb: false };
         }
       }
       const created: TemplateSuratResmi = {
@@ -620,18 +679,42 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       };
       syncTemplates([created, ...templates]);
       const res = await apiService.createTemplate(created);
-      return {
-        data: res.success && res.data ? res.data : created,
-        persistedToDb: res.success,
-      };
+      if (res.success && res.data) {
+        setLoadError(null);
+        setIsUsingCache(false);
+        return { data: res.data, persistedToDb: true };
+      }
+      if (!res.fallback) {
+        syncTemplates(previousTemplates);
+        const errMsg = res.message || 'Gagal menyimpan template surat ke database.';
+        setLoadError(errMsg);
+        throw new Error(errMsg);
+      }
+      return { data: created, persistedToDb: false };
     },
     [templates, syncTemplates],
   );
 
   const deleteTemplate = useCallback(
     async (id: string) => {
+      const previousTemplates = templates;
       syncTemplates(templates.filter((item) => item.id !== id));
-      await apiService.deleteTemplate(id);
+      const res = await apiService.deleteTemplate(id);
+      if (res.success) {
+        setLoadError(null);
+        setIsUsingCache(false);
+        return;
+      }
+      if (!res.fallback && res.status !== 404) {
+        syncTemplates(previousTemplates);
+        const errMsg = res.message || 'Gagal menghapus template surat.';
+        setLoadError(errMsg);
+        throw new Error(errMsg);
+      }
+      if (res.fallback) {
+        setLoadError('Gagal menghapus template di server. Perubahan tersimpan di cache lokal.');
+        setIsUsingCache(true);
+      }
     },
     [templates, syncTemplates],
   );
@@ -640,11 +723,27 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     async (id: string) => {
       const target = templates.find((item) => item.id === id);
       if (!target) return;
+      const previousTemplates = templates;
       const nextAktif = !target.aktif;
       syncTemplates(
         templates.map((item) => (item.id === id ? { ...item, aktif: nextAktif } : item)),
       );
-      await apiService.updateTemplate(id, { aktif: nextAktif });
+      const res = await apiService.updateTemplate(id, { aktif: nextAktif });
+      if (res.success) {
+        setLoadError(null);
+        setIsUsingCache(false);
+        return;
+      }
+      if (!res.fallback && res.status !== 404) {
+        syncTemplates(previousTemplates);
+        const errMsg = res.message || 'Gagal memperbarui status template surat.';
+        setLoadError(errMsg);
+        throw new Error(errMsg);
+      }
+      if (res.fallback) {
+        setLoadError('Gagal memperbarui status template di server. Perubahan tersimpan di cache lokal.');
+        setIsUsingCache(true);
+      }
     },
     [templates, syncTemplates],
   );
@@ -668,18 +767,25 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [],
   );
 
+  const isAdminUser = user?.role?.trim().toUpperCase() === 'ADMIN';
+
+  const visibleTasks = useMemo(
+    () => (isAdminUser ? tasks : tasks.filter((task) => task.status !== 'DRAFT')),
+    [tasks, isAdminUser],
+  );
+
   const myTasks = useMemo(() => {
     if (!user) return [];
-    return tasks.filter((task) => {
+    return visibleTasks.filter((task) => {
       if (isPegawaiMatch(task.pengaju, user)) return true;
       return (task.pegawaiDitugaskan || []).some((peg) => isPegawaiMatch(peg, user));
     });
-  }, [tasks, user]);
+  }, [visibleTasks, user]);
 
   return (
     <PenugasanContext.Provider
       value={{
-        tasks,
+        tasks: visibleTasks,
         myTasks,
         pegawaiList,
         templates,

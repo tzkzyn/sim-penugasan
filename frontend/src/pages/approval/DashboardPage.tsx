@@ -1,8 +1,14 @@
-import { useState, useEffect } from 'react';
-import { formatDate } from '@/utils/formatter';
+import { useMemo, useState } from 'react';
+import { formatDate, formatLokasiDisplay, toIsoDateString } from '@/utils/formatter';
 import { useAuth } from '@/hooks/useAuth';
-import { apiService } from '@/api/apiService';
+import { usePengajuanCuti } from '@/hooks/usePengajuanCuti';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { sortTasksNewestFirst } from '@/utils/penugasanHelpers';
+import {
+  TaskLaunchModalMetaCard,
+  TaskLaunchTimestampInfo,
+  TaskNewTodayBadge,
+} from '@/components/ui/TaskLaunchTimestampInfo';
 import {
   UNIT_COLORS,
 } from '@/data/dummyData';
@@ -21,7 +27,7 @@ import {
   Eye,
 } from 'lucide-react';
 
-type DashboardTableFilter = 'PENDING' | 'DRAFT' | 'APPROVED' | 'REJECTED' | 'ALL';
+type DashboardTableFilter = 'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL';
 
 const STATUS_META: Record<StatusSuratTugas, { label: string; badgeClass: string }> = {
   DRAFT: {
@@ -49,61 +55,19 @@ const STATUS_META: Record<StatusSuratTugas, { label: string; badgeClass: string 
 export const DashboardPage = () => {
   const { user } = useAuth();
   const { tasks } = usePenugasan();
-  const todayFormatted = formatDate(new Date().toISOString());
+  const todayFormatted = formatDate(toIsoDateString());
 
   const [selectedAjuan, setSelectedAjuan] = useState<AjuanSuratTugas | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [tableFilter, setTableFilter] = useState<DashboardTableFilter>('PENDING');
-  const [pendingCutiCount, setPendingCutiCount] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    const checkCuti = async () => {
-      const res = await apiService.getCuti();
-      if (active && res.success && Array.isArray(res.data)) {
-        setPendingCutiCount(res.data.filter((p) => p.status === 'MENUNGGU').length);
-        try {
-          localStorage.setItem('sim_pengajuan_cuti', JSON.stringify(res.data));
-        } catch {
-          // ignore
-        }
-        return;
-      }
-      try {
-        const saved = localStorage.getItem('sim_pengajuan_cuti');
-        if (active && saved) {
-          const parsed: unknown = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            setPendingCutiCount(
-              parsed.filter(
-                (p): p is { status?: unknown } =>
-                  Boolean(p && typeof p === 'object' && (p as { status?: unknown }).status === 'MENUNGGU')
-              ).length
-            );
-          }
-        }
-      } catch {
-        // ignore invalid localStorage data
-      }
-    };
-    void checkCuti();
-    window.addEventListener('storage', checkCuti);
-    const interval = setInterval(() => {
-      void checkCuti();
-    }, 10000);
-    return () => {
-      active = false;
-      window.removeEventListener('storage', checkCuti);
-      clearInterval(interval);
-    };
-  }, []);
+  const { cutiList } = usePengajuanCuti();
+  const pendingCutiCount = cutiList.filter((p) => p.status === 'MENUNGGU').length;
   const myUnitData = tasks;
 
   const approvedLettersCount = myUnitData.filter((item) => item.status === 'SURAT_TERBIT').length;
   const pendingLettersCount = myUnitData.filter(
     (item) => item.status === 'VERIFIKASI_SUBBAGIAN' || item.status === 'PERSETUJUAN_PIMPINAN'
   ).length;
-  const draftLettersCount = myUnitData.filter((item) => item.status === 'DRAFT').length;
   const rejectedLettersCount = myUnitData.filter((item) => item.status === 'DITOLAK').length;
   const belumLaporanCount = myUnitData.filter(
     (item) =>
@@ -111,39 +75,27 @@ export const DashboardPage = () => {
       !(item.fileLaporanUrl || item.fileLaporanNama || item.tanggalLaporan)
   ).length;
 
-  const recentAjuan = myUnitData
-    .filter((item) => {
-      if (tableFilter === 'APPROVED') return item.status === 'SURAT_TERBIT';
-      if (tableFilter === 'PENDING') {
-        return item.status === 'VERIFIKASI_SUBBAGIAN' || item.status === 'PERSETUJUAN_PIMPINAN';
-      }
-      if (tableFilter === 'DRAFT') return item.status === 'DRAFT';
-      if (tableFilter === 'REJECTED') return item.status === 'DITOLAK';
-      return true;
-    })
-    .slice(0, 8);
+  const recentAjuan = useMemo(
+    () =>
+      sortTasksNewestFirst(
+        myUnitData.filter((item) => {
+          if (tableFilter === 'APPROVED') return item.status === 'SURAT_TERBIT';
+          if (tableFilter === 'PENDING') {
+            return item.status === 'VERIFIKASI_SUBBAGIAN' || item.status === 'PERSETUJUAN_PIMPINAN';
+          }
+          if (tableFilter === 'REJECTED') return item.status === 'DITOLAK';
+          return true;
+        }),
+      ).slice(0, 8),
+    [myUnitData, tableFilter],
+  );
 
   const filterTabs: { id: DashboardTableFilter; label: string; count: number }[] = [
     { id: 'PENDING', label: 'Menunggu Approval', count: pendingLettersCount },
-    { id: 'DRAFT', label: 'Draft', count: draftLettersCount },
     { id: 'APPROVED', label: 'Disetujui', count: approvedLettersCount },
     { id: 'REJECTED', label: 'Ditolak', count: rejectedLettersCount },
     { id: 'ALL', label: 'Semua', count: myUnitData.length },
   ];
-
-  const formatLokasiDisplay = (lokasi?: string | null) => {
-    const cleaned = (lokasi ?? '').trim();
-    if (!cleaned) return '';
-    if (cleaned.toLowerCase().includes('jawa barat')) return cleaned;
-    if (
-      cleaned.toLowerCase().includes('kota ') ||
-      cleaned.toLowerCase().includes('kabupaten ') ||
-      cleaned.toLowerCase().includes('kecamatan ')
-    ) {
-      return `${cleaned}, Jawa Barat`;
-    }
-    return cleaned;
-  };
 
   return (
     <div className="p-2 sm:p-4 space-y-6 max-w-7xl mx-auto">
@@ -246,11 +198,9 @@ export const DashboardPage = () => {
               ? 'Surat Tugas Disetujui'
               : tableFilter === 'PENDING'
                 ? 'Surat Tugas Butuh Approval'
-                : tableFilter === 'DRAFT'
-                  ? 'Draft Surat Tugas'
-                  : tableFilter === 'REJECTED'
-                    ? 'Surat Tugas Ditolak'
-                    : 'Proses Ajuan Surat Tugas Terbaru'}
+                : tableFilter === 'REJECTED'
+                  ? 'Surat Tugas Ditolak'
+                  : 'Proses Ajuan Surat Tugas Terbaru'}
           </h3>
           <Link
             to="/approval/approval-tugas"
@@ -294,7 +244,7 @@ export const DashboardPage = () => {
                 <th className="py-3 px-4 font-semibold text-xs uppercase tracking-wider">No. Surat / Perihal</th>
                 <th className="py-3 px-4 font-semibold text-xs uppercase tracking-wider">Status</th>
                 <th className="py-3 px-4 font-semibold text-xs uppercase tracking-wider">Unit &amp; Lokasi</th>
-                <th className="py-3 px-4 font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Tanggal</th>
+                <th className="py-3 px-4 font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Waktu Peluncuran &amp; Dinas</th>
                 <th className="py-3 px-4 font-semibold text-xs uppercase tracking-wider text-right">Aksi</th>
               </tr>
             </thead>
@@ -318,7 +268,10 @@ export const DashboardPage = () => {
                     className="group hover:bg-slate-50 cursor-pointer transition-colors"
                   >
                     <td className="py-3 px-4">
-                      <div className="font-mono text-xs font-bold text-[#5D87FF] mb-1">{item.nomorSurat}</div>
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        <span className="font-mono text-xs font-bold text-[#5D87FF]">{item.nomorSurat}</span>
+                        <TaskNewTodayBadge task={item} />
+                      </div>
                       <div className="font-medium text-slate-800 line-clamp-1">{item.perihal}</div>
                     </td>
                     <td className="py-3 px-4">
@@ -327,8 +280,6 @@ export const DashboardPage = () => {
                           <CheckCircle2 className="w-3.5 h-3.5" />
                         ) : statusIsRejected ? (
                           <X className="w-3.5 h-3.5" />
-                        ) : item.status === 'DRAFT' ? (
-                          <FileText className="w-3.5 h-3.5" />
                         ) : (
                           <Clock className="w-3.5 h-3.5" />
                         )}
@@ -346,8 +297,11 @@ export const DashboardPage = () => {
                         </span>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">
-                      {item.tanggalMulai ? formatDate(item.tanggalMulai) : '-'}
+                    <td className="py-3 px-4 text-xs text-slate-500">
+                      <div className="whitespace-nowrap font-medium text-slate-700">
+                        {item.tanggalMulai ? formatDate(item.tanggalMulai) : '-'}
+                      </div>
+                      <TaskLaunchTimestampInfo task={item} showPengaju compact />
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <button
@@ -421,6 +375,7 @@ export const DashboardPage = () => {
                 <div className="text-[11px] font-semibold uppercase text-slate-500 mb-2">Lokasi</div>
                 <div className="text-sm font-semibold text-slate-800">{formatLokasiDisplay(selectedAjuan.lokasiPenugasan)}</div>
               </div>
+              <TaskLaunchModalMetaCard task={selectedAjuan} />
             </div>
 
             <div className="space-y-4">

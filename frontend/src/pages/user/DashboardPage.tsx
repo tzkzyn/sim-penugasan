@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react';
-import { formatDate } from '@/utils/formatter';
+import { formatDate, formatLokasiDisplay, toIsoDateString } from '@/utils/formatter';
 import { useAuth } from '@/hooks/useAuth';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { usePresensiStorage } from '@/hooks/usePresensiStorage';
 import { KalenderRekapDinasModal } from '@/components/ui/KalenderRekapDinasModal';
 import { PenugasanMap } from '@/components/map/PenugasanMap';
 import { getPegawaiDinasStats } from '@/utils/penugasanHelpers';
@@ -9,7 +10,6 @@ import { format } from 'date-fns';
 import { id } from 'date-fns/locale';
 import {
   dummyPresensiPegawaiLain,
-  dummyPresensiPribadi,
   UNIT_COLORS,
 } from '@/data/dummyData';
 import type { AjuanSuratTugas, LokasiPenugasanPegawai } from '@/types';
@@ -36,7 +36,8 @@ import { DashboardDataStatusBar } from '@/components/ui/DashboardDataStatusBar';
 export const DashboardPage = () => {
   const { user } = useAuth();
   const { myTasks: tasks } = usePenugasan();
-  const todayFormatted = formatDate(new Date().toISOString());
+  const { riwayatPresensi } = usePresensiStorage(user);
+  const todayFormatted = formatDate(toIsoDateString());
 
   const [selectedAjuan, setSelectedAjuan] = useState<AjuanSuratTugas | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -58,7 +59,32 @@ export const DashboardPage = () => {
     markerType: 'approvedAjuan',
   }));
   const recentAjuan = tasks.slice(0, 8);
-  const recentPresensi = dummyPresensiPegawaiLain.slice(0, 8);
+
+  const persentaseKehadiranReal = useMemo(() => {
+    const myAttendanceList = user?.nip
+      ? riwayatPresensi.filter((r) => r.nip === user.nip)
+      : riwayatPresensi;
+    const hadir = myAttendanceList.filter((r) => r.status === 'HADIR').length;
+    const terlambat = myAttendanceList.filter((r) => r.status === 'TERLAMBAT').length;
+    const izinSakit = myAttendanceList.filter(
+      (r) => r.status === 'IZIN' || r.status === 'SAKIT',
+    ).length;
+    const alfa = myAttendanceList.filter((r) => r.status === 'ALFA').length;
+    const totalHari = hadir + terlambat + izinSakit + alfa;
+    return totalHari > 0 ? Math.round(((hadir + terlambat) / totalHari) * 100) : 0;
+  }, [riwayatPresensi, user]);
+
+  const recentPresensi = useMemo(() => {
+    const combined = [...riwayatPresensi, ...dummyPresensiPegawaiLain];
+    const seen = new Set<string>();
+    return combined
+      .filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      })
+      .slice(0, 8);
+  }, [riwayatPresensi]);
 
   const draftApprovalCount = useMemo(() => {
     return tasks.filter(
@@ -95,21 +121,6 @@ export const DashboardPage = () => {
   const currentMonthLabel = useMemo(() => {
     return format(new Date(), 'MMMM yyyy', { locale: id });
   }, []);
-
-
-  const formatLokasiDisplay = (lokasi: string) => {
-    const cleaned = lokasi.trim();
-    if (!cleaned) return '';
-    if (cleaned.toLowerCase().includes('jawa barat')) return cleaned;
-    if (
-      cleaned.toLowerCase().includes('kota ') ||
-      cleaned.toLowerCase().includes('kabupaten ') ||
-      cleaned.toLowerCase().includes('kecamatan ')
-    ) {
-      return `${cleaned}, Jawa Barat`;
-    }
-    return cleaned;
-  };
 
   return (
     <div className="p-2 sm:p-4 space-y-6 max-w-7xl mx-auto">
@@ -213,7 +224,7 @@ export const DashboardPage = () => {
             <p className="text-base font-bold text-slate-900">Absensi &amp; Izin / Cuti</p>
             <p className="text-xs text-slate-500 mt-0.5">Catat kehadiran atau ajukan izin</p>
             <p className="text-sm font-bold text-rose-600 mt-2">
-              {dummyPresensiPribadi.persentaseKehadiran}% Kehadiran
+              {persentaseKehadiranReal}% Kehadiran
             </p>
           </div>
         </Link>
@@ -374,12 +385,21 @@ export const DashboardPage = () => {
             const unitColor = UNIT_COLORS[item.unitKerja] || { bg: 'bg-slate-100', text: 'text-slate-800' };
             const statusIsApproved = item.status === 'SURAT_TERBIT';
             const statusIsRejected = item.status === 'DITOLAK';
-            const statusLabel = statusIsApproved ? 'DiApprove' : statusIsRejected ? 'Ditolak' : 'Diproses';
+            const statusIsDraft = item.status === 'DRAFT';
+            const statusLabel = statusIsApproved
+              ? 'DiApprove'
+              : statusIsRejected
+                ? 'Ditolak'
+                : statusIsDraft
+                  ? 'Draft'
+                  : 'Diproses';
             const statusBadgeClass = statusIsApproved
               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
               : statusIsRejected
                 ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                : 'bg-amber-50 text-amber-700 border border-amber-200';
+                : statusIsDraft
+                  ? 'bg-slate-100 text-slate-600 border border-slate-200'
+                  : 'bg-amber-50 text-amber-700 border border-amber-200';
 
             return (
               <button
@@ -398,6 +418,8 @@ export const DashboardPage = () => {
                       <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                     ) : statusIsRejected ? (
                       <X className="w-3 h-3 text-rose-600" />
+                    ) : statusIsDraft ? (
+                      <FileText className="w-3 h-3 text-slate-500" />
                     ) : (
                       <Clock className="w-3 h-3 text-amber-600" />
                     )}

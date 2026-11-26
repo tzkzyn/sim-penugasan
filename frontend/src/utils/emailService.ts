@@ -1,4 +1,5 @@
 import emailjs from '@emailjs/browser';
+import { formatDate, toIsoDateString } from '@/utils/formatter';
 
 // To use this, you need to create an account at https://www.emailjs.com/
 // And replace these with your actual IDs.
@@ -10,7 +11,7 @@ const TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || 'template_placeh
 const RESET_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_RESET_TEMPLATE_ID || TEMPLATE_ID;
 const PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || 'public_key_placeholder';
 
-export const isEmailJsConfigured = (): boolean =>
+const isEmailJsConfigured = (): boolean =>
   SERVICE_ID !== 'service_placeholder' &&
   TEMPLATE_ID !== 'template_placeholder' &&
   PUBLIC_KEY !== 'public_key_placeholder';
@@ -79,7 +80,7 @@ export const sendPasswordResetEmail = async (params: {
         to_name: params.to_name,
         nomor_surat: 'RESET-PASSWORD',
         perihal: `Kode Verifikasi Reset Password: ${params.reset_code}`,
-        tanggal_mulai: new Date().toLocaleDateString('id-ID'),
+        tanggal_mulai: formatDate(toIsoDateString()),
         tanggal_selesai: '-',
         lokasi: 'SIM-Penugasan BBPPMPV BMTI',
         reset_code: params.reset_code,

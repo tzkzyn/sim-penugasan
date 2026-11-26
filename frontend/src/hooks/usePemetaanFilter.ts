@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { usePenugasan } from '@/context/PenugasanContext';
-import { dummyPegawaiList } from '@/data/dummyData';
-import type { LokasiPenugasanPegawai } from '@/types';
+import type { LokasiPenugasanPegawai, Pegawai } from '@/types';
 
 export type FilterMode = 'ALL' | 'UNIT' | 'INDIVIDU';
 
@@ -34,7 +33,7 @@ export const usePemetaanFilter = () => {
 
   // Get unique pegawai from all ajuan surat tugas
   const allPegawaiInPenugasan = useMemo(() => {
-    const pegawaiMap = new Map<string, typeof dummyPegawaiList[0]>();
+    const pegawaiMap = new Map<string, Pegawai>();
     tasks.forEach((item) => {
       item.pegawaiDitugaskan?.forEach((peg) => {
         if (peg && peg.id) pegawaiMap.set(peg.id, peg);

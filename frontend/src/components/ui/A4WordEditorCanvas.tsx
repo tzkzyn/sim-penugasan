@@ -49,6 +49,7 @@ export interface A4WordEditorCanvasProps {
   signerDefaultName?: string;
   defaultSignatureRole?: SignatureRole;
   embedded?: boolean;
+  readOnly?: boolean;
 }
 
 export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
@@ -62,6 +63,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
   editorRef: externalRef,
   defaultSignatureRole,
   embedded = false,
+  readOnly = false,
 }) => {
   const { user } = useAuth();
   const internalRef = useRef<HTMLDivElement>(null);
@@ -173,7 +175,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
     }, [serializeDataKey, autoSyncFromData, hasManualEdit]);
 
     const handleEditorInput = () => {
-      if (!editorRef.current) return;
+      if (readOnly || !editorRef.current) return;
       setManualEditKey(templateIdentityKey);
       if (onChangeHtml) {
         onChangeHtml(enforceSignatureIntegrityHtml(editorRef.current.innerHTML, effectiveData, allowedRole));
@@ -207,6 +209,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
   };
 
   const execFormat = (command: string) => {
+    if (readOnly) return;
     if (editorRef.current) {
       editorRef.current.focus();
       document.execCommand(command, false);
@@ -336,21 +339,29 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
         {/* Baris 1: Judul / Status Dokumen & Aksi Utama */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-slate-100">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-800">Editor Kertas A4</span>
+            <span className="text-xs font-bold text-slate-800">
+              {readOnly ? 'Pratinjau Kertas A4' : 'Editor Kertas A4'}
+            </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                hasManualEdit
-                  ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80'
-                  : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                readOnly
+                  ? 'bg-slate-100 text-slate-600 ring-1 ring-slate-200/80'
+                  : hasManualEdit
+                    ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200/80'
+                    : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
               }`}
             >
-              <span className={`h-1.5 w-1.5 rounded-full ${hasManualEdit ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-              {hasManualEdit ? 'Diedit Manual' : 'Sinkron Otomatis'}
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  readOnly ? 'bg-slate-400' : hasManualEdit ? 'bg-amber-500' : 'bg-emerald-500'
+                }`}
+              />
+              {readOnly ? 'Mode Baca & Cetak' : hasManualEdit ? 'Diedit Manual' : 'Sinkron Otomatis'}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {showSyncButton && (
+            {!readOnly && showSyncButton && (
               <button
                 type="button"
                 onClick={handleSyncFromForm}
@@ -378,6 +389,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
         </div>
 
         {/* Baris 2: Segmented Jenis SPT & Formatting Teks Ringkas */}
+        {!readOnly && (
         <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 px-3.5 py-2">
           <div className="inline-flex items-center rounded-xl bg-slate-200/70 p-0.5">
             <button
@@ -489,6 +501,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* Area Meja Kerja Kertas A4 (Editable & Printable) */}
@@ -498,7 +511,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
         <div
           ref={editorRef}
           id="printable-spt-document"
-          contentEditable
+          contentEditable={!readOnly}
           suppressContentEditableWarning
           onInput={handleEditorInput}
           className="a4-paper-sheet w-full max-w-[210mm] min-h-[297mm] bg-white px-7 py-8 sm:px-11 sm:py-10 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.12)] ring-1 ring-slate-200/90 print:shadow-none print:ring-0 print:p-4"

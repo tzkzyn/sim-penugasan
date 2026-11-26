@@ -10,4 +10,3 @@ import { CutiService } from './cuti.service';
   exports: [CutiService],
 })
 export class CutiModule {}
-

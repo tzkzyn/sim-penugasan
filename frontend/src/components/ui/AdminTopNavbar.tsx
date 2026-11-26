@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, ChevronDown, LogOut, Menu, UserCircle2 } from 'lucide-react';
 import type { Pegawai } from '@/types';
+import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
+import { getDisplayFirstName } from '@/utils/formatter';
 
 interface AdminTopNavbarProps {
   user: Pegawai | null;
@@ -40,7 +42,7 @@ export const AdminTopNavbar = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const firstName = user?.nama?.split(' ')[0] || 'Admin';
+  const firstName = getDisplayFirstName(user?.nama, 'Admin');
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur-sm">
@@ -136,13 +138,12 @@ export const AdminTopNavbar = ({
               }}
               className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 hover:bg-slate-100/80 transition cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-full bg-[#ECF2FF] border border-[#5D87FF]/25 flex items-center justify-center text-[#5D87FF] overflow-hidden shrink-0">
-                {user?.fotoAvatar ? (
-                  <img src={user.fotoAvatar} alt="Profile" className="w-full h-full object-cover" />
-                ) : (
-                  <UserCircle2 className="w-5 h-5" />
-                )}
-              </div>
+              <PegawaiAvatar
+                nama={user?.nama || 'Administrator'}
+                src={user?.fotoAvatar}
+                className="w-8 h-8"
+                textClassName="text-xs"
+              />
               <span className="text-sm font-medium text-slate-700 hidden sm:block">
                 Halo, <strong className="font-semibold text-slate-900">{firstName}</strong>
               </span>

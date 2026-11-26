@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { usePokja } from '@/hooks/usePokja';
 import { usePenugasan } from '@/context/PenugasanContext';
 import {
   FileText,
@@ -13,63 +14,55 @@ import {
   Calendar,
   X,
   Printer,
-  Download,
 } from 'lucide-react';
 import type { AjuanSuratTugas } from '@/types';
+import {
+  buildUnitKerjaOptions,
+  hasLaporan,
+  sortTasksNewestFirst,
+} from '@/utils/penugasanHelpers';
 import { CetakSuratTugasModal } from '@/components/ui/CetakSuratTugasModal';
-
-const hasLaporan = (task: AjuanSuratTugas): boolean =>
-  Boolean(task.fileLaporanUrl || task.fileDraftUrl);
-
-const downloadLaporanTugas = (task: AjuanSuratTugas) => {
-  const fileUrl = task.fileLaporanUrl || task.fileDraftUrl;
-  if (!fileUrl) return;
-  const isSafeUrl =
-    fileUrl.startsWith('data:') ||
-    fileUrl.startsWith('blob:') ||
-    fileUrl.startsWith('https://') ||
-    fileUrl.startsWith('http://') ||
-    fileUrl.startsWith('/');
-  if (!isSafeUrl) return;
-  const safeNomor = (task.nomorSurat || task.id).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const fileName = task.fileLaporanNama || `Laporan_${safeNomor}.pdf`;
-  const link = document.createElement('a');
-  link.href = fileUrl;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-};
+import { TaskLaunchTimestampInfo, TaskNewTodayBadge } from '@/components/ui/TaskLaunchTimestampInfo';
+import { TableRowActionMenu, type TableRowActionItem } from '@/components/ui/TableRowActionMenu';
+import { ArsipLaporanPreviewModal } from '@/components/penugasan/ArsipLaporanPreviewModal';
 
 export const SuratTugasPage = () => {
   const { user } = useAuth();
   const { tasks } = usePenugasan();
+  const { pokjas } = usePokja();
+  const unitOptions = useMemo(
+    () => buildUnitKerjaOptions(pokjas, tasks.map((t) => t.unitKerja)),
+    [pokjas, tasks],
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'SURAT_TERBIT' | 'PROSES' | 'DITOLAK'>('ALL');
   const [selectedUnit, setSelectedUnit] = useState<string>('ALL');
   const [selectedSurat, setSelectedSurat] = useState<AjuanSuratTugas | null>(null);
   const [suratToPrint, setSuratToPrint] = useState<AjuanSuratTugas | null>(null);
+  const [previewLaporan, setPreviewLaporan] = useState<AjuanSuratTugas | null>(null);
 
   // Filter berdasarkan unit kerja approval (default: Semua Unit Kerja)
   const unitTasks = tasks.filter(
     (t) => selectedUnit === 'ALL' || t.unitKerja === selectedUnit
   );
 
-  const filteredSurat = unitTasks.filter((surat) => {
-    const matchSearch =
-      (surat.nomorSurat || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (surat.perihal || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (surat.lokasiPenugasan || '').toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredSurat = sortTasksNewestFirst(
+    unitTasks.filter((surat) => {
+      const matchSearch =
+        (surat.nomorSurat || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (surat.perihal || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (surat.lokasiPenugasan || '').toLowerCase().includes(searchTerm.toLowerCase());
 
-    if (!matchSearch) return false;
+      if (!matchSearch) return false;
 
-    if (statusFilter === 'SURAT_TERBIT') return surat.status === 'SURAT_TERBIT';
-    if (statusFilter === 'PROSES')
-      return surat.status === 'VERIFIKASI_SUBBAGIAN' || surat.status === 'PERSETUJUAN_PIMPINAN' || surat.status === 'DRAFT';
-    if (statusFilter === 'DITOLAK') return surat.status === 'DITOLAK';
+      if (statusFilter === 'SURAT_TERBIT') return surat.status === 'SURAT_TERBIT';
+      if (statusFilter === 'PROSES')
+        return surat.status === 'VERIFIKASI_SUBBAGIAN' || surat.status === 'PERSETUJUAN_PIMPINAN';
+      if (statusFilter === 'DITOLAK') return surat.status === 'DITOLAK';
 
-    return true;
-  });
+      return true;
+    }),
+  );
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-2 sm:p-4">
@@ -106,10 +99,11 @@ export const SuratTugasPage = () => {
             className="rounded-xl border border-slate-200 bg-[#F8FAFD] px-3 py-2 text-xs sm:text-sm text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
           >
             <option value="ALL">Semua Unit Kerja</option>
-            <option value="RBI">RBI</option>
-            <option value="Fastingkom">Fastingkom</option>
-            <option value="Kepeg">Kepeg</option>
-            <option value="PM">PM</option>
+            {unitOptions.map((unit) => (
+              <option key={unit.kode} value={unit.kode}>
+                {unit.kode}
+              </option>
+            ))}
           </select>
 
           <Filter className="h-4 w-4 text-slate-400" />
@@ -144,9 +138,12 @@ export const SuratTugasPage = () => {
                 filteredSurat.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-4 px-5 align-top max-w-sm">
-                      <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/80 inline-block mb-1">
-                        {item.nomorSurat}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/80 inline-block">
+                          {item.nomorSurat}
+                        </span>
+                        <TaskNewTodayBadge task={item} />
+                      </div>
                       <p className="line-clamp-2 text-sm font-semibold text-slate-800 leading-snug">{item.perihal}</p>
                     </td>
                     <td className="py-4 px-5 align-top text-xs text-slate-600 whitespace-nowrap">
@@ -166,6 +163,7 @@ export const SuratTugasPage = () => {
                         <Calendar className="h-3.5 w-3.5 shrink-0" />
                         <span>{item.tanggalMulai} s/d {item.tanggalSelesai}</span>
                       </div>
+                      <TaskLaunchTimestampInfo task={item} compact />
                     </td>
                     <td className="py-4 px-5 align-top">
                       <div className="flex flex-col items-start gap-1.5">
@@ -174,9 +172,14 @@ export const SuratTugasPage = () => {
                             <CheckCircle2 className="h-3 w-3" /> Terbit
                           </span>
                         )}
-                        {(item.status === 'VERIFIKASI_SUBBAGIAN' || item.status === 'PERSETUJUAN_PIMPINAN' || item.status === 'DRAFT') && (
+                        {(item.status === 'VERIFIKASI_SUBBAGIAN' || item.status === 'PERSETUJUAN_PIMPINAN') && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
                             <Clock className="h-3 w-3" /> Menunggu Review
+                          </span>
+                        )}
+                        {item.status === 'DRAFT' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 border border-slate-200">
+                            <FileText className="h-3 w-3" /> Draft
                           </span>
                         )}
                         {item.status === 'DITOLAK' && (
@@ -194,32 +197,30 @@ export const SuratTugasPage = () => {
                       </div>
                     </td>
                     <td className="py-4 px-5 align-top text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => setSelectedSurat(item)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-colors cursor-pointer"
-                          title="Lihat Detail"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        {hasLaporan(item) && (
-                          <button
-                            type="button"
-                            onClick={() => downloadLaporanTugas(item)}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 hover:border-blue-300 transition-colors cursor-pointer"
-                            title="Unduh Berkas Laporan Pegawai"
-                          >
-                            <Download className="h-4 w-4" />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => setSuratToPrint(item)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-400 transition-colors cursor-pointer"
-                          title="Cetak Surat Tugas Resmi"
-                        >
-                          <Printer className="h-4 w-4" />
-                        </button>
-                      </div>
+                      {(() => {
+                        const actionItems: TableRowActionItem[] = [
+                          {
+                            label: 'Lihat Surat',
+                            icon: Printer,
+                            variant: 'primary',
+                            onClick: () => setSuratToPrint(item),
+                          },
+                          {
+                            label: 'Detail',
+                            icon: Eye,
+                            onClick: () => setSelectedSurat(item),
+                          },
+                        ];
+                        if (hasLaporan(item)) {
+                          actionItems.push({
+                            label: 'Lihat Laporan',
+                            icon: Eye,
+                            variant: 'emerald',
+                            onClick: () => setPreviewLaporan(item),
+                          });
+                        }
+                        return <TableRowActionMenu items={actionItems} />;
+                      })()}
                     </td>
                   </tr>
                 ))
@@ -323,10 +324,14 @@ export const SuratTugasPage = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => downloadLaporanTugas(selectedSurat)}
+                      onClick={() => {
+                        const target = selectedSurat;
+                        setSelectedSurat(null);
+                        setPreviewLaporan(target);
+                      }}
                       className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition cursor-pointer shrink-0"
                     >
-                      <Download className="h-3.5 w-3.5" /> Unduh Berkas Laporan
+                      <Eye className="h-3.5 w-3.5" /> Lihat &amp; Unduh Laporan
                     </button>
                   </div>
                 ) : (
@@ -355,6 +360,11 @@ export const SuratTugasPage = () => {
         isOpen={Boolean(suratToPrint)}
         onClose={() => setSuratToPrint(null)}
         showApprovalActions={true}
+      />
+
+      <ArsipLaporanPreviewModal
+        laporan={previewLaporan}
+        onClose={() => setPreviewLaporan(null)}
       />
     </div>
   );

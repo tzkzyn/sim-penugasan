@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { usePokja } from '@/hooks/usePokja';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
 import type { AjuanSuratTugas } from '@/types';
 import { CetakSuratTugasModal } from '@/components/ui/CetakSuratTugasModal';
 import {
@@ -16,6 +18,11 @@ import {
 export const RiwayatApprovalPage = () => {
   const { user } = useAuth();
   const { tasks } = usePenugasan();
+  const { pokjas } = usePokja();
+  const unitOptions = useMemo(
+    () => buildUnitKerjaOptions(pokjas, tasks.map((t) => t.unitKerja)),
+    [pokjas, tasks],
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [filterDecision, setFilterDecision] = useState<'ALL' | 'SURAT_TERBIT' | 'DITOLAK'>('ALL');
   const [selectedUnit, setSelectedUnit] = useState<string>('ALL');
@@ -73,10 +80,11 @@ export const RiwayatApprovalPage = () => {
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
             <option value="ALL">Semua Unit</option>
-            <option value="RBI">RBI</option>
-            <option value="Fastingkom">Fastingkom</option>
-            <option value="Kepeg">Kepeg</option>
-            <option value="PM">PM</option>
+            {unitOptions.map((unit) => (
+              <option key={unit.kode} value={unit.kode}>
+                {unit.kode}
+              </option>
+            ))}
           </select>
         </div>
 

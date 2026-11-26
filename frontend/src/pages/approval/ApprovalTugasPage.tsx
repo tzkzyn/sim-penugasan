@@ -1,26 +1,38 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { usePokja } from '@/hooks/usePokja';
+import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
 import type { AjuanSuratTugas, WorkflowStep } from '@/types';
+import { formatLocalTimestamp, formatMonthYear } from '@/utils/formatter';
 import {
+  buildUnitKerjaOptions,
   detectScheduleConflicts,
   downloadFileUrl,
   formatJamRange,
   getKategoriLabel,
   getPegawaiDinasStats,
   resolveKategoriTemplate,
+  sortTasksNewestFirst,
   type ScheduleConflict,
 } from '@/utils/penugasanHelpers';
+import { TaskLaunchTimestampInfo, TaskNewTodayBadge } from '@/components/ui/TaskLaunchTimestampInfo';
 import {
   FileText, CheckCircle2, XCircle, Clock, Eye, Download,
   MapPin, Calendar as CalendarIcon, Users, X, Printer,
   AlertTriangle, Search,
 } from 'lucide-react';
 import { ApprovalConfirmModal } from '@/components/approval/ApprovalConfirmModal';
+import { ApprovalRejectModal } from '@/components/approval/ApprovalRejectModal';
 import { CetakSuratTugasModal } from '@/components/ui/CetakSuratTugasModal';
 
 export const ApprovalTugasPage = () => {
   const { tasks, updateTask, updateTaskStatus } = usePenugasan();
-  const [activeTab, setActiveTab] = useState<'PENDING' | 'DRAFT' | 'RIWAYAT'>('PENDING');
+  const { pokjas } = usePokja();
+  const unitOptions = useMemo(
+    () => buildUnitKerjaOptions(pokjas, tasks.map((t) => t.unitKerja)),
+    [pokjas, tasks],
+  );
+  const [activeTab, setActiveTab] = useState<'PENDING' | 'RIWAYAT'>('PENDING');
   const [selectedUnit, setSelectedUnit] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [confirmApproveId, setConfirmApproveId] = useState<string | null>(null);
@@ -47,23 +59,17 @@ export const ApprovalTugasPage = () => {
     (t) => t.status === 'VERIFIKASI_SUBBAGIAN' || t.status === 'PERSETUJUAN_PIMPINAN',
   );
 
-  const draftApprovals = myUnitData.filter((t) => t.status === 'DRAFT');
-
   const historyApprovals = myUnitData.filter(
     (t) => t.status === 'SURAT_TERBIT' || t.status === 'DITOLAK',
   );
 
-  const displayData =
-    activeTab === 'PENDING'
-      ? pendingApprovals
-      : activeTab === 'DRAFT'
-        ? draftApprovals
-        : historyApprovals;
+  const displayData = sortTasksNewestFirst(
+    activeTab === 'PENDING' ? pendingApprovals : historyApprovals,
+  );
 
   // Group data by Month and Year
   const groupedData = displayData.reduce((acc, curr) => {
-    const dateObj = new Date(curr.tanggalMulai);
-    const monthYear = dateObj.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+    const monthYear = formatMonthYear(curr.tanggalMulai);
     if (!acc[monthYear]) {
       acc[monthYear] = [];
     }
@@ -84,33 +90,43 @@ export const ApprovalTugasPage = () => {
     (t) => detectScheduleConflicts(t, tasks).length > 0,
   ).length;
 
-  const handleApprove = (id: string) => {
-    updateTaskStatus(id, 'SURAT_TERBIT');
+  const handleApprove = async (id: string) => {
     setConfirmApproveId(null);
+    try {
+      await updateTaskStatus(id, 'SURAT_TERBIT');
+    } catch (err) {
+      setActionMsg(err instanceof Error ? err.message : 'Persetujuan surat tugas ditolak oleh server.');
+    }
   };
 
-  const handleReject = async (id: string, reason?: string) => {
+  const handleReject = async (id: string, reason?: string): Promise<boolean> => {
     const target = tasks.find((t) => t.id === id);
-    if (reason && target) {
-      const updatedWorkflow: WorkflowStep[] = (target.workflow || []).map((w) =>
-        w.stage === 'PERSETUJUAN_PIMPINAN'
-          ? {
-              ...w,
-              status: 'REJECTED',
-              tanggal: new Date().toISOString().replace('T', ' ').substring(0, 16),
-              catatan: reason,
-            }
-          : w,
-      );
-      await updateTask(id, {
-        status: 'DITOLAK',
-        alasanPenolakan: reason,
-        workflow: updatedWorkflow,
-      });
-    } else {
-      await updateTaskStatus(id, 'DITOLAK');
+    try {
+      if (reason && target) {
+        const updatedWorkflow: WorkflowStep[] = (target.workflow || []).map((w) =>
+          w.stage === 'PERSETUJUAN_PIMPINAN'
+            ? {
+                ...w,
+                status: 'REJECTED',
+                tanggal: formatLocalTimestamp(),
+                catatan: reason,
+              }
+            : w,
+        );
+        await updateTask(id, {
+          status: 'DITOLAK',
+          alasanPenolakan: reason,
+          workflow: updatedWorkflow,
+        });
+      } else {
+        await updateTaskStatus(id, 'DITOLAK');
+      }
+      setConfirmApproveId(null);
+      return true;
+    } catch (err) {
+      setActionMsg(err instanceof Error ? err.message : 'Penolakan surat tugas gagal disimpan ke server.');
+      return false;
     }
-    setConfirmApproveId(null);
   };
 
   const handleRejectBentrok = async (
@@ -120,8 +136,10 @@ export const ApprovalTugasPage = () => {
     const names = Array.from(new Set(conflicts.map((c) => c.pegawai.nama))).join(', ');
     const nos = Array.from(new Set(conflicts.map((c) => c.conflictingTask.nomorSurat))).join(', ');
     const reason = `Ditolak karena bentrok jadwal (tanggal & jam sama) untuk ${names} dengan surat ${nos}. Harus ganti orangnya lalu kirim ulang.`;
-    await handleReject(tugas.id, reason);
-    setActionMsg(`Surat ${tugas.nomorSurat} ditolak otomatis karena bentrok jadwal (${names}).`);
+    const rejected = await handleReject(tugas.id, reason);
+    if (rejected) {
+      setActionMsg(`Surat ${tugas.nomorSurat} ditolak otomatis karena bentrok jadwal (${names}).`);
+    }
   };
 
   const confirmTargetTask = confirmApproveId
@@ -188,21 +206,6 @@ export const ApprovalTugasPage = () => {
               )}
             </button>
             <button
-              onClick={() => setActiveTab('DRAFT')}
-              className={`flex-1 sm:flex-none px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-full transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === 'DRAFT'
-                  ? 'bg-white text-[#1D4ED8] shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Draft
-              {draftApprovals.length > 0 && (
-                <span className="ml-1.5 inline-flex items-center justify-center bg-slate-200 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                  {draftApprovals.length}
-                </span>
-              )}
-            </button>
-            <button
               onClick={() => setActiveTab('RIWAYAT')}
               className={`flex-1 sm:flex-none px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-full transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === 'RIWAYAT'
@@ -232,10 +235,11 @@ export const ApprovalTugasPage = () => {
               className="w-full sm:w-44 rounded-xl border border-slate-200 bg-[#F8FAFD] px-3 py-2 text-xs sm:text-sm text-slate-700 outline-none focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/20"
             >
               <option value="ALL">Semua Unit Kerja</option>
-              <option value="RBI">RBI</option>
-              <option value="Fastingkom">Fastingkom</option>
-              <option value="Kepeg">Kepeg</option>
-              <option value="PM">PM</option>
+              {unitOptions.map((unit) => (
+                <option key={unit.kode} value={unit.kode}>
+                  {unit.kode}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -283,6 +287,7 @@ export const ApprovalTugasPage = () => {
                               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 border border-slate-200">
                                 {getKategoriLabel(kategori)}
                               </span>
+                              <TaskNewTodayBadge task={tugas} />
                             </div>
                             <span className="text-slate-600 text-xs line-clamp-2" title={tugas.perihal}>
                               {tugas.perihal}
@@ -291,6 +296,7 @@ export const ApprovalTugasPage = () => {
                               <FileText className="w-3 h-3" />
                               <span>Oleh: {tugas.pengaju.nama} ({tugas.unitKerja})</span>
                             </div>
+                            <TaskLaunchTimestampInfo task={tugas} compact />
                             {tugas.filePerbaikanNama && (
                               <span className="text-[11px] font-semibold text-indigo-700">
                                 File Perbaikan: {tugas.filePerbaikanNama}
@@ -321,10 +327,11 @@ export const ApprovalTugasPage = () => {
                                       isConflictingPerson ? 'text-rose-700 font-bold' : 'text-slate-600'
                                     }`}
                                   >
-                                    <img
-                                      className="inline-block h-5 w-5 rounded-full ring-1 ring-slate-200 bg-slate-200 object-cover shrink-0"
-                                      src={peg.fotoAvatar || `https://ui-avatars.com/api/?name=${peg.nama}&background=random`}
-                                      alt={peg.nama}
+                                    <PegawaiAvatar
+                                      nama={peg.nama}
+                                      src={peg.fotoAvatar}
+                                      className="h-5 w-5 ring-1 ring-slate-200"
+                                      textClassName="text-[9px]"
                                     />
                                     <span className="truncate max-w-[130px]" title={peg.nama}>
                                       {peg.nama}
@@ -489,9 +496,7 @@ export const ApprovalTugasPage = () => {
                     <div>
                       {activeTab === 'PENDING'
                         ? 'Belum ada surat tugas yang menunggu persetujuan Anda.'
-                        : activeTab === 'DRAFT'
-                          ? 'Tidak ada surat tugas berstatus draft.'
-                          : 'Belum ada riwayat persetujuan.'}
+                        : 'Belum ada riwayat persetujuan.'}
                     </div>
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                       {(searchQuery.trim() || selectedUnit !== 'ALL') && (
@@ -536,57 +541,17 @@ export const ApprovalTugasPage = () => {
       />
 
       {/* Modal Tolak dengan Catatan Pimpinan */}
-      {rejectModalTask && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-base text-slate-800 flex items-center gap-2">
-                <XCircle className="w-5 h-5 text-rose-600" />
-                Tolak Pengajuan Surat Tugas
-              </h3>
-              <button
-                type="button"
-                onClick={() => setRejectModalTask(null)}
-                className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-xs text-slate-600">
-              Surat <span className="font-mono font-bold text-slate-800">{rejectModalTask.nomorSurat}</span> akan dikembalikan dengan status <strong>Ditolak</strong>. Berikan catatan perbaikan agar pengaju / Admin dapat menindaklanjuti:
-            </p>
-            <textarea
-              rows={3}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="Contoh: Jadwal atau lokasi penugasan perlu disesuaikan..."
-              className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-200"
-            />
-            <div className="flex justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setRejectModalTask(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const finalReason =
-                    rejectReason.trim() || 'Ditolak oleh Pimpinan, mohon periksa kembali ajuan surat.';
-                  await handleReject(rejectModalTask.id, finalReason);
-                  setActionMsg(`Surat ${rejectModalTask.nomorSurat} ditolak dengan catatan.`);
-                  setRejectModalTask(null);
-                }}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
-              >
-                Konfirmasi Tolak
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ApprovalRejectModal
+        task={rejectModalTask}
+        reason={rejectReason}
+        onReasonChange={setRejectReason}
+        onClose={() => setRejectModalTask(null)}
+        onConfirm={async (task, finalReason) => {
+          await handleReject(task.id, finalReason);
+          setActionMsg(`Surat ${task.nomorSurat} ditolak dengan catatan.`);
+          setRejectModalTask(null);
+        }}
+      />
 
       {/* Editor & Cetak Kertas A4 (Approval Mode: Edit, Simpan, ACC & Print) */}
       <CetakSuratTugasModal

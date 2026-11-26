@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { UNIT_COLORS } from '@/data/dummyData';
-import type { AjuanSuratTugas, UnitKerjaType } from '@/types';
+import {
+  formatDateRange as formatRentangTanggal,
+  formatLokasiKhusus,
+} from '@/utils/formatter';
+import { useAjuanTableFilter } from '@/hooks/useAjuanTableFilter';
+import type { AjuanSuratTugas } from '@/types';
 import {
   detectScheduleConflicts,
   downloadFileUrl,
   formatJamRange,
   getKategoriLabel,
+  hasLaporan,
   resolveKategoriTemplate,
 } from '@/utils/penugasanHelpers';
 import {
@@ -28,182 +34,50 @@ import {
   WorkflowDetailModal,
 } from '@/components/user/UserAjuanModals';
 import { UserWorkflowTab } from '@/components/user/UserWorkflowTab';
-
-type CheckboxDropdownProps = {
-  label: string;
-  options: { value: string; label: string }[];
-  selected: string[];
-  isOpen: boolean;
-  onToggle: () => void;
-  onChange: (value: string) => void;
-  onReset: () => void;
-};
-
-const CheckboxDropdown = ({
-  label,
-  options,
-  selected,
-  isOpen,
-  onToggle,
-  onChange,
-  onReset,
-}: CheckboxDropdownProps) => (
-  <div className="relative">
-    <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</p>
-    <button
-      type="button"
-      onClick={onToggle}
-      className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F8FAFD] px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-white cursor-pointer"
-      aria-expanded={isOpen}
-    >
-      <span className="truncate">{selected.length === 0 ? `Semua ${label}` : `${selected.length} dipilih`}</span>
-      <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-    </button>
-    {isOpen && (
-      <div
-        className="absolute left-0 top-full z-40 mt-2 max-h-72 w-60 overflow-y-auto rounded-xl border border-slate-100 bg-white p-2 shadow-xl"
-        onMouseLeave={onToggle}
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 px-2 pb-2">
-          <span className="text-xs font-bold text-slate-700">{label}</span>
-          {selected.length > 0 && (
-            <button type="button" onClick={onReset} className="text-[11px] font-semibold text-[#1D4ED8] hover:underline cursor-pointer">
-              Reset
-            </button>
-          )}
-        </div>
-        <div className="space-y-1 pt-2">
-          {options.map((option) => (
-            <label key={option.value} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-xs text-slate-700 hover:bg-[#F3F6FB]">
-              <input
-                type="checkbox"
-                checked={selected.includes(option.value)}
-                onChange={() => onChange(option.value)}
-                className="h-4 w-4 rounded border-slate-300 accent-blue-600 focus:ring-blue-500"
-              />
-              <span className="truncate">{option.label}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-    )}
-  </div>
-);
+import { CheckboxDropdown } from '@/components/ui/CheckboxDropdown';
+import { TableRowActionMenu, type TableRowActionItem } from '@/components/ui/TableRowActionMenu';
+import { ArsipLaporanPreviewModal } from '@/components/penugasan/ArsipLaporanPreviewModal';
 
 export const TugasPage = () => {
   const { tasks: allTasks, myTasks: ajuanList } = usePenugasan();
 
   const [activeTab, setActiveTab] = useState<'DAFTAR' | 'WORKFLOW'>('DAFTAR');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
-  const [selectedUnits, setSelectedUnits] = useState<UnitKerjaType[]>([]);
-  const [isUnitFilterOpen, setIsUnitFilterOpen] = useState(false);
-  const [openFilter, setOpenFilter] = useState<string | null>(null);
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
-  const [selectedApplicants, setSelectedApplicants] = useState<string[]>([]);
-  const [selectedAssignees, setSelectedAssignees] = useState<string[]>([]);
-  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
-  const [selectedSpecificLocations, setSelectedSpecificLocations] = useState<string[]>([]);
-
-  const activeFilterCount =
-    selectedUnits.length +
-    selectedStatuses.length +
-    selectedApplicants.length +
-    selectedAssignees.length +
-    selectedLocations.length +
-    selectedSpecificLocations.length;
+  const {
+    selectedUnits,
+    setSelectedUnits,
+    isUnitFilterOpen,
+    setIsUnitFilterOpen,
+    openFilter,
+    setOpenFilter,
+    selectedStatuses,
+    setSelectedStatuses,
+    selectedApplicants,
+    setSelectedApplicants,
+    selectedAssignees,
+    setSelectedAssignees,
+    selectedLocations,
+    setSelectedLocations,
+    selectedSpecificLocations,
+    setSelectedSpecificLocations,
+    activeFilterCount,
+    filteredAjuan,
+    unitOptions,
+    statusOptions,
+    applicantOptions,
+    assigneeOptions,
+    locationOptions,
+    specificLocationOptions,
+    toggleUnitFilter,
+    toggleFilterValue,
+    resetFilters,
+  } = useAjuanTableFilter(ajuanList);
 
   const [selectedAjuan, setSelectedAjuan] = useState<AjuanSuratTugas | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedPegawaiAjuan, setSelectedPegawaiAjuan] = useState<AjuanSuratTugas | null>(null);
   const [suratToPrint, setSuratToPrint] = useState<AjuanSuratTugas | null>(null);
-
-  const filteredAjuan = ajuanList.filter((item) => {
-    const matchesUnit = selectedUnits.length === 0 || selectedUnits.includes(item.unitKerja);
-    const matchesStatus = selectedStatuses.length === 0 || selectedStatuses.includes(item.status);
-    const matchesApplicant = selectedApplicants.length === 0 || selectedApplicants.includes(item.pengaju.nama);
-    const matchesAssignee =
-      selectedAssignees.length === 0 ||
-      item.pegawaiDitugaskan.some((pegawai) => selectedAssignees.includes(pegawai.nama));
-    const matchesLocation = selectedLocations.length === 0 || selectedLocations.includes(item.lokasiPenugasan);
-    const matchesSpecificLocation =
-      selectedSpecificLocations.length === 0 ||
-      selectedSpecificLocations.includes(item.lokasiSpesifik || '');
-    return (
-      matchesUnit &&
-      matchesStatus &&
-      matchesApplicant &&
-      matchesAssignee &&
-      matchesLocation &&
-      matchesSpecificLocation
-    );
-  });
-
-  const unitOptions: UnitKerjaType[] = ['RBI', 'Fastingkom', 'Kepeg', 'PM'];
-  const statusOptions = [
-    { value: 'SURAT_TERBIT', label: 'Diapprove' },
-    { value: 'VERIFIKASI_SUBBAGIAN', label: 'Diproses' },
-    { value: 'PERSETUJUAN_PIMPINAN', label: 'Diproses (Pimpinan)' },
-    { value: 'DRAFT', label: 'Draft' },
-    { value: 'DITOLAK', label: 'Dibatalkan' },
-  ];
-  const applicantOptions = Array.from(new Map(ajuanList.map((item) => [item.pengaju.nama, item.pengaju.nama]))).map(
-    ([value, label]) => ({ value, label }),
-  );
-  const assigneeOptions = Array.from(
-    new Map(ajuanList.flatMap((item) => item.pegawaiDitugaskan).map((pegawai) => [pegawai.nama, pegawai.nama])),
-  ).map(([value, label]) => ({ value, label }));
-  const locationOptions = Array.from(new Set(ajuanList.map((item) => item.lokasiPenugasan))).map((value) => ({
-    value,
-    label: value,
-  }));
-  const specificLocationOptions = Array.from(
-    new Set(ajuanList.map((item) => item.lokasiSpesifik).filter(Boolean) as string[]),
-  ).map((value) => ({ value, label: value }));
-
-  const toggleUnitFilter = (unit: UnitKerjaType) => {
-    setSelectedUnits((currentUnits) =>
-      currentUnits.includes(unit)
-        ? currentUnits.filter((currentUnit) => currentUnit !== unit)
-        : [...currentUnits, unit],
-    );
-  };
-
-  const toggleFilterValue = (setter: React.Dispatch<React.SetStateAction<string[]>>, value: string) => {
-    setter((current) => (current.includes(value) ? current.filter((item) => item !== value) : [...current, value]));
-  };
-
-  const resetFilters = () => {
-    setSelectedUnits([]);
-    setSelectedStatuses([]);
-    setSelectedApplicants([]);
-    setSelectedAssignees([]);
-    setSelectedLocations([]);
-    setSelectedSpecificLocations([]);
-    setIsUnitFilterOpen(false);
-    setOpenFilter(null);
-  };
-
-  const formatLokasiKhusus = (lokasi: string) => {
-    const cleaned = lokasi.trim();
-    if (!cleaned) return '';
-    let result = cleaned.replace(/,?\s*jawa barat$/i, '').trim();
-    result = result.replace(/^kecamatan\s+/i, '').trim();
-    result = result.replace(/^desa\s+/i, '').trim();
-    result = result.replace(/^kelurahan\s+/i, '').trim();
-    result = result.replace(/^kota\s+/i, 'Kota ').trim();
-    result = result.replace(/^kabupaten\s+/i, 'Kabupaten ').trim();
-    return `${result}, Jawa Barat`;
-  };
-
-  const formatTanggal = (tanggal: string) => {
-    const [tahun, bulan, hari] = tanggal.split('-');
-    return `${hari}/${bulan}/${tahun}`;
-  };
-
-  const formatRentangTanggal = (tanggalMulai: string, tanggalSelesai: string) => {
-    const mulai = formatTanggal(tanggalMulai);
-    return tanggalMulai === tanggalSelesai ? mulai : `${mulai} s/d ${formatTanggal(tanggalSelesai)}`;
-  };
+  const [previewLaporan, setPreviewLaporan] = useState<AjuanSuratTugas | null>(null);
 
   return (
     <div className="p-2 sm:p-4 space-y-5 max-w-7xl mx-auto">
@@ -514,45 +388,44 @@ export const TugasPage = () => {
                             </div>
                           </td>
                           <td className="px-5 py-4 align-top text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setSuratToPrint(item)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#5D87FF]/25 bg-[#ECF2FF] px-2.5 py-1.5 text-xs font-semibold text-[#5D87FF] hover:bg-blue-100 transition-colors cursor-pointer"
-                                title="Lihat & cetak surat tugas A4"
-                              >
-                                <Printer className="w-3.5 h-3.5" />
-                                Lihat Surat
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSelectedAjuan(item);
-                                  setIsModalOpen(true);
-                                }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                                title="Lihat detail penugasan"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                Detail
-                              </button>
-                              {(item.filePerbaikanUrl || item.fileDraftUrl) && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
+                            {(() => {
+                              const actionItems: TableRowActionItem[] = [
+                                {
+                                  label: 'Lihat Surat',
+                                  icon: Printer,
+                                  variant: 'primary',
+                                  onClick: () => setSuratToPrint(item),
+                                },
+                                {
+                                  label: 'Detail',
+                                  icon: Eye,
+                                  onClick: () => {
+                                    setSelectedAjuan(item);
+                                    setIsModalOpen(true);
+                                  },
+                                },
+                              ];
+                              if (item.filePerbaikanUrl || item.fileDraftUrl) {
+                                actionItems.push({
+                                  label: 'Unduh Surat',
+                                  icon: Download,
+                                  onClick: () =>
                                     downloadFileUrl(
                                       item.filePerbaikanUrl || item.fileDraftUrl,
                                       item.filePerbaikanNama || `${item.nomorSurat}.docx`,
-                                    )
-                                  }
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                                  title="Unduh file surat"
-                                >
-                                  <Download className="w-3.5 h-3.5" />
-                                  Unduh
-                                </button>
-                              )}
-                            </div>
+                                    ),
+                                });
+                              }
+                              if (hasLaporan(item)) {
+                                actionItems.push({
+                                  label: 'Lihat Laporan',
+                                  icon: Eye,
+                                  variant: 'emerald',
+                                  onClick: () => setPreviewLaporan(item),
+                                });
+                              }
+                              return <TableRowActionMenu items={actionItems} />;
+                            })()}
                           </td>
                         </tr>
                       );
@@ -593,6 +466,11 @@ export const TugasPage = () => {
         surat={suratToPrint}
         isOpen={Boolean(suratToPrint)}
         onClose={() => setSuratToPrint(null)}
+      />
+
+      <ArsipLaporanPreviewModal
+        laporan={previewLaporan}
+        onClose={() => setPreviewLaporan(null)}
       />
     </div>
   );

@@ -1,7 +1,11 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { usePokja } from '@/hooks/usePokja';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
+import { getAdminBasePath, parseLocalDate } from '@/utils/formatter';
+import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
 import {
   Activity,
   Search,
@@ -20,8 +24,14 @@ export const MonitoringTugasPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-  const basePrefix = isSuperAdmin ? '/super-admin' : '/admin';
+  const isAdmin = user?.role?.trim().toUpperCase() === 'ADMIN';
+  const basePrefix = getAdminBasePath(user?.role);
   const { tasks } = usePenugasan();
+  const { pokjas } = usePokja();
+  const unitOptions = useMemo(
+    () => buildUnitKerjaOptions(pokjas, tasks.map((t) => t.unitKerja)),
+    [pokjas, tasks],
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [unitFilter, setUnitFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -54,8 +64,12 @@ export const MonitoringTugasPage = () => {
   const [nowMs] = useState(() => Date.now());
   const calculateProgress = (task: typeof tasks[0]) => {
     if (task.status === 'SURAT_TERBIT') {
-      const start = new Date(task.tanggalMulai).getTime();
-      const end = new Date(task.tanggalSelesai).getTime();
+      const startDate = parseLocalDate(task.tanggalMulai);
+      const endDate = parseLocalDate(task.tanggalSelesai || task.tanggalMulai);
+      if (!startDate) return 20;
+      const start = startDate.getTime();
+      const end = endDate ? endDate.getTime() + (24 * 60 * 60 * 1000 - 1) : start;
+      if (end <= start) return nowMs >= start ? 100 : 20;
       if (nowMs <= start) return 20;
       if (nowMs >= end) return 100;
       const pct = Math.round(((nowMs - start) / (end - start)) * 100);
@@ -94,7 +108,7 @@ export const MonitoringTugasPage = () => {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={`grid gap-4 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
@@ -134,18 +148,20 @@ export const MonitoringTugasPage = () => {
           <p className="text-[11px] text-slate-400 mt-3">Menunggu verifikasi kasubag/pimpinan</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Draft Tugas</p>
-              <p className="text-2xl font-bold text-slate-700 mt-1">{stats.draft}</p>
+        {isAdmin && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Draft Tugas</p>
+                <p className="text-2xl font-bold text-slate-700 mt-1">{stats.draft}</p>
+              </div>
+              <div className="rounded-xl bg-slate-100 p-3 text-slate-600">
+                <Calendar className="h-6 w-6" />
+              </div>
             </div>
-            <div className="rounded-xl bg-slate-100 p-3 text-slate-600">
-              <Calendar className="h-6 w-6" />
-            </div>
+            <p className="text-[11px] text-slate-400 mt-3">Rancangan penugasan belum diajukan</p>
           </div>
-          <p className="text-[11px] text-slate-400 mt-3">Rancangan penugasan belum diajukan</p>
-        </div>
+        )}
       </div>
 
       {/* Filter and Search Bar */}
@@ -171,10 +187,11 @@ export const MonitoringTugasPage = () => {
             className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
           >
             <option value="ALL">Semua Unit Kerja</option>
-            <option value="RBI">RBI</option>
-            <option value="Fastingkom">Fastingkom</option>
-            <option value="Kepeg">Kepeg</option>
-            <option value="PM">PM</option>
+            {unitOptions.map((unit) => (
+              <option key={unit.kode} value={unit.kode}>
+                {unit.kode}
+              </option>
+            ))}
           </select>
 
           <select
@@ -186,7 +203,7 @@ export const MonitoringTugasPage = () => {
             <option value="SURAT_TERBIT">Surat Terbit (Aktif)</option>
             <option value="PERSETUJUAN_PIMPINAN">Persetujuan Pimpinan</option>
             <option value="VERIFIKASI_SUBBAGIAN">Verifikasi Subbagian</option>
-            <option value="DRAFT">Draft</option>
+            {isAdmin && <option value="DRAFT">Draft</option>}
           </select>
         </div>
       </div>
@@ -196,7 +213,12 @@ export const MonitoringTugasPage = () => {
         {filteredTasks.length > 0 ? (
           filteredTasks.map((task) => {
             const progress = calculateProgress(task);
-            const totalDays = differenceInDays(new Date(task.tanggalSelesai), new Date(task.tanggalMulai)) + 1;
+            const startDate = parseLocalDate(task.tanggalMulai);
+            const endDate = parseLocalDate(task.tanggalSelesai || task.tanggalMulai);
+            const totalDays =
+              startDate && endDate
+                ? Math.max(differenceInDays(endDate, startDate) + 1, 1)
+                : 1;
 
             return (
               <div
@@ -237,8 +259,8 @@ export const MonitoringTugasPage = () => {
                     <div className="flex items-center gap-2 text-slate-500">
                       <Calendar className="h-4 w-4 text-blue-500 shrink-0" />
                       <span>
-                        {format(new Date(task.tanggalMulai), 'dd MMM', { locale: id })} -{' '}
-                        {format(new Date(task.tanggalSelesai), 'dd MMM yyyy', { locale: id })} ({totalDays} Hari)
+                        {startDate ? format(startDate, 'dd MMM', { locale: id }) : '-'} -{' '}
+                        {endDate ? format(endDate, 'dd MMM yyyy', { locale: id }) : '-'} ({totalDays} Hari)
                       </span>
                     </div>
                   </div>
@@ -254,10 +276,11 @@ export const MonitoringTugasPage = () => {
                           key={p.id}
                           className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-full py-1 px-2.5 text-xs font-medium text-slate-700"
                         >
-                          <img
+                          <PegawaiAvatar
+                            nama={p.nama}
                             src={p.fotoAvatar}
-                            alt={p.nama}
-                            className="h-5 w-5 rounded-full object-cover border border-slate-300"
+                            className="h-5 w-5 border border-slate-300"
+                            textClassName="text-[9px]"
                           />
                           <span className="truncate max-w-[120px]">{p.nama}</span>
                         </div>

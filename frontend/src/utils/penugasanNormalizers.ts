@@ -7,44 +7,18 @@ import type {
 } from '@/types';
 import { dummyAjuanSuratTugas, dummyPegawaiList } from '@/data/dummyData';
 import { DEFAULT_STARTER_TEMPLATE_HTML } from '@/utils/docxImport';
+import { isSamePegawai } from '@/utils/penugasanHelpers';
 
 export const TEMPLATE_STORAGE_KEY = 'sim_penugasan_approval_templates';
 
-export const isPegawaiMatch = (target: Pegawai | undefined, currentUser: Pegawai | null): boolean => {
-  if (!target || !currentUser) return false;
+export const isPegawaiMatch = isSamePegawai;
 
-  const targetNama = (target.nama || '').trim().toLowerCase();
-  const currentNama = (currentUser.nama || '').trim().toLowerCase();
-  const targetUsername = (target.username || '').trim().toLowerCase();
-  const currentUsername = (currentUser.username || '').trim().toLowerCase();
-
-  // Cegah data tugas lama yang sempat memakai id 'peg-01' untuk non-Taryadi bocor ke user lain / Taryadi
-  const isLegacyCorruptedPeg01 = target.id === 'peg-01' && targetNama !== 'taryadi';
-  if (isLegacyCorruptedPeg01) {
-    const matchByUsername = Boolean(targetUsername && currentUsername && targetUsername === currentUsername);
-    const matchByNama = Boolean(targetNama && currentNama && targetNama === currentNama);
-    return matchByUsername || matchByNama;
-  }
-
-  if (target.id && currentUser.id && target.id === currentUser.id) return true;
-
-  const targetNip = (target.nip || '').trim();
-  const currentNip = (currentUser.nip || '').trim();
-  if (targetNip && currentNip && targetNip !== '-' && targetNip === currentNip) return true;
-
-  if (targetUsername && currentUsername && targetUsername === currentUsername) return true;
-  if (targetNama && currentNama && targetNama === currentNama) return true;
-
-  return false;
-};
-
-export const normalizeTaskRecord = (raw: unknown): AjuanSuratTugas | null => {
+const normalizeTaskRecord = (raw: unknown): AjuanSuratTugas | null => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const rec = raw as Partial<AjuanSuratTugas> & Record<string, unknown>;
   const id = typeof rec.id === 'string' ? rec.id : typeof rec.id === 'number' ? String(rec.id) : '';
   const perihal = typeof rec.perihal === 'string' ? rec.perihal : 'Penugasan';
-  if (!id || id.startsWith('TUGAS-TEST') || id.startsWith('TUGAS-REJECT')) return null;
-  if (perihal.includes('Uji Coba') || perihal.includes('Test')) return null;
+  if (!id) return null;
 
   const fallbackPengaju = dummyPegawaiList[0];
   const rawPengaju = rec.pengaju && typeof rec.pengaju === 'object' ? (rec.pengaju as Pegawai) : fallbackPengaju;
@@ -95,9 +69,7 @@ export const normalizeTemplateList = (rawList: unknown): TemplateSuratResmi[] =>
     })
     .map((item) => {
       const needsCleanHtml =
-        !item.kontenHtml.trim() ||
-        item.kontenHtml.includes('data:image/') ||
-        !item.kontenHtml.includes('{{');
+        !item.kontenHtml.trim() || item.kontenHtml.includes('data:image/');
       return {
         ...item,
         hasFileDocx: Boolean(item.hasFileDocx || item.fileDocxDataUrl || item.fileNamaAsli),

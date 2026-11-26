@@ -9,25 +9,8 @@ import {
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePenugasan } from '@/context/PenugasanContext';
-
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
-const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx'];
-
-const readFileAsDataUrl = (selectedFile: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result);
-      } else {
-        reject(new Error('Format hasil pembacaan berkas tidak valid.'));
-      }
-    };
-    reader.onerror = () => {
-      reject(new Error('Gagal membaca berkas dokumen.'));
-    };
-    reader.readAsDataURL(selectedFile);
-  });
+import { toIsoDateString } from '@/utils/formatter';
+import { readFileAsDataUrl, validateDocumentFile } from '@/utils/penugasanHelpers';
 
 export const UploadSuratPage = () => {
   const navigate = useNavigate();
@@ -58,19 +41,9 @@ export const UploadSuratPage = () => {
     setErrorMsg('');
     if (!candidate) return;
 
-    const lowerName = candidate.name.toLowerCase();
-    const hasAllowedExt = ALLOWED_EXTENSIONS.some((ext) =>
-      lowerName.endsWith(ext),
-    );
-    if (!hasAllowedExt) {
-      setErrorMsg(
-        'Format berkas tidak didukung. Hanya menerima file PDF, DOC, atau DOCX.',
-      );
-      return;
-    }
-
-    if (candidate.size > MAX_FILE_SIZE_BYTES) {
-      setErrorMsg('Ukuran berkas melebihi batas maksimal 10 MB.');
+    const validationError = validateDocumentFile(candidate);
+    if (validationError) {
+      setErrorMsg(validationError);
       return;
     }
 
@@ -111,9 +84,8 @@ export const UploadSuratPage = () => {
       await updateTask(selectedTask, {
         fileLaporanUrl: dataUrl,
         fileLaporanNama: file.name,
-        fileDraftUrl: dataUrl,
         catatanLaporan: catatan.trim() || undefined,
-        tanggalLaporan: new Date().toISOString().substring(0, 10),
+        tanggalLaporan: toIsoDateString(),
       });
 
       setIsSuccess(true);

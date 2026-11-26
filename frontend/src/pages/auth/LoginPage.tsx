@@ -168,8 +168,8 @@ export const LoginPage: React.FC = () => {
 
     // 3. Proses Login
     setIsLoading(true);
-    setTimeout(() => {
-      const res = login(username, password);
+    void (async () => {
+      const res = await login(username, password);
       setIsLoading(false);
 
       if (res.success) {
@@ -183,7 +183,7 @@ export const LoginPage: React.FC = () => {
         setSuccessMsg('Otentikasi Berhasil! Mengalihkan ke Dashboard...');
         setTimeout(() => {
           navigate('/');
-        }, 1000);
+        }, 700);
       } else {
         const locked = recordFailedAttempt();
         setErrorMsg(
@@ -192,7 +192,7 @@ export const LoginPage: React.FC = () => {
             : res.message || 'Gagal login. Periksa kembali kredensial Anda.'
         );
       }
-    }, 600);
+    })();
   };
 
 
@@ -385,7 +385,7 @@ export const LoginPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setUsername('superadmin');
+                  setUsername('taryadi');
                   setPassword('password123');
                   setUserCaptcha(generatedCaptcha);
                   setErrorMsg(null);
@@ -397,7 +397,7 @@ export const LoginPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setUsername('approval');
+                  setUsername('anita.purnamasari');
                   setPassword('password123');
                   setUserCaptcha(generatedCaptcha);
                   setErrorMsg(null);
@@ -421,7 +421,7 @@ export const LoginPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setUsername('user');
+                  setUsername('pegawai');
                   setPassword('password123');
                   setUserCaptcha(generatedCaptcha);
                   setErrorMsg(null);

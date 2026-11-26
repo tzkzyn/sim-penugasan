@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UserPlus,
@@ -11,6 +11,9 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { usePokja } from '@/hooks/usePokja';
+import { deriveUsernameFromEmail } from '@/utils/formatter';
+import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
 import type { Pegawai, UnitKerjaType } from '@/types';
 
 type PegawaiRole = NonNullable<Pegawai['role']>;
@@ -18,6 +21,8 @@ type PegawaiRole = NonNullable<Pegawai['role']>;
 export const TambahAnggotaPage = () => {
   const navigate = useNavigate();
   const { addPegawai } = usePenugasan();
+  const { pokjas } = usePokja();
+  const unitOptions = useMemo(() => buildUnitKerjaOptions(pokjas), [pokjas]);
   const [formData, setFormData] = useState<{
     nama: string;
     nip: string;
@@ -45,13 +50,10 @@ export const TambahAnggotaPage = () => {
 
   const handleEmailChange = (nextEmail: string) => {
     if (!isUsernameManual) {
-      const autoUsername = nextEmail.includes('@')
-        ? nextEmail.split('@')[0].trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
-        : '';
       setFormData((prev) => ({
         ...prev,
         email: nextEmail,
-        username: autoUsername,
+        username: deriveUsernameFromEmail(nextEmail),
       }));
       return;
     }
@@ -212,10 +214,11 @@ export const TambahAnggotaPage = () => {
               onChange={(e) => setFormData({ ...formData, unitKerja: e.target.value as UnitKerjaType })}
               className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 bg-white"
             >
-              <option value="RBI">RBI (Reformasi Birokrasi)</option>
-              <option value="Fastingkom">Fastingkom (Fasilitas & Mutu)</option>
-              <option value="Kepeg">Kepeg (Kepegawaian)</option>
-              <option value="PM">PM (Penjaminan Mutu)</option>
+              {unitOptions.map((unit) => (
+                <option key={unit.kode} value={unit.kode}>
+                  {unit.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -287,8 +290,7 @@ export const TambahAnggotaPage = () => {
                 onChange={(e) => setFormData({ ...formData, role: e.target.value as PegawaiRole })}
                 className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 bg-white"
               >
-                <option value="USER">USER (Pegawai Pelaksana)</option>
-                <option value="PEGAWAI">PEGAWAI (User Biasa)</option>
+                <option value="USER">PEGAWAI</option>
                 <option value="ADMIN">ADMIN (Administrator Unit)</option>
                 <option value="APPROVAL">APPROVAL (Pejabat Approval)</option>
                 <option value="SUPER_ADMIN">SUPER ADMIN</option>

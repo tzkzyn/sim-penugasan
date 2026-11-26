@@ -1,41 +1,12 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { Plus, Search, Edit, Trash2, X } from 'lucide-react';
-import { apiService } from '@/api/apiService';
+import { usePokja } from '@/hooks/usePokja';
 import type { PokjaItem } from '@/types';
 
 type Pokja = PokjaItem;
 
 export const PokjaPage = () => {
-  const [pokjas, setPokjas] = useState<Pokja[]>(() => {
-    try {
-      const saved = localStorage.getItem('sim_pokjas');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    let active = true;
-    const fetchPokja = async () => {
-      const res = await apiService.getPokja();
-      if (active && res.success && Array.isArray(res.data)) {
-        setPokjas(res.data);
-      }
-    };
-    void fetchPokja();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('sim_pokjas', JSON.stringify(pokjas));
-    } catch {
-      // ignore
-    }
-  }, [pokjas]);
+  const { pokjas, createPokja, updatePokja, deletePokja } = usePokja();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -79,34 +50,27 @@ export const PokjaPage = () => {
     }
 
     if (editingPokja) {
-      const res = await apiService.updatePokja(String(editingPokja.id), { kode, nama });
-      if (!res.success && !res.fallback) {
+      const res = await updatePokja(editingPokja.id, kode, nama);
+      if (!res.success) {
         window.alert(res.message || 'Gagal memperbarui POKJA.');
         return;
       }
-      const nextItem = res.success && res.data ? res.data : { ...editingPokja, kode, nama };
-      setPokjas((items) => items.map((pokja) => (pokja.id === editingPokja.id ? nextItem : pokja)));
     } else {
-      const id = `pokja-${Date.now()}`;
-      const res = await apiService.createPokja({ id, kode, nama });
-      if (!res.success && !res.fallback) {
+      const res = await createPokja(kode, nama);
+      if (!res.success) {
         window.alert(res.message || 'Gagal menambahkan POKJA.');
         return;
       }
-      const nextItem = res.success && res.data ? res.data : { id, kode, nama };
-      setPokjas((items) => [...items, nextItem]);
     }
     closeForm();
   };
 
   const handleDelete = async (pokja: Pokja) => {
     if (!window.confirm(`Hapus ${pokja.kode} — ${pokja.nama}?`)) return;
-    const res = await apiService.deletePokja(String(pokja.id));
-    if (!res.success && !res.fallback) {
+    const res = await deletePokja(pokja.id);
+    if (!res.success) {
       window.alert(res.message || 'Gagal menghapus POKJA.');
-      return;
     }
-    setPokjas((items) => items.filter((item) => item.id !== pokja.id));
   };
 
   return (

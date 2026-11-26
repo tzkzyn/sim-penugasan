@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
 import type { AjuanSuratTugas, Pegawai } from '@/types';
 import {
   FileText,
@@ -7,38 +8,17 @@ import {
   Activity,
   ChevronDown,
   Printer,
-  Download,
+  Eye,
   CheckCircle2,
   Clock,
   Send,
 } from 'lucide-react';
-import { format, isToday, isThisWeek, isThisMonth } from 'date-fns';
-import { id } from 'date-fns/locale';
-
-const hasLaporan = (task: AjuanSuratTugas): boolean =>
-  Boolean(task.fileLaporanUrl || task.fileDraftUrl);
-
-const downloadLaporanTugas = (task: AjuanSuratTugas) => {
-  const fileUrl = task.fileLaporanUrl || task.fileDraftUrl;
-  if (!fileUrl) return;
-  const isSafeUrl =
-    fileUrl.startsWith('data:') ||
-    fileUrl.startsWith('blob:') ||
-    fileUrl.startsWith('https://') ||
-    fileUrl.startsWith('http://') ||
-    fileUrl.startsWith('/');
-  if (!isSafeUrl) return;
-  const safeNomor = (task.nomorSurat || task.id).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const fileName = task.fileLaporanNama || `Laporan_${safeNomor}.pdf`;
-  const link = document.createElement('a');
-  link.href = fileUrl;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-};
-
-const formatDate = (dateStr: string) => format(new Date(dateStr), 'dd MMMM yyyy', { locale: id });
+import { isToday, isThisWeek, isThisMonth } from 'date-fns';
+import { formatDate, parseLocalDate } from '@/utils/formatter';
+import { hasLaporan, isSamePegawai, sortTasksNewestFirst } from '@/utils/penugasanHelpers';
+import { TaskLaunchTimestampInfo, TaskNewTodayBadge } from '@/components/ui/TaskLaunchTimestampInfo';
+import { TableRowActionMenu, type TableRowActionItem } from '@/components/ui/TableRowActionMenu';
+import { ArsipLaporanPreviewModal } from '@/components/penugasan/ArsipLaporanPreviewModal';
 
 const StatusBadge = ({ status }: { status: string }) => {
   const styles: Record<string, string> = {
@@ -85,7 +65,7 @@ const PegawaiTooltip = ({ pegawaiList }: { pegawaiList: Pegawai[] }) => {
             <ul className="space-y-2 max-h-48 overflow-y-auto pr-2">
               {pegawaiList.map((p) => (
                 <li key={p.id} className="flex items-center gap-2 text-sm text-slate-700">
-                  <img src={p.fotoAvatar} alt={p.nama} className="w-6 h-6 rounded-full object-cover border border-slate-200" />
+                  <PegawaiAvatar nama={p.nama} src={p.fotoAvatar} className="w-6 h-6 border border-slate-200" textClassName="text-[9px]" />
                   <span className="font-medium">{p.nama}</span>
                 </li>
               ))}
@@ -107,7 +87,10 @@ const GenericTaskTable = ({
   emptyMsg: string;
   onPrint?: (task: AjuanSuratTugas) => void;
   onSendToApproval?: (task: AjuanSuratTugas) => void;
-}) => (
+}) => {
+  const [previewLaporan, setPreviewLaporan] = useState<AjuanSuratTugas | null>(null);
+
+  return (
   <div className="overflow-x-auto">
     <table className="w-full text-left text-sm">
       <thead className="bg-[#F8FAFD] text-slate-500 text-[11px] font-bold uppercase tracking-wider border-b border-slate-100">
@@ -125,12 +108,16 @@ const GenericTaskTable = ({
           return (
             <tr key={t.id} className="hover:bg-slate-50/70 transition">
               <td className="px-5 py-4 align-top max-w-sm">
-                <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/80 inline-block mb-1">
-                  {t.nomorSurat}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200/80 inline-block">
+                    {t.nomorSurat}
+                  </span>
+                  <TaskNewTodayBadge task={t} />
+                </div>
                 <p className="font-semibold text-slate-800 line-clamp-2 leading-snug" title={t.perihal}>
                   {t.perihal}
                 </p>
+                <TaskLaunchTimestampInfo task={t} showPengaju compact />
               </td>
               <td className="px-5 py-4 align-top text-xs text-slate-600 whitespace-nowrap">
                 <p className="font-semibold text-slate-800">
@@ -168,38 +155,34 @@ const GenericTaskTable = ({
                 </div>
               </td>
               <td className="px-5 py-4 align-top text-right whitespace-nowrap">
-                <div className="flex items-center justify-end gap-2">
-                  {uploaded && (
-                    <button
-                      type="button"
-                      onClick={() => downloadLaporanTugas(t)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition cursor-pointer"
-                      title="Unduh berkas laporan pegawai"
-                    >
-                      <Download className="w-3.5 h-3.5" /> Unduh
-                    </button>
-                  )}
-                  {t.status === 'DRAFT' && onSendToApproval && (
-                    <button
-                      type="button"
-                      onClick={() => onSendToApproval(t)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5D87FF] text-white hover:bg-[#4B74E8] text-xs font-semibold transition cursor-pointer"
-                      title="Ajukan surat tugas ke Pimpinan untuk disetujui"
-                    >
-                      <Send className="w-3.5 h-3.5" /> Kirim ke Pimpinan
-                    </button>
-                  )}
-                  {onPrint && (
-                    <button
-                      type="button"
-                      onClick={() => onPrint(t)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition cursor-pointer"
-                      title="Cetak Surat Perintah Tugas"
-                    >
-                      <Printer className="w-3.5 h-3.5" /> Cetak
-                    </button>
-                  )}
-                </div>
+                {(() => {
+                  const actionItems: TableRowActionItem[] = [];
+                  if (onPrint) {
+                    actionItems.push({
+                      label: 'Lihat Surat',
+                      icon: Printer,
+                      variant: 'primary',
+                      onClick: () => onPrint(t),
+                    });
+                  }
+                  if (t.status === 'DRAFT' && onSendToApproval) {
+                    actionItems.push({
+                      label: 'Kirim ke Pimpinan',
+                      icon: Send,
+                      variant: 'primary',
+                      onClick: () => onSendToApproval(t),
+                    });
+                  }
+                  if (uploaded) {
+                    actionItems.push({
+                      label: 'Lihat Laporan',
+                      icon: Eye,
+                      variant: 'emerald',
+                      onClick: () => setPreviewLaporan(t),
+                    });
+                  }
+                  return <TableRowActionMenu items={actionItems} />;
+                })()}
               </td>
             </tr>
           );
@@ -213,14 +196,21 @@ const GenericTaskTable = ({
         )}
       </tbody>
     </table>
+    <ArsipLaporanPreviewModal
+      laporan={previewLaporan}
+      onClose={() => setPreviewLaporan(null)}
+    />
   </div>
-);
+  );
+};
 
 export const PegawaiPenugasanTab = () => {
   const { tasks, pegawaiList } = usePenugasan();
   const activeTasks = tasks.filter((t) => t.status === 'SURAT_TERBIT' || t.status === 'PERSETUJUAN_PIMPINAN');
   const pegawaiWithTasks = pegawaiList.map((pegawai) => {
-    const pTasks = activeTasks.filter((t) => t.pegawaiDitugaskan.some((p) => p.id === pegawai.id));
+    const pTasks = activeTasks.filter((t) =>
+      t.pegawaiDitugaskan.some((p) => isSamePegawai(p, pegawai)),
+    );
     return { ...pegawai, activeTasks: pTasks };
   }).filter((p) => p.activeTasks.length > 0);
 
@@ -240,7 +230,7 @@ export const PegawaiPenugasanTab = () => {
             <tr key={p.id} className="hover:bg-slate-50 transition">
               <td className="px-6 py-4">
                 <div className="flex items-center gap-3">
-                  <img src={p.fotoAvatar} alt={p.nama} className="h-10 w-10 rounded-full object-cover border border-slate-200" />
+                  <PegawaiAvatar nama={p.nama} src={p.fotoAvatar} className="h-10 w-10 border border-slate-200" textClassName="text-xs" />
                   <div>
                     <p className="font-semibold text-slate-800">{p.nama}</p>
                     <p className="text-xs text-slate-500">NIP. {p.nip}</p>
@@ -296,7 +286,7 @@ export const LaporanPenugasanTab = ({
               >
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3">
-                    <img src={p.fotoAvatar} alt={p.nama} className="h-10 w-10 rounded-full object-cover border border-slate-200" />
+                    <PegawaiAvatar nama={p.nama} src={p.fotoAvatar} className="h-10 w-10 border border-slate-200" textClassName="text-xs" />
                     <div>
                       <p className="font-semibold text-slate-800">{p.nama}</p>
                       <p className="text-xs text-slate-500">NIP. {p.nip}</p>
@@ -361,25 +351,47 @@ const MONTHS = [
   { value: '12', label: 'Desember' },
 ];
 
-export const PeriodePenugasanTab = () => {
-  const { tasks } = usePenugasan();
-  const currentDate = new Date();
-  const [selectedMonth, setSelectedMonth] = useState<string>(String(currentDate.getMonth() + 1));
-  const [selectedYear, setSelectedYear] = useState<string>(String(currentDate.getFullYear()));
-
-  const filteredTasks = tasks.filter((t) => {
-    const taskDate = new Date(t.tanggalMulai);
+const filterTasksByPeriod = (
+  tasks: AjuanSuratTugas[],
+  selectedMonth: string,
+  selectedYear: string,
+): AjuanSuratTugas[] =>
+  tasks.filter((t) => {
+    const taskDate = parseLocalDate(t.tanggalMulai);
+    if (!taskDate) return selectedMonth === 'ALL' && selectedYear === 'ALL';
     const matchMonth = selectedMonth === 'ALL' || String(taskDate.getMonth() + 1) === selectedMonth;
     const matchYear = selectedYear === 'ALL' || String(taskDate.getFullYear()) === selectedYear;
     return matchMonth && matchYear;
   });
 
-  const sortedTasks = [...filteredTasks].sort((a, b) => new Date(b.tanggalMulai).getTime() - new Date(a.tanggalMulai).getTime());
-  const availableYears = Array.from(new Set(tasks.map((t) => new Date(t.tanggalMulai).getFullYear()))).sort().reverse();
+const buildPeriodYearOptions = (tasks: AjuanSuratTugas[], currentYear: number): string[] => {
+  const availableYears = Array.from(
+    new Set(
+      tasks
+        .map((t) => parseLocalDate(t.tanggalMulai)?.getFullYear())
+        .filter((y): y is number => typeof y === 'number' && Number.isFinite(y)),
+    ),
+  )
+    .sort((a, b) => b - a);
   const years = ['ALL', ...availableYears.map(String)];
-  if (!availableYears.includes(currentDate.getFullYear()) && !years.includes(String(currentDate.getFullYear()))) {
-    years.splice(1, 0, String(currentDate.getFullYear()));
+  if (!availableYears.includes(currentYear) && !years.includes(String(currentYear))) {
+    years.splice(1, 0, String(currentYear));
   }
+  return years;
+};
+
+export const PeriodePenugasanTab = ({ onPrint }: { onPrint?: (t: AjuanSuratTugas) => void }) => {
+  const { tasks } = usePenugasan();
+  const currentDate = new Date();
+  const [selectedMonth, setSelectedMonth] = useState<string>(String(currentDate.getMonth() + 1));
+  const [selectedYear, setSelectedYear] = useState<string>(String(currentDate.getFullYear()));
+
+  const filteredTasks = filterTasksByPeriod(tasks, selectedMonth, selectedYear);
+
+  const sortedTasks = [...filteredTasks].sort(
+    (a, b) => (parseLocalDate(b.tanggalMulai)?.getTime() ?? 0) - (parseLocalDate(a.tanggalMulai)?.getTime() ?? 0),
+  );
+  const years = buildPeriodYearOptions(tasks, currentDate.getFullYear());
 
   return (
     <div className="space-y-4">
@@ -402,7 +414,7 @@ export const PeriodePenugasanTab = () => {
           </select>
         </div>
       </div>
-      <GenericTaskTable tasks={sortedTasks} emptyMsg="Tidak ada data penugasan pada periode ini." />
+      <GenericTaskTable tasks={sortedTasks} emptyMsg="Tidak ada data penugasan pada periode ini." onPrint={onPrint} />
     </div>
   );
 };
@@ -452,14 +464,17 @@ export const PenugasanBerlangsungTab = ({ onPrint }: { onPrint?: (t: AjuanSuratT
   const { tasks } = usePenugasan();
   const [filter, setFilter] = useState<'ALL' | 'TODAY' | 'WEEK' | 'MONTH'>('ALL');
 
-  const filteredTasks = tasks.filter((t) => {
-    if (t.status !== 'SURAT_TERBIT') return false;
-    const taskStart = new Date(t.tanggalMulai);
-    if (filter === 'TODAY') return isToday(taskStart);
-    if (filter === 'WEEK') return isThisWeek(taskStart);
-    if (filter === 'MONTH') return isThisMonth(taskStart);
-    return true;
-  });
+  const filteredTasks = sortTasksNewestFirst(
+    tasks.filter((t) => {
+      if (t.status !== 'SURAT_TERBIT') return false;
+      const taskStart = parseLocalDate(t.tanggalMulai);
+      if (!taskStart) return false;
+      if (filter === 'TODAY') return isToday(taskStart);
+      if (filter === 'WEEK') return isThisWeek(taskStart);
+      if (filter === 'MONTH') return isThisMonth(taskStart);
+      return true;
+    }),
+  );
 
   return (
     <div className="space-y-4">
@@ -483,19 +498,49 @@ export const PenugasanBerlangsungTab = ({ onPrint }: { onPrint?: (t: AjuanSuratT
 
 export const DraftPenugasanTab = ({ onPrint }: { onPrint?: (t: AjuanSuratTugas) => void }) => {
   const { tasks, updateTaskStatus } = usePenugasan();
+  const [actionError, setActionError] = useState<string | null>(null);
   return (
-    <GenericTaskTable
-      tasks={tasks.filter((t) => t.status === 'DRAFT')}
-      emptyMsg="Tidak ada draft penugasan."
-      onPrint={onPrint}
-      onSendToApproval={(t) => void updateTaskStatus(t.id, 'PERSETUJUAN_PIMPINAN')}
-    />
+    <div className="space-y-3">
+      {actionError && (
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="ml-3 underline cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+      <GenericTaskTable
+        tasks={sortTasksNewestFirst(tasks.filter((t) => t.status === 'DRAFT'))}
+        emptyMsg="Tidak ada draft penugasan."
+        onPrint={onPrint}
+        onSendToApproval={(t) => {
+          setActionError(null);
+          void updateTaskStatus(t.id, 'PERSETUJUAN_PIMPINAN').catch((err) => {
+            setActionError(
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengirim draft ke antrean persetujuan.',
+            );
+          });
+        }}
+      />
+    </div>
   );
 };
 
 export const BlokirPenugasanTab = ({ onPrint }: { onPrint?: (t: AjuanSuratTugas) => void }) => {
   const { tasks } = usePenugasan();
-  return <GenericTaskTable tasks={tasks.filter((t) => t.status === 'DITOLAK')} emptyMsg="Tidak ada penugasan yang diblokir atau ditolak." onPrint={onPrint} />;
+  return (
+    <GenericTaskTable
+      tasks={sortTasksNewestFirst(tasks.filter((t) => t.status === 'DITOLAK'))}
+      emptyMsg="Tidak ada penugasan yang diblokir atau ditolak."
+      onPrint={onPrint}
+    />
+  );
 };
 
 export const RekapPenugasanTab = ({ onPrint }: { onPrint?: (t: AjuanSuratTugas) => void }) => {
@@ -504,12 +549,9 @@ export const RekapPenugasanTab = ({ onPrint }: { onPrint?: (t: AjuanSuratTugas) 
   const [selectedMonth, setSelectedMonth] = useState<string>(String(currentDate.getMonth() + 1));
   const [selectedYear, setSelectedYear] = useState<string>(String(currentDate.getFullYear()));
 
-  const filteredTasks = tasks.filter((t) => {
-    const taskDate = new Date(t.tanggalMulai);
-    const matchMonth = selectedMonth === 'ALL' || String(taskDate.getMonth() + 1) === selectedMonth;
-    const matchYear = selectedYear === 'ALL' || String(taskDate.getFullYear()) === selectedYear;
-    return matchMonth && matchYear;
-  });
+  const filteredTasks = sortTasksNewestFirst(
+    filterTasksByPeriod(tasks, selectedMonth, selectedYear),
+  );
 
   const counts = {
     total: filteredTasks.length,
@@ -518,11 +560,7 @@ export const RekapPenugasanTab = ({ onPrint }: { onPrint?: (t: AjuanSuratTugas) 
     draft: filteredTasks.filter((t) => t.status === 'DRAFT').length,
   };
 
-  const availableYears = Array.from(new Set(tasks.map((t) => new Date(t.tanggalMulai).getFullYear()))).sort().reverse();
-  const years = ['ALL', ...availableYears.map(String)];
-  if (!availableYears.includes(currentDate.getFullYear()) && !years.includes(String(currentDate.getFullYear()))) {
-    years.splice(1, 0, String(currentDate.getFullYear()));
-  }
+  const years = buildPeriodYearOptions(tasks, currentDate.getFullYear());
 
   return (
     <div className="space-y-6">

@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { getRoleBasePath } from '@/utils/formatter';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { UserLayout } from '@/layouts/UserLayout';
@@ -13,22 +14,12 @@ import { UserRoutes } from '@/routes/UserRoutes';
 
 const HomeRedirect = () => {
   const { user } = useAuth();
-  const normalizedRole = user?.role?.toUpperCase() || 'USER';
-
-  if (normalizedRole === 'SUPER_ADMIN') return <Navigate to="/super-admin/dashboard" replace />;
-  if (normalizedRole === 'ADMIN') return <Navigate to="/admin/dashboard" replace />;
-  if (normalizedRole === 'APPROVAL') return <Navigate to="/approval/dashboard" replace />;
-  return <Navigate to="/user/dashboard" replace />;
+  return <Navigate to={`${getRoleBasePath(user?.role)}/dashboard`} replace />;
 };
 
 const RoleRedirect = ({ to }: { to: string }) => {
   const { user } = useAuth();
-  const normalizedRole = user?.role?.toUpperCase() || 'USER';
-
-  if (normalizedRole === 'SUPER_ADMIN') return <Navigate to={`/super-admin${to}`} replace />;
-  if (normalizedRole === 'ADMIN') return <Navigate to={`/admin${to}`} replace />;
-  if (normalizedRole === 'APPROVAL') return <Navigate to={`/approval${to}`} replace />;
-  return <Navigate to={`/user${to}`} replace />;
+  return <Navigate to={`${getRoleBasePath(user?.role)}${to}`} replace />;
 };
 
 export const AppRoutes = () => {

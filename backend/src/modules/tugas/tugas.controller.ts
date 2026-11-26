@@ -1,122 +1,136 @@
 import {
-  Controller,
-  Get,
-  Post,
+  BadRequestException,
   Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  NotFoundException,
   Param,
   Patch,
-  Delete,
-  NotFoundException,
+  Post,
+  Req,
 } from '@nestjs/common';
-import { type PegawaiEntity } from '../../prisma.service';
+import { type AuthenticatedRequest, Roles } from '../auth/auth.guard';
 import { TugasService } from './tugas.service';
+
+const USER_ALLOWED_TASK_UPDATE_KEYS = new Set([
+  'fileLaporanUrl',
+  'fileLaporanNama',
+  'catatanLaporan',
+  'tanggalLaporan',
+]);
 
 @Controller('tugas')
 export class TugasController {
   constructor(private readonly tugasService: TugasService) {}
 
   @Get()
-  getTugas() {
-    return this.tugasService.findAll();
+  getTugas(@Req() req: AuthenticatedRequest) {
+    return this.tugasService.findAll(req.user?.role, req.user?.sub);
   }
 
   @Get(':id')
-  getTugasById(@Param('id') id: string) {
-    return this.tugasService.findOne(id);
+  async getTugasById(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const found = await this.tugasService.findOne(
+      id,
+      req.user?.role,
+      req.user?.sub,
+    );
+    if (!found) {
+      throw new NotFoundException('Data surat tugas tidak ditemukan.');
+    }
+    return found;
   }
 
+  @Roles('SUPER_ADMIN', 'ADMIN')
   @Post()
-  createTugas(@Body() body: Record<string, unknown>) {
-    return this.tugasService.create(body);
+  createTugas(
+    @Body() body: Record<string, unknown>,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.tugasService.create(body, req.user?.role);
   }
 
+  @Roles('SUPER_ADMIN', 'ADMIN', 'APPROVAL')
   @Patch(':id/status')
-  updateStatus(@Param('id') id: string, @Body('status') status: string) {
-    return this.tugasService.update(id, { status });
-  }
-
-  @Patch(':id')
-  updateTugas(@Param('id') id: string, @Body() body: Record<string, unknown>) {
-    return this.tugasService.update(id, body);
-  }
-
-  @Delete(':id')
-  deleteTugas(@Param('id') id: string) {
-    return this.tugasService.delete(id);
-  }
-}
-
-@Controller('pegawai')
-export class PegawaiController {
-  constructor(private readonly tugasService: TugasService) {}
-
-  @Get()
-  getPegawai() {
-    return this.tugasService.findAllPegawai();
-  }
-
-  @Get(':id')
-  async getPegawaiById(@Param('id') id: string) {
-    const found = await this.tugasService.findOnePegawai(id);
-    if (!found) {
-      throw new NotFoundException('Data pegawai tidak ditemukan.');
+  updateStatus(
+    @Param('id') id: string,
+    @Body('status') status: unknown,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    if (typeof status !== 'string' || !status.trim()) {
+      throw new BadRequestException('Field status wajib diisi.');
     }
-    return found;
-  }
-
-  @Post()
-  createPegawai(@Body() body: Partial<PegawaiEntity>) {
-    return this.tugasService.createPegawai(body);
-  }
-
-  @Patch(':id')
-  updatePegawai(@Param('id') id: string, @Body() body: Partial<PegawaiEntity>) {
-    return this.tugasService.updatePegawai(id, body);
-  }
-
-  @Delete(':id')
-  deletePegawai(@Param('id') id: string) {
-    return this.tugasService.deletePegawai(id);
-  }
-}
-
-@Controller('templates')
-export class TemplatesController {
-  constructor(private readonly tugasService: TugasService) {}
-
-  @Get()
-  getTemplates() {
-    return this.tugasService.findAllTemplates();
-  }
-
-  @Get(':id')
-  async getTemplateById(@Param('id') id: string) {
-    const found = await this.tugasService.findOneTemplate(id);
-    if (!found) {
-      throw new NotFoundException('Template surat tidak ditemukan.');
-    }
-    return found;
-  }
-
-  @Post()
-  createTemplate(@Body() body: Record<string, unknown>) {
-    return this.tugasService.createTemplate(body);
+    return this.tugasService.update(
+      id,
+      { status: status.trim() },
+      req.user?.role,
+    );
   }
 
   @Patch(':id')
-  async updateTemplate(
+  async updateTugas(
     @Param('id') id: string,
     @Body() body: Record<string, unknown>,
+    @Req() req: AuthenticatedRequest,
   ) {
-    const updated = await this.tugasService.updateTemplate(id, body);
-    if (!updated) {
-      throw new NotFoundException('Template surat tidak ditemukan.');
+    const userRole = (req.user?.role || 'USER').toUpperCase();
+    const isPrivileged =
+      userRole === 'SUPER_ADMIN' ||
+      userRole === 'ADMIN' ||
+      userRole === 'APPROVAL';
+
+    if (!isPrivileged) {
+      const existing = await this.tugasService.findOne(id);
+      if (!existing) {
+        throw new NotFoundException('Data surat tugas tidak ditemukan.');
+      }
+
+      const assignedList = Array.isArray(existing.pegawaiDitugaskan)
+        ? (existing.pegawaiDitugaskan as Array<{ id?: string; nama?: string }>)
+        : [];
+      const pengaju = existing.pengaju as
+        { id?: string; nama?: string } | undefined;
+      const userSub = req.user?.sub?.trim();
+      const userNama = req.user?.nama?.trim();
+      const matchesUser = (p?: { id?: string; nama?: string }) =>
+        Boolean(
+          (userSub && p?.id && p.id === userSub) ||
+          (userNama && p?.nama && p.nama === userNama),
+        );
+      const isAssigned =
+        assignedList.some((p) => matchesUser(p)) || matchesUser(pengaju);
+
+      if (!isAssigned) {
+        throw new ForbiddenException(
+          'Anda tidak terdaftar sebagai pelaksana pada surat tugas ini.',
+        );
+      }
+
+      const safeBody: Record<string, unknown> = {};
+      for (const [key, val] of Object.entries(body || {})) {
+        if (USER_ALLOWED_TASK_UPDATE_KEYS.has(key)) {
+          safeBody[key] = val;
+        }
+      }
+      if (Object.keys(safeBody).length === 0) {
+        throw new ForbiddenException(
+          'Pegawai hanya dapat memperbarui berkas laporan pelaksanaan tugas.',
+        );
+      }
+      return this.tugasService.update(id, safeBody, userRole);
     }
-    return updated;
+
+    return this.tugasService.update(id, body, userRole);
   }
 
+  @Roles('SUPER_ADMIN', 'ADMIN')
   @Delete(':id')
-  deleteTemplate(@Param('id') id: string) {
-    return this.tugasService.deleteTemplate(id);
+  deleteTugas(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.tugasService.delete(id, req.user?.role);
   }
 }

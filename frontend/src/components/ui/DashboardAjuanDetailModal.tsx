@@ -1,4 +1,5 @@
 import type { AjuanSuratTugas } from '@/types';
+import { TaskLaunchModalMetaCard } from '@/components/ui/TaskLaunchTimestampInfo';
 import { CheckCircle2, FileCheck, X } from 'lucide-react';
 
 interface DashboardAjuanDetailModalProps {
@@ -51,6 +52,7 @@ export function DashboardAjuanDetailModal({
             <div className="text-[11px] font-semibold uppercase text-slate-500 mb-2">Lokasi</div>
             <div className="text-sm font-semibold text-slate-800">{formatLokasiDisplay(ajuan.lokasiPenugasan)}</div>
           </div>
+          <TaskLaunchModalMetaCard task={ajuan} />
         </div>
 
         <div className="space-y-4">

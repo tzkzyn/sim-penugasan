@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   UserCheck,
@@ -11,6 +11,9 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { usePokja } from '@/hooks/usePokja';
+import { deriveUsernameFromEmail } from '@/utils/formatter';
+import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
 import type { Pegawai, UnitKerjaType } from '@/types';
 
 type PegawaiRole = NonNullable<Pegawai['role']>;
@@ -22,6 +25,11 @@ interface EditAnggotaFormProps {
 }
 
 const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) => {
+  const { pokjas } = usePokja();
+  const unitOptions = useMemo(
+    () => buildUnitKerjaOptions(pokjas, [pegawai.unitKerja]),
+    [pokjas, pegawai.unitKerja],
+  );
   const [formData, setFormData] = useState<{
     nama: string;
     nip: string;
@@ -37,10 +45,11 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
     jabatan: pegawai.jabatan,
     unitKerja: pegawai.unitKerja,
     email: pegawai.email || '',
-    username: pegawai.username || pegawai.email?.split('@')[0] || '',
+    username: pegawai.username || deriveUsernameFromEmail(pegawai.email),
     password: '',
     role: pegawai.role || 'USER',
   });
+  const isRootSuperAdmin = pegawai.id === 'peg-01';
   const [showPassword, setShowPassword] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -65,7 +74,7 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
       unitKerja: formData.unitKerja,
       email: formData.email.trim(),
       username: formData.username.trim().toLowerCase(),
-      role: formData.role,
+      ...(isRootSuperAdmin ? {} : { role: formData.role }),
     };
     if (trimmedPassword) {
       payload.password = trimmedPassword;
@@ -163,10 +172,11 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
             onChange={(e) => setFormData({ ...formData, unitKerja: e.target.value as UnitKerjaType })}
             className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 bg-white"
           >
-            <option value="RBI">RBI (Reformasi Birokrasi)</option>
-            <option value="Fastingkom">Fastingkom (Fasilitas & Mutu)</option>
-            <option value="Kepeg">Kepeg (Kepegawaian)</option>
-            <option value="PM">PM (Penjaminan Mutu)</option>
+            {unitOptions.map((unit) => (
+              <option key={unit.kode} value={unit.kode}>
+                {unit.label}
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -221,11 +231,12 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
             </label>
             <select
               value={formData.role}
+              disabled={isRootSuperAdmin}
+              title={isRootSuperAdmin ? 'Role akun utama Super Admin terlindungi' : undefined}
               onChange={(e) => setFormData({ ...formData, role: e.target.value as PegawaiRole })}
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 bg-white"
+              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 bg-white disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
             >
-              <option value="USER">USER (Pegawai Pelaksana)</option>
-              <option value="PEGAWAI">PEGAWAI (User Biasa)</option>
+              <option value="USER">PEGAWAI</option>
               <option value="ADMIN">ADMIN (Administrator Unit)</option>
               <option value="APPROVAL">APPROVAL (Pejabat Approval)</option>
               <option value="SUPER_ADMIN">SUPER ADMIN</option>

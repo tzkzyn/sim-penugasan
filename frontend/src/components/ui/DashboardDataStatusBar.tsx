@@ -1,17 +1,6 @@
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
-
-const formatTimeShort = (iso: string | null): string => {
-  if (!iso) return '-';
-  try {
-    return new Date(iso).toLocaleTimeString('id-ID', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '-';
-  }
-};
+import { formatTimeShort } from '@/utils/formatter';
 
 export const DashboardDataStatusBar = () => {
   const { loadError, isUsingCache, lastUpdated, isSyncing, refreshAll } = usePenugasan();

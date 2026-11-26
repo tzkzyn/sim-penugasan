@@ -1,9 +1,16 @@
 import type { AjuanSuratTugas, KategoriTemplateSurat, Pegawai } from '@/types';
+import {
+  formatDate,
+  formatLaunchDateTime,
+  parseLocalDate,
+  parseTimestampWithTime,
+  toIsoDateString,
+} from '@/utils/formatter';
 
 export const DEFAULT_JAM_MULAI = '08:00';
 export const DEFAULT_JAM_SELESAI = '17:00';
 export const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
-export const ALLOWED_DOC_EXTENSIONS = ['.pdf', '.doc', '.docx'];
+const ALLOWED_DOC_EXTENSIONS = ['.pdf', '.doc', '.docx'];
 
 export interface ScheduleConflict {
   pegawai: Pegawai;
@@ -18,22 +25,6 @@ export interface PegawaiDinasStats {
   totalDinas: number;
   dinasMingguIni: number;
   dinasBulanIni: number;
-}
-
-export interface RekapMingguanBulanan {
-  weekLabel: string;
-  monthLabel: string;
-  totalSurat: number;
-  suratMingguIni: number;
-  suratBulanIni: number;
-  totalPenugasanOrangMingguIni: number;
-  totalPenugasanOrangBulanIni: number;
-  pegawaiRekap: Array<{
-    pegawai: Pegawai;
-    totalDinas: number;
-    dinasMingguIni: number;
-    dinasBulanIni: number;
-  }>;
 }
 
 export const isSamePegawai = (a?: Pegawai | null, b?: Pegawai | null): boolean => {
@@ -55,13 +46,6 @@ export const isSamePegawai = (a?: Pegawai | null, b?: Pegawai | null): boolean =
   if (userA && userB && userA === userB) return true;
   if (namaA && namaB && namaA === namaB) return true;
   return false;
-};
-
-const toIsoDateString = (d: Date): string => {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 };
 
 const parseReferenceDate = (refDateStr?: string): Date => {
@@ -240,55 +224,6 @@ export const getPegawaiDinasStats = (
   return { totalDinas, dinasMingguIni, dinasBulanIni };
 };
 
-export const getRekapMingguanBulanan = (
-  allTasks: AjuanSuratTugas[],
-  pegawaiList: Pegawai[],
-  refDateStr?: string,
-): RekapMingguanBulanan => {
-  const refDate = parseReferenceDate(refDateStr);
-  const weekRange = getWeekRangeIso(refDate);
-  const monthRange = getMonthRangeIso(refDate);
-
-  const activeTasks = allTasks.filter((t) => t.status !== 'DITOLAK');
-  const suratMinggu = activeTasks.filter((t) =>
-    doesTaskOverlapDateRange(t, weekRange.start, weekRange.end),
-  );
-  const suratBulan = activeTasks.filter((t) =>
-    doesTaskOverlapDateRange(t, monthRange.start, monthRange.end),
-  );
-
-  const totalPenugasanOrangMingguIni = suratMinggu.reduce(
-    (sum, t) => sum + (t.pegawaiDitugaskan?.length || 0),
-    0,
-  );
-  const totalPenugasanOrangBulanIni = suratBulan.reduce(
-    (sum, t) => sum + (t.pegawaiDitugaskan?.length || 0),
-    0,
-  );
-
-  const pegawaiRekap = pegawaiList
-    .map((pegawai) => {
-      const stats = getPegawaiDinasStats(pegawai, allTasks, refDateStr);
-      return {
-        pegawai,
-        ...stats,
-      };
-    })
-    .filter((item) => item.totalDinas > 0)
-    .sort((a, b) => b.totalDinas - a.totalDinas);
-
-  return {
-    weekLabel: weekRange.label,
-    monthLabel: monthRange.label,
-    totalSurat: activeTasks.length,
-    suratMingguIni: suratMinggu.length,
-    suratBulanIni: suratBulan.length,
-    totalPenugasanOrangMingguIni,
-    totalPenugasanOrangBulanIni,
-    pegawaiRekap,
-  };
-};
-
 export const validateDocumentFile = (file: File): string | null => {
   const lowerName = file.name.toLowerCase();
   const hasAllowedExt = ALLOWED_DOC_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
@@ -315,23 +250,219 @@ export const readFileAsDataUrl = (file: File): Promise<string> =>
     reader.readAsDataURL(file);
   });
 
-export const downloadFileUrl = (fileUrl?: string, fallbackName = 'dokumen.pdf'): boolean => {
+const SAFE_FILE_DATA_URL_RE =
+  /^data:(?:image\/(?:png|jpeg|jpg|webp|gif)|application\/(?:pdf|msword|vnd\.openxmlformats-officedocument\.[a-z0-9.-]+|octet-stream));base64,/i;
+
+export const isSafeFileUrl = (fileUrl?: string): fileUrl is string => {
   if (!fileUrl) return false;
-  const isSafeUrl =
-    fileUrl.startsWith('data:') ||
-    fileUrl.startsWith('blob:') ||
-    fileUrl.startsWith('https://') ||
-    fileUrl.startsWith('http://') ||
-    fileUrl.startsWith('/');
-  if (!isSafeUrl) return false;
+  const trimmed = fileUrl.trim();
+  return (
+    trimmed.startsWith('blob:') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    (trimmed.startsWith('/') && !trimmed.startsWith('//')) ||
+    SAFE_FILE_DATA_URL_RE.test(trimmed)
+  );
+};
+
+export const downloadFileUrl = (fileUrl?: string, fallbackName = 'dokumen.pdf'): boolean => {
+  if (!isSafeFileUrl(fileUrl)) return false;
 
   const link = document.createElement('a');
-  link.href = fileUrl;
+  link.href = fileUrl.trim();
   link.download = fallbackName;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   return true;
 };
+
+export const hasLaporan = (task: AjuanSuratTugas): boolean =>
+  Boolean(
+    task.fileLaporanUrl ||
+      task.fileLaporanNama ||
+      task.tanggalLaporan,
+  );
+
+export const downloadLaporanTugas = (task: AjuanSuratTugas): boolean => {
+  const fileUrl = task.fileLaporanUrl;
+  const safeNomor = (task.nomorSurat || task.id).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const fileName = task.fileLaporanNama || `Laporan_${safeNomor}.pdf`;
+  return downloadFileUrl(fileUrl, fileName);
+};
+
+export const resolveLivePegawai = (raw: Pegawai, pegawaiList: Pegawai[]): Pegawai =>
+  pegawaiList.find(
+    (live) =>
+      (raw.id && live.id === raw.id) ||
+      (raw.nip && raw.nip !== '-' && live.nip === raw.nip),
+  ) || raw;
+
+export const getJenisDinas = (lokasi?: string): 'Daring' | 'Dalam' | 'Luar' => {
+  const lower = (lokasi || '').toLowerCase();
+  if (lower.includes('daring') || lower.includes('zoom') || lower.includes('online') || lower.includes('depok')) {
+    return 'Daring';
+  }
+  if (lower.includes('pusat') || lower.includes('kantor') || lower.includes('internal') || lower.includes('bogor')) {
+    return 'Dalam';
+  }
+  return 'Luar';
+};
+
+export interface TaskLaunchMeta {
+  launchedDate: Date | null;
+  launchedLabel: string | null;
+  publishedDate: Date | null;
+  publishedLabel: string | null;
+  sortTimestamp: number;
+  isNewToday: boolean;
+}
+
+const extractEpochDateFromTaskId = (id?: string): Date | null => {
+  if (!id) return null;
+  const match = /^(?:st|st-new|draft)-(\d{13})$/.exec(id.trim());
+  if (!match) return null;
+  const ms = Number(match[1]);
+  if (!Number.isFinite(ms)) return null;
+  const parsed = new Date(ms);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+export const getTaskLaunchMeta = (
+  task: AjuanSuratTugas,
+  nowDate: Date = new Date(),
+): TaskLaunchMeta => {
+  const firstWorkflowWithTime = (task.workflow || []).find((w) =>
+    Boolean(parseTimestampWithTime(w.tanggal)),
+  );
+  const launchedDate =
+    parseTimestampWithTime(task.createdAt) ||
+    (firstWorkflowWithTime ? parseTimestampWithTime(firstWorkflowWithTime.tanggal) : null) ||
+    extractEpochDateFromTaskId(task.id);
+
+  let launchedLabel: string | null = launchedDate ? formatLaunchDateTime(launchedDate) : null;
+  if (!launchedLabel && task.workflow?.[0]?.tanggal) {
+    launchedLabel = formatDate(task.workflow[0].tanggal, '') || null;
+  }
+
+  let publishedDate: Date | null = null;
+  if (task.status === 'SURAT_TERBIT') {
+    const terbitWorkflow = (task.workflow || []).find(
+      (w) => w.stage === 'SURAT_TERBIT' && Boolean(parseTimestampWithTime(w.tanggal)),
+    );
+    publishedDate =
+      parseTimestampWithTime(task.terbitAt) ||
+      (terbitWorkflow ? parseTimestampWithTime(terbitWorkflow.tanggal) : null) ||
+      parseTimestampWithTime(task.ttdApprovalSignedAt || task.ttdSignedAt) ||
+      parseTimestampWithTime(task.updatedAt);
+  }
+  const publishedLabel = publishedDate ? formatLaunchDateTime(publishedDate) : null;
+  const isNewToday = Boolean(
+    launchedDate && toIsoDateString(launchedDate) === toIsoDateString(nowDate),
+  );
+  const sortTimestamp =
+    launchedDate?.getTime() ??
+    publishedDate?.getTime() ??
+    parseLocalDate(task.tanggalMulai)?.getTime() ??
+    0;
+
+  return {
+    launchedDate,
+    launchedLabel,
+    publishedDate,
+    publishedLabel,
+    sortTimestamp,
+    isNewToday,
+  };
+};
+
+export const sortTasksNewestFirst = (tasks: AjuanSuratTugas[]): AjuanSuratTugas[] =>
+  [...tasks].sort(
+    (a, b) => getTaskLaunchMeta(b).sortTimestamp - getTaskLaunchMeta(a).sortTimestamp,
+  );
+
+export const LOCKED_ASSIGNEE_ROLES = new Set(['SUPER_ADMIN', 'APPROVAL']);
+
+export const isPegawaiLockedFromTask = (pegawai?: { role?: string | null } | null): boolean =>
+  Boolean(pegawai?.role && LOCKED_ASSIGNEE_ROLES.has(pegawai.role.trim().toUpperCase()));
+
+export const getAssignablePegawaiList = <T extends { role?: string | null }>(list: T[]): T[] =>
+  list.filter((pegawai) => !isPegawaiLockedFromTask(pegawai));
+
+export const isAdminRole = (role?: string | null): boolean =>
+  Boolean(role && role.trim().toUpperCase() === 'ADMIN');
+
+export type JenisPenugasanFilter = 'ALL' | 'INDIVIDU' | 'BERKELOMPOK';
+
+export const isTaskBerkelompok = (
+  task: Pick<AjuanSuratTugas, 'pegawaiDitugaskan' | 'kategoriTemplate'>,
+): boolean => {
+  const assignedCount = Array.isArray(task.pegawaiDitugaskan)
+    ? task.pegawaiDitugaskan.length
+    : 0;
+  if (assignedCount > 1) return true;
+  return task.kategoriTemplate === 'BERDUA' || task.kategoriTemplate === 'KELOMPOK';
+};
+
+export const matchesJenisPenugasanFilter = (
+  task: Pick<AjuanSuratTugas, 'pegawaiDitugaskan' | 'kategoriTemplate'>,
+  filter: JenisPenugasanFilter,
+): boolean => {
+  if (filter === 'ALL') return true;
+  const berkelompok = isTaskBerkelompok(task);
+  return filter === 'BERKELOMPOK' ? berkelompok : !berkelompok;
+};
+
+export const DEFAULT_POKJA_ITEMS: Array<{ id: string; kode: string; nama: string }> = [
+  { id: 'pokja-01', kode: 'RBI', nama: 'Reformasi Birokrasi' },
+  { id: 'pokja-02', kode: 'Fastingkom', nama: 'Fasilitas & Mutu' },
+  { id: 'pokja-03', kode: 'Kepeg', nama: 'Kepegawaian' },
+  { id: 'pokja-04', kode: 'PM', nama: 'Penjaminan Mutu' },
+];
+
+export interface UnitKerjaOption {
+  kode: string;
+  nama: string;
+  label: string;
+}
+
+export const buildUnitKerjaOptions = (
+  pokjas: Array<{ kode: string; nama?: string }>,
+  extraUnits: Array<string | undefined | null> = [],
+): UnitKerjaOption[] => {
+  const source = pokjas.length > 0 ? pokjas : DEFAULT_POKJA_ITEMS;
+  const seen = new Set<string>();
+  const options: UnitKerjaOption[] = [];
+
+  for (const item of source) {
+    const kode = (item.kode || '').trim();
+    if (!kode) continue;
+    const key = kode.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const nama = (item.nama || '').trim();
+    options.push({
+      kode,
+      nama,
+      label: nama ? `${kode} (${nama})` : kode,
+    });
+  }
+
+  for (const rawUnit of extraUnits) {
+    const kode = (rawUnit || '').trim();
+    if (!kode) continue;
+    const key = kode.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    options.push({
+      kode,
+      nama: '',
+      label: kode,
+    });
+  }
+
+  return options;
+};
+
 
 

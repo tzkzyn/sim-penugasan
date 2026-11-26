@@ -1,8 +1,4 @@
-export type UnitKerjaType =
-  | 'RBI'
-  | 'Fastingkom'
-  | 'Kepeg'
-  | 'PM';
+export type UnitKerjaType = string;
 
 // Types untuk Pegawai
 export interface Pegawai {
@@ -81,6 +77,9 @@ export interface AjuanSuratTugas {
   ttdApprovalPng?: string;
   ttdApprovalSignerName?: string;
   ttdApprovalSignedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  terbitAt?: string;
   workflow: WorkflowStep[];
 }
 

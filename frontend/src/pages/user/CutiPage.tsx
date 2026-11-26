@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import {
   CheckCircle2,
   FilePlus2,
@@ -11,94 +11,30 @@ import {
   XCircle,
   UserCheck
 } from 'lucide-react';
-import { apiService } from '@/api/apiService';
 import { useAuth } from '@/hooks/useAuth';
+import { usePengajuanCuti } from '@/hooks/usePengajuanCuti';
+import {
+  formatDate as formatTanggal,
+  formatShortDate,
+  toIsoDateString as tanggalHariIni,
+} from '@/utils/formatter';
 import type { JenisPengajuanCuti, PengajuanCuti } from '@/types';
 
 type JenisPengajuan = JenisPengajuanCuti;
 
-const formatTanggal = (tanggal: string) => {
-  try {
-    return new Intl.DateTimeFormat('id-ID', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(`${tanggal}T00:00:00`));
-  } catch {
-    return tanggal;
-  }
-};
-
-const tanggalHariIni = () => {
-  const sekarang = new Date();
-  const tahun = sekarang.getFullYear();
-  const bulan = String(sekarang.getMonth() + 1).padStart(2, '0');
-  const tanggal = String(sekarang.getDate()).padStart(2, '0');
-  return `${tahun}-${bulan}-${tanggal}`;
-};
-
-const readStoredCuti = (): PengajuanCuti[] => {
-  try {
-    const saved = localStorage.getItem('sim_pengajuan_cuti');
-    if (saved) {
-      const parsed: unknown = JSON.parse(saved);
-      if (Array.isArray(parsed)) {
-        return (parsed as PengajuanCuti[]).filter(
-          (p) => p && String(p.id) !== '101' && !p.alasan?.includes('Keperluan Keluarga')
-        );
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return [];
-};
-
 export const CutiPage = () => {
   const { user } = useAuth();
+  const { cutiList: pengajuan, createCuti } = usePengajuanCuti();
   const [jenis, setJenis] = useState<JenisPengajuan>('CUTI');
   const [tanggalMulai, setTanggalMulai] = useState('');
   const [tanggalSelesai, setTanggalSelesai] = useState('');
   const [alasan, setAlasan] = useState('');
   const [lampiranNama, setLampiranNama] = useState<string>('');
-  const [pengajuan, setPengajuan] = useState<PengajuanCuti[]>(readStoredCuti);
 
   const [pesan, setPesan] = useState('');
   const [errorPesan, setErrorPesan] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const hariIni = tanggalHariIni();
-
-  // Real-time synchronization dengan backend PostgreSQL (+ localStorage fallback)
-  const syncFromServer = async () => {
-    const res = await apiService.getCuti();
-    if (res.success && Array.isArray(res.data)) {
-      setPengajuan(res.data);
-      try {
-        localStorage.setItem('sim_pengajuan_cuti', JSON.stringify(res.data));
-      } catch {
-        // ignore
-      }
-      return;
-    }
-    setPengajuan(readStoredCuti());
-  };
-
-  useEffect(() => {
-    const initialTimer = window.setTimeout(() => {
-      void syncFromServer();
-    }, 0);
-    const handleStorage = () => {
-      setPengajuan(readStoredCuti());
-    };
-    window.addEventListener('storage', handleStorage);
-    const interval = setInterval(() => {
-      void syncFromServer();
-    }, 10000);
-    return () => {
-      window.clearTimeout(initialTimer);
-      window.removeEventListener('storage', handleStorage);
-      clearInterval(interval);
-    };
-  }, []);
 
   const myPengajuan = useMemo(() => {
     if (!user) return [];
@@ -119,6 +55,7 @@ export const CutiPage = () => {
 
   const kirimPengajuan = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
     setPesan('');
     setErrorPesan('');
 
@@ -135,11 +72,7 @@ export const CutiPage = () => {
       return;
     }
 
-    const tglSekarang = new Date().toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+    const tglSekarang = formatShortDate(hariIni);
 
     const itemBaru: PengajuanCuti = {
       id: `cuti-${Date.now()}`,
@@ -156,28 +89,25 @@ export const CutiPage = () => {
       tanggalPengajuan: tglSekarang,
     };
 
-    const res = await apiService.createCuti(itemBaru);
-    if (!res.success && !res.fallback) {
+    setIsSubmitting(true);
+    const res = await createCuti(itemBaru);
+    setIsSubmitting(false);
+    if (!res.success) {
       setErrorPesan(res.message || 'Gagal mengirim permohonan ke server.');
       return;
-    }
-
-    const savedItem = res.success && res.data ? res.data : itemBaru;
-    const updated = [savedItem, ...pengajuan];
-    setPengajuan(updated);
-
-    try {
-      localStorage.setItem('sim_pengajuan_cuti', JSON.stringify(updated));
-      window.dispatchEvent(new Event('storage'));
-    } catch {
-      // ignore
     }
 
     setTanggalMulai('');
     setTanggalSelesai('');
     setAlasan('');
     setLampiranNama('');
-    setPesan(`Permohonan ${jenis === 'CUTI' ? 'Cuti' : 'Izin'} berhasil dikirim ke atasan. Mohon menunggu proses ACC verifikasi.`);
+    const jenisLabel =
+      jenis === 'CUTI'
+        ? 'Cuti'
+        : jenis === 'DINAS_LUAR'
+          ? 'Izin Dinas Luar'
+          : 'Izin';
+    setPesan(`Permohonan ${jenisLabel} berhasil dikirim ke atasan. Mohon menunggu proses ACC verifikasi.`);
   };
 
   return (
@@ -296,9 +226,10 @@ export const CutiPage = () => {
 
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700 transition cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
             >
-              <Send className="h-4 w-4" /> Kirim Permohonan ke Atasan
+              <Send className="h-4 w-4" /> {isSubmitting ? 'Mengirim...' : 'Kirim Permohonan ke Atasan'}
             </button>
           </form>
         </section>
@@ -331,6 +262,8 @@ export const CutiPage = () => {
                         ? 'Cuti Tahunan'
                         : item.jenis === 'SAKIT'
                         ? 'Izin Sakit'
+                        : item.jenis === 'DINAS_LUAR'
+                        ? 'Izin Dinas Luar'
                         : 'Izin Tidak Masuk'}
                     </span>
                     <span

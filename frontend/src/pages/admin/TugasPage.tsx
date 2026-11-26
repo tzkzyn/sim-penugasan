@@ -25,7 +25,7 @@ export const TugasPage = () => {
       case 'rekap': return <RekapPenugasanTab onPrint={setSuratToPrint} />;
       case 'pegawai': return <PegawaiPenugasanTab />;
       case 'laporan': return <LaporanPenugasanTab onPrint={setSuratToPrint} />;
-      case 'periode': return <PeriodePenugasanTab />;
+      case 'periode': return <PeriodePenugasanTab onPrint={setSuratToPrint} />;
       case 'pivot': return <PivotPenugasanTab />;
       case 'berlangsung': return <PenugasanBerlangsungTab onPrint={setSuratToPrint} />;
       case 'draft': return <DraftPenugasanTab onPrint={setSuratToPrint} />;

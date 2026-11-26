@@ -47,7 +47,7 @@ const getSidebarMenuByRole = (role: string, prefix: string): SidebarMenuItemConf
 
   if (normalized === 'SUPER_ADMIN') {
     return [
-      { to: `${prefix}/dashboard`, label: 'Dashboard', icon: LayoutDashboard, sectionTitle: 'Utama' },
+      { to: `${prefix}/dashboard`, label: 'Dashboard', icon: LayoutDashboard },
       { to: `${prefix}/arsip`, label: 'Arsip Surat & Laporan', icon: Archive, sectionTitle: 'Penugasan' },
       { to: `${prefix}/rekap-penugasan`, label: 'Rekap Penugasan', icon: ChartNoAxesCombined },
       { to: `${prefix}/pemetaan`, label: 'Pemetaan', icon: MapPin },
@@ -177,21 +177,37 @@ const SidebarMenuItem = ({ link, isSidebarCollapsed, onNavigate }: SidebarMenuIt
     );
   }
 
+  const getLinkClassName = (isActive: boolean) =>
+    `flex items-center gap-3 py-2.5 text-sm transition-all rounded-xl ${
+      isSidebarCollapsed ? 'justify-center px-0' : 'px-4'
+    } ${
+      isActive
+        ? 'bg-[#5D87FF] text-white font-semibold shadow-sm shadow-[#5D87FF]/25'
+        : 'text-slate-600 hover:bg-[#ECF2FF] hover:text-[#5D87FF]'
+    }`;
+
+  if (link.to.includes('?')) {
+    const isActive = isSubItemActive(link.to, location.pathname, location.search);
+    return (
+      <Link
+        to={link.to}
+        onClick={onNavigate}
+        title={isSidebarCollapsed ? link.label : undefined}
+        className={getLinkClassName(isActive)}
+      >
+        <Icon className="h-5 w-5 shrink-0" />
+        {!isSidebarCollapsed && <span className="overflow-hidden whitespace-nowrap">{link.label}</span>}
+      </Link>
+    );
+  }
+
   return (
     <NavLink
       to={link.to}
       end={link.to.endsWith('/dashboard') || link.to.endsWith('/tugas') || link.to.endsWith('/absensi')}
       onClick={onNavigate}
       title={isSidebarCollapsed ? link.label : undefined}
-      className={({ isActive }) =>
-        `flex items-center gap-3 py-2.5 text-sm transition-all rounded-xl ${
-          isSidebarCollapsed ? 'justify-center px-0' : 'px-4'
-        } ${
-          isActive
-            ? 'bg-[#5D87FF] text-white font-semibold shadow-sm shadow-[#5D87FF]/25'
-            : 'text-slate-600 hover:bg-[#ECF2FF] hover:text-[#5D87FF]'
-        }`
-      }
+      className={({ isActive }) => getLinkClassName(isActive)}
     >
       <Icon className="h-5 w-5 shrink-0" />
       {!isSidebarCollapsed && <span className="overflow-hidden whitespace-nowrap">{link.label}</span>}
