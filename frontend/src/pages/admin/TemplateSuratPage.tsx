@@ -226,18 +226,18 @@ export const TemplateSuratPage = () => {
   };
 
   return (
-    <div className="p-2 sm:p-4 space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-[1400px] mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 pt-1">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
-            <FileText className="w-4 h-4" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+            <FileText className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900 tracking-tight">
               Kirim &amp; Kelola Template Surat Tugas
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               Unggah file <code>.docx</code> dari Word atau sunting langsung di kertas A4, lalu kirim ke User agar otomatis terisi saat pengajuan.
             </p>
           </div>
@@ -246,7 +246,7 @@ export const TemplateSuratPage = () => {
         <button
           type="button"
           onClick={handleResetToNew}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#5D87FF]/25 bg-[#ECF2FF] px-3.5 py-2 text-xs font-semibold text-[#5D87FF] hover:bg-blue-100 transition cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-2xl bg-[#29226D] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1f1957] shadow-sm shadow-[#29226D]/20 transition cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
           Buat Template Baru

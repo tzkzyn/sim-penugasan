@@ -60,7 +60,7 @@ export function UserWorkflowTab({
             </div>
 
             <div>
-              <h4 className="font-bold text-sm text-slate-800 mb-4">Tahapan Alur Persetujuan Draft ST:</h4>
+              <h4 className="font-bold text-sm text-slate-800 mb-4">Tahapan Alur Persetujuan Surat Tugas:</h4>
               <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                 {selectedAjuan.workflow.map((step, idx) => {
                   const isDone = step.status === 'COMPLETED';

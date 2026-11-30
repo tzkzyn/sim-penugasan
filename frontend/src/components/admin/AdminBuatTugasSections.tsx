@@ -66,7 +66,7 @@ export function AdminPegawaiPickerDropdown({
         type="button"
         onClick={onToggleOpen}
         aria-expanded={isOpen}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-blue-400 px-3 py-2 text-sm text-slate-700 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none cursor-pointer"
+        className="flex w-full items-center justify-between gap-2 rounded-2xl bg-[#F5F7FB] hover:bg-[#EAEFF9] px-3.5 py-2.5 text-sm text-slate-700 transition-colors focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none cursor-pointer"
       >
         <span className="truncate">
           {selectedIds.length === 0
@@ -81,7 +81,7 @@ export function AdminPegawaiPickerDropdown({
       {isOpen && (
         <>
           <div className="fixed inset-0 z-40" onClick={onClose} />
-          <div className="absolute left-0 right-0 z-50 mt-1.5 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+          <div className="absolute left-0 right-0 z-50 mt-1.5 rounded-2xl bg-white p-2.5 shadow-[0_12px_32px_-8px_rgba(41,34,109,0.18)]">
             <div className="flex items-center justify-between border-b border-slate-100 px-2 pb-2 text-xs">
               <span className="font-bold text-slate-700">
                 Pilih Pegawai ({selectedIds.length} / {pegawaiList.length})
@@ -90,7 +90,7 @@ export function AdminPegawaiPickerDropdown({
                 <button
                   type="button"
                   onClick={onSelectAll}
-                  className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
+                  className="text-[11px] font-semibold text-[#29226D] hover:underline cursor-pointer"
                 >
                   Pilih Semua
                 </button>
@@ -112,7 +112,7 @@ export function AdminPegawaiPickerDropdown({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Cari nama, NIP, atau unit..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-blue-500 focus:bg-white"
+                className="w-full rounded-xl bg-[#F5F7FB] pl-8 pr-2.5 py-1.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-[#29226D]/25 focus:bg-white"
               />
             </div>
             <div className="max-h-64 overflow-y-auto space-y-1 pt-1">
@@ -153,8 +153,8 @@ export function AdminPegawaiPickerDropdown({
                       hasConflict
                         ? 'bg-rose-50 border border-rose-200 text-rose-900'
                         : isSelected
-                          ? 'bg-blue-50/70 text-blue-900 font-semibold'
-                          : 'text-slate-700 hover:bg-slate-50'
+                          ? 'bg-[#29226D]/8 text-[#29226D] font-semibold'
+                          : 'text-slate-700 hover:bg-[#F5F7FB]'
                     }`}
                   >
                     <div className="flex items-start gap-2 min-w-0">
@@ -162,7 +162,7 @@ export function AdminPegawaiPickerDropdown({
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => onTogglePegawai(p.id)}
-                        className="h-4 w-4 mt-0.5 shrink-0 rounded border-slate-300 accent-blue-600 focus:ring-blue-500"
+                        className="h-4 w-4 mt-0.5 shrink-0 rounded border-slate-300 accent-[#29226D] focus:ring-[#29226D]/25"
                       />
                       <div className="min-w-0">
                         <p className="truncate font-semibold">{p.nama}</p>
@@ -259,7 +259,7 @@ export function AdminBuatTugasPreviewColumn({
   onSwitchToEditor,
 }: AdminBuatTugasPreviewColumnProps) {
   return (
-    <div className="lg:col-span-7 print:col-span-12">
+    <div className="lg:col-span-7 lg:sticky lg:top-4 print:col-span-12">
       <div className={docMode === 'editor' ? 'block' : 'hidden'}>
         <A4WordEditorCanvas
           data={{

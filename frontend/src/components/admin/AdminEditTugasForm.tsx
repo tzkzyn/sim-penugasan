@@ -20,7 +20,6 @@ import {
   downloadFileUrl,
   getAssignablePegawaiList,
   getPegawaiDinasStats,
-  isAdminRole,
   readFileAsDataUrl,
   resolveKategoriTemplate,
   validateDocumentFile,
@@ -58,7 +57,6 @@ export const AdminEditTugasForm = ({
   const { user } = useAuth();
   const tugasListPath = `${getAdminBasePath(user?.role)}/tugas`;
 
-  const isAdmin = isAdminRole(user?.role);
   const canDecideApproval =
     user?.role?.trim().toUpperCase() === 'APPROVAL' ||
     user?.role?.trim().toUpperCase() === 'SUPER_ADMIN';
@@ -202,14 +200,20 @@ export const AdminEditTugasForm = ({
 
     const updatedWorkflow: WorkflowStep[] = resendToQueue
       ? [
-          ...(currentTask.workflow || []),
+          ...(currentTask.workflow || [])
+            .filter((w) => w.stage !== 'SURAT_TERBIT')
+            .map((w) =>
+              w.status === 'IN_PROGRESS'
+                ? { ...w, status: 'COMPLETED' as const, tanggal: w.tanggal || formatLocalTimestamp() }
+                : w,
+            ),
           {
             stage: 'DRAFT',
-            label: 'Perbaikan & Kirim Ulang (Admin)',
+            label: 'Revisi & Kirim Ulang Surat Tugas',
             actor: user?.nama || 'Admin',
             tanggal: formatLocalTimestamp(),
             status: 'COMPLETED',
-            catatan: `Surat diperbarui (${formData.nomorSurat}) dan dikirim kembali ke persetujuan.`,
+            catatan: `Surat diperbarui (Nomor: ${formData.nomorSurat}) dan dikirim ulang untuk persetujuan.`,
           },
           {
             stage: 'PERSETUJUAN_PIMPINAN',
@@ -217,6 +221,12 @@ export const AdminEditTugasForm = ({
             actor: 'Pimpinan',
             status: 'IN_PROGRESS',
             catatan: 'Menunggu peninjauan ulang pimpinan.',
+          },
+          {
+            stage: 'SURAT_TERBIT',
+            label: 'Penerbitan Surat Resmi',
+            actor: 'Tata Usaha',
+            status: 'PENDING',
           },
         ]
       : currentTask.workflow;
@@ -348,7 +358,6 @@ export const AdminEditTugasForm = ({
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as StatusSuratTugas })}
                 className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-white"
               >
-                {(isAdmin || formData.status === 'DRAFT') && <option value="DRAFT">DRAFT</option>}
                 <option value="VERIFIKASI_SUBBAGIAN">VERIFIKASI SUBBAGIAN</option>
                 <option value="PERSETUJUAN_PIMPINAN">PERSETUJUAN PIMPINAN</option>
                 {(canDecideApproval || currentTask.status === 'SURAT_TERBIT') && (

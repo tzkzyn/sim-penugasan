@@ -331,7 +331,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
   return (
     <div
       className={`flex flex-col bg-white overflow-hidden print:border-none print:bg-white print:shadow-none print:overflow-visible ${
-        embedded ? '' : 'rounded-2xl border border-slate-200/90 shadow-xs'
+        embedded ? '' : 'rounded-3xl shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]'
       }`}
     >
       {/* Header & Toolbar Editor Kertas A4 (2 Baris Terorganisir & Clean) */}
@@ -374,14 +374,14 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
             <button
               type="button"
               onClick={handleDownloadWord}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/70 px-2.5 py-1.5 text-[11px] font-semibold text-[#1D4ED8] hover:bg-blue-100/80 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5F7FB] px-3 py-1.5 text-[11px] font-semibold text-[#29226D] hover:bg-[#EAEFF9] transition cursor-pointer"
             >
               <FileDown className="w-3.5 h-3.5" /> Unduh .docx
             </button>
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1E40AF] shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#29226D] px-3.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1f1957] shadow-xs transition cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" /> Cetak / PDF
             </button>
@@ -390,14 +390,14 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
 
         {/* Baris 2: Segmented Jenis SPT & Formatting Teks Ringkas */}
         {!readOnly && (
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 px-3.5 py-2">
-          <div className="inline-flex items-center rounded-xl bg-slate-200/70 p-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F7FB]/70 px-3.5 py-2">
+          <div className="inline-flex items-center rounded-xl bg-[#F5F7FB] p-0.5">
             <button
               type="button"
               onClick={() => applyTemplateVariant('INDIVIDU')}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                 activeKategori === 'INDIVIDU'
-                  ? 'bg-white text-[#1E40AF] shadow-xs'
+                  ? 'bg-[#29226D] text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -408,7 +408,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
               onClick={() => applyTemplateVariant('BERDUA')}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                 activeKategori === 'BERDUA'
-                  ? 'bg-white text-[#1E40AF] shadow-xs'
+                  ? 'bg-[#29226D] text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -419,7 +419,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
               onClick={() => applyTemplateVariant('KELOMPOK')}
               className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                 activeKategori === 'KELOMPOK'
-                  ? 'bg-white text-[#1E40AF] shadow-xs'
+                  ? 'bg-[#29226D] text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >

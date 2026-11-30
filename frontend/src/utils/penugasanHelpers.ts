@@ -309,6 +309,14 @@ export const getJenisDinas = (lokasi?: string): 'Daring' | 'Dalam' | 'Luar' => {
   return 'Luar';
 };
 
+export const calculateTaskJP = (mulai?: string, selesai?: string): number => {
+  const d1 = parseLocalDate(mulai);
+  const d2 = parseLocalDate(selesai || mulai);
+  if (!d1 || !d2) return 0;
+  const diffDays = Math.max(Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24)) + 1, 1);
+  return diffDays * 6;
+};
+
 export interface TaskLaunchMeta {
   launchedDate: Date | null;
   launchedLabel: string | null;

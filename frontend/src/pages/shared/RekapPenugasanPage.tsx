@@ -2,14 +2,15 @@ import { useMemo, useState } from 'react';
 import { UNIT_COLORS } from '@/data/dummyData';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { usePokja } from '@/hooks/usePokja';
-import { buildUnitKerjaOptions, resolveLivePegawai } from '@/utils/penugasanHelpers';
+import { buildUnitKerjaOptions, hasLaporan, resolveLivePegawai } from '@/utils/penugasanHelpers';
+import { UnduhRekapJpModal } from '@/components/penugasan/UnduhRekapJpModal';
 import {
   BarChart3,
   Briefcase,
   Building2,
   ChevronDown,
+  Download,
   Table2,
-  Trophy,
 } from 'lucide-react';
 
 type SubTab = 'tabelrekap' | 'unitkerja' | 'jabatan';
@@ -20,16 +21,7 @@ const SUB_TABS: { key: SubTab; label: string; icon: React.ReactNode }[] = [
   { key: 'jabatan', label: 'Per Jabatan', icon: <Briefcase className="w-3.5 h-3.5" /> },
 ];
 
-const BAR_COLORS = ['#5D87FF', '#10b981', '#6366f1', '#f59e0b', '#ec4899', '#8b5cf6'];
-
-const RANK_BADGE_STYLES = [
-  'bg-amber-500 text-white',
-  'bg-slate-600 text-white',
-  'bg-orange-500 text-white',
-  'bg-[#ECF2FF] text-[#5D87FF]',
-  'bg-[#ECF2FF] text-[#5D87FF]',
-  'bg-[#ECF2FF] text-[#5D87FF]',
-];
+const BAR_COLORS = ['#29226D', '#10b981', '#F59E0B', '#6366f1', '#ec4899', '#8b5cf6'];
 
 const BarChart = ({
   data,
@@ -62,20 +54,25 @@ const BarChart = ({
   </div>
 );
 
-export const RekapPenugasanPage = () => {
+export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean }) => {
   const { tasks, pegawaiList } = usePenugasan();
   const { pokjas } = usePokja();
-  const [tahun, setTahun] = useState(2026);
+  const [tahun, setTahun] = useState(() => new Date().getFullYear());
   const [bulan, setBulan] = useState<number | 'Semua'>('Semua');
   const [subTab, setSubTab] = useState<SubTab>('tabelrekap');
   const [jabatanFilter, setJabatanFilter] = useState<string>('Semua');
   const [unitKerjaFilter, setUnitKerjaFilter] = useState<string>('Semua');
+  const [isRekapModalOpen, setIsRekapModalOpen] = useState(false);
 
-  // Hanya hitung surat yang sudah terbit & sinkronkan identitas pegawai dengan tabel pegawai terbaru
+  const completedTasks = useMemo(
+    () => tasks.filter((st) => st.status === 'SURAT_TERBIT' && hasLaporan(st)),
+    [tasks],
+  );
+
+  // Hanya hitung penugasan yang sudah terbit & selesai dilaporkan
   const penugasanData = useMemo(() => {
-    return tasks
+    return completedTasks
       .filter((st) => {
-        if (st.status !== 'SURAT_TERBIT') return false;
         const matchTahun = st.tanggalMulai.startsWith(String(tahun));
         if (!matchTahun) return false;
         if (bulan === 'Semua') return true;
@@ -88,7 +85,7 @@ export const RekapPenugasanPage = () => {
           suratTugas: st,
         })),
       );
-  }, [tasks, pegawaiList, tahun, bulan]);
+  }, [completedTasks, pegawaiList, tahun, bulan]);
 
   const jabatanOptions = useMemo(() => {
     const set = new Set<string>();
@@ -174,22 +171,24 @@ export const RekapPenugasanPage = () => {
   const maxUnit = Math.max(...unitKerjaChartData.map((d) => d.value), 1);
 
   return (
-    <div className="p-2 sm:p-4 max-w-7xl mx-auto space-y-5">
+    <div className={embedded ? 'space-y-5' : 'p-2 sm:p-4 max-w-7xl mx-auto space-y-5'}>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 pt-1">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
-            <BarChart3 className="w-4 h-4" />
+      <div className={`flex flex-col sm:flex-row sm:items-center gap-4 ${embedded ? 'justify-end' : 'justify-between px-1 pt-1'}`}>
+        {!embedded && (
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+              <BarChart3 className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-slate-900 tracking-tight">
+                Rekap Penugasan Selesai
+              </h1>
+              <p className="text-xs text-slate-400">
+                Rekapitulasi penugasan yang telah selesai dilaksanakan dan dilaporkan.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 tracking-tight">
-              Rekap Penugasan Pegawai
-            </h1>
-            <p className="text-xs text-slate-500">
-              Data rekapitulasi surat tugas yang telah diterbitkan.
-            </p>
-          </div>
-        </div>
+        )}
 
         <div className="flex items-center gap-2.5 flex-wrap">
           <div className="relative">
@@ -198,7 +197,7 @@ export const RekapPenugasanPage = () => {
               onChange={(e) =>
                 setBulan(e.target.value === 'Semua' ? 'Semua' : Number(e.target.value))
               }
-              className="appearance-none bg-white border border-slate-200 rounded-xl px-3.5 py-2 pr-8 text-xs sm:text-sm font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none shadow-2xs cursor-pointer"
+              className="appearance-none bg-white rounded-2xl px-4 py-2.5 pr-9 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none cursor-pointer"
             >
               <option value="Semua">Semua Bulan</option>
               <option value="1">Januari</option>
@@ -214,14 +213,14 @@ export const RekapPenugasanPage = () => {
               <option value="11">November</option>
               <option value="12">Desember</option>
             </select>
-            <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
 
           <div className="relative">
             <select
               value={tahun}
               onChange={(e) => setTahun(Number(e.target.value))}
-              className="appearance-none bg-white border border-slate-200 rounded-xl px-3.5 py-2 pr-8 text-xs sm:text-sm font-semibold text-slate-700 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:outline-none shadow-2xs cursor-pointer"
+              className="appearance-none bg-white rounded-2xl px-4 py-2.5 pr-9 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none cursor-pointer"
             >
               {[2024, 2025, 2026, 2027].map((y) => (
                 <option key={y} value={y}>
@@ -229,53 +228,61 @@ export const RekapPenugasanPage = () => {
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsRekapModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#29226D] px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-[#29226D]/25 hover:bg-[#1f1957] transition cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Unduh Rekapan</span>
+          </button>
         </div>
       </div>
 
-      {/* Peringkat Pegawai */}
-      <div className="bg-white rounded-2xl shadow-[0_6px_24px_-6px_rgba(30,64,175,0.08)] border border-slate-100 p-5">
+      {/* Peringkat Pegawai (Minimalis) */}
+      <div className="bg-white rounded-3xl shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] p-6">
         <div className="flex items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-amber-500" />
-            <h2 className="text-sm font-bold text-slate-800">
-              Peringkat Pegawai dengan Penugasan Terbanyak
-            </h2>
-          </div>
-          <span className="text-xs font-medium text-slate-400">
-            Total {penugasanData.length} penugasan terbit
+          <h2 className="text-sm font-bold text-slate-900">
+            Pegawai dengan Penugasan Selesai Terbanyak
+          </h2>
+          <span className="rounded-full bg-[#F5F7FB] px-3 py-1 text-xs font-semibold text-[#29226D]">
+            {penugasanData.length} Selesai
           </span>
         </div>
 
         {topPegawai.length === 0 ? (
-          <p className="text-center text-sm text-slate-400 py-6">
-            Belum ada surat tugas yang diterbitkan pada periode ini.
-          </p>
+          <div className="rounded-2xl bg-[#F8FAFD] px-5 py-10 text-center text-xs text-slate-400">
+            Belum ada penugasan yang selesai dilaporkan pada periode ini.
+          </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {topPegawai.map((peg, i) => (
               <div
                 key={`${peg.nip}-${peg.id}`}
-                className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-100 bg-[#F8FAFD] hover:bg-white hover:border-blue-100 hover:shadow-xs transition-all"
+                className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-[#F8FAFD] hover:bg-slate-100/80 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
-                      RANK_BADGE_STYLES[i] || RANK_BADGE_STYLES[3]
+                    className={`w-7 h-7 rounded-xl flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
+                      i === 0
+                        ? 'bg-[#29226D] text-white'
+                        : 'bg-[#29226D]/10 text-[#29226D]'
                     }`}
                   >
                     #{i + 1}
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-sm font-bold text-slate-800 truncate" title={peg.nama}>
+                    <h4 className="text-sm font-bold text-slate-900 truncate" title={peg.nama}>
                       {peg.nama}
                     </h4>
                     <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#ECF2FF] text-[#5D87FF]">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#29226D]">
                         {peg.unitKerja}
                       </span>
-                      <span className="text-[11px] text-slate-400 font-mono truncate">
+                      <span className="text-[11px] font-mono truncate text-slate-400">
                         {peg.nip}
                       </span>
                     </div>
@@ -283,8 +290,8 @@ export const RekapPenugasanPage = () => {
                 </div>
 
                 <div className="text-right shrink-0 pl-2">
-                  <span className="text-lg font-extrabold text-[#5D87FF]">{peg.total}</span>
-                  <p className="text-[10px] text-slate-400 font-semibold uppercase">Surat</p>
+                  <span className="text-base font-extrabold text-emerald-600">{peg.total}</span>
+                  <p className="text-[10px] font-semibold uppercase text-slate-400">Selesai</p>
                 </div>
               </div>
             ))}
@@ -292,18 +299,18 @@ export const RekapPenugasanPage = () => {
         )}
       </div>
 
-      {/* Kartu Utama: Tab + Tabel / Grafik */}
-      <div className="bg-white rounded-2xl shadow-[0_6px_24px_-6px_rgba(30,64,175,0.08)] border border-slate-100 overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-100">
-          <div className="flex bg-[#EEF3FB] p-1 rounded-full w-full sm:w-fit">
+      {/* Kartu Utama: Tab + Daftar Mengambang / Grafik */}
+      <div className="bg-white rounded-3xl shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex bg-[#F5F7FB] p-1 rounded-2xl w-full sm:w-fit">
             {SUB_TABS.map((tab) => (
               <button
                 key={tab.key}
                 type="button"
                 onClick={() => setSubTab(tab.key)}
-                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-full transition-all cursor-pointer whitespace-nowrap ${
+                className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                   subTab === tab.key
-                    ? 'bg-white text-[#1D4ED8] shadow-xs'
+                    ? 'bg-[#29226D] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -317,7 +324,7 @@ export const RekapPenugasanPage = () => {
             <select
               value={jabatanFilter}
               onChange={(e) => setJabatanFilter(e.target.value)}
-              className="w-full sm:w-56 rounded-xl border border-slate-200 bg-[#F8FAFD] px-3 py-2 text-xs sm:text-sm text-slate-700 outline-none focus:border-blue-500 focus:bg-white"
+              className="w-full sm:w-56 rounded-2xl bg-[#F5F7FB] px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#29226D]/25"
             >
               <option value="Semua">Semua Jabatan</option>
               {jabatanOptions.map((j) => (
@@ -332,7 +339,7 @@ export const RekapPenugasanPage = () => {
             <select
               value={unitKerjaFilter}
               onChange={(e) => setUnitKerjaFilter(e.target.value)}
-              className="w-full sm:w-48 rounded-xl border border-slate-200 bg-[#F8FAFD] px-3 py-2 text-xs sm:text-sm text-slate-700 outline-none focus:border-blue-500 focus:bg-white"
+              className="w-full sm:w-48 rounded-2xl bg-[#F5F7FB] px-3.5 py-2 text-xs font-semibold text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#29226D]/25"
             >
               <option value="Semua">Semua Unit Kerja</option>
               {unitOptions.map((u) => (
@@ -344,55 +351,53 @@ export const RekapPenugasanPage = () => {
           )}
         </div>
 
-        {/* a. Tabel Rekap */}
+        {/* a. Daftar Rekap Mengambang */}
         {subTab === 'tabelrekap' && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F8FAFD] border-b border-slate-100 text-slate-500 text-[11px] uppercase tracking-wider font-bold">
-                <tr>
-                  <th className="px-5 py-3.5 w-12">No</th>
-                  <th className="px-5 py-3.5">Nama Pegawai</th>
-                  <th className="px-5 py-3.5">NIP</th>
-                  <th className="px-5 py-3.5">Jabatan</th>
-                  <th className="px-5 py-3.5">Unit Kerja</th>
-                  <th className="px-5 py-3.5 text-center">Total Surat Tugas</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rekapTableData.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
-                      Belum ada data penugasan terbit pada periode ini.
-                    </td>
-                  </tr>
-                ) : (
-                  rekapTableData.map((row, i) => (
-                    <tr key={`${row.nip}-${row.id}`} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-5 py-3.5 text-slate-400 font-mono text-xs">{i + 1}</td>
-                      <td className="px-5 py-3.5 font-semibold text-slate-800">{row.nama}</td>
-                      <td className="px-5 py-3.5 font-mono text-xs text-slate-500">{row.nip}</td>
-                      <td className="px-5 py-3.5 text-xs text-slate-600">{row.jabatan}</td>
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider border ${
-                            UNIT_COLORS[row.unitKerja]
-                              ? `${UNIT_COLORS[row.unitKerja].bg} ${UNIT_COLORS[row.unitKerja].text} ${UNIT_COLORS[row.unitKerja].border}`
-                              : 'bg-slate-100 text-slate-700 border-slate-200'
-                          }`}
-                        >
-                          {row.unitKerja}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-center">
-                        <span className="inline-flex items-center justify-center min-w-8 h-7 px-2.5 rounded-full bg-[#ECF2FF] text-[#5D87FF] font-bold text-xs">
-                          {row.total} Surat
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+          <div className="space-y-2.5">
+            {rekapTableData.length === 0 ? (
+              <div className="rounded-2xl bg-[#F8FAFD] px-5 py-12 text-center text-xs text-slate-400">
+                Belum ada penugasan yang selesai dilaporkan pada periode ini.
+              </div>
+            ) : (
+              <>
+                <div className="hidden lg:grid grid-cols-12 gap-4 px-4 text-[11px] font-semibold text-slate-400">
+                  <span className="col-span-1">No</span>
+                  <span className="col-span-4">Nama Pegawai</span>
+                  <span className="col-span-3">Jabatan</span>
+                  <span className="col-span-2">Unit Kerja</span>
+                  <span className="col-span-2 text-right">Total Selesai</span>
+                </div>
+                {rekapTableData.map((row, i) => (
+                  <div
+                    key={`${row.nip}-${row.id}`}
+                    className="grid grid-cols-1 lg:grid-cols-12 items-start lg:items-center gap-3 rounded-2xl bg-[#F8FAFD] px-4 py-3.5 hover:bg-slate-100/80 transition-colors text-xs sm:text-sm"
+                  >
+                    <div className="lg:col-span-1 font-mono text-xs font-bold text-slate-400">#{i + 1}</div>
+                    <div className="lg:col-span-4 min-w-0">
+                      <p className="font-bold text-slate-900 truncate">{row.nama}</p>
+                      <p className="font-mono text-[11px] text-slate-400">{row.nip}</p>
+                    </div>
+                    <div className="lg:col-span-3 text-xs text-slate-600 truncate">{row.jabatan}</div>
+                    <div className="lg:col-span-2">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          UNIT_COLORS[row.unitKerja]
+                            ? `${UNIT_COLORS[row.unitKerja].bg} ${UNIT_COLORS[row.unitKerja].text}`
+                            : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {row.unitKerja}
+                      </span>
+                    </div>
+                    <div className="lg:col-span-2 lg:text-right">
+                      <span className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs">
+                        {row.total} Selesai
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
           </div>
         )}
 
@@ -430,6 +435,12 @@ export const RekapPenugasanPage = () => {
           </div>
         )}
       </div>
+
+      <UnduhRekapJpModal
+        isOpen={isRekapModalOpen}
+        tasks={completedTasks}
+        onClose={() => setIsRekapModalOpen(false)}
+      />
     </div>
   );
 };

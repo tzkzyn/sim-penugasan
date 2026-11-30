@@ -14,14 +14,13 @@ import {
   DEFAULT_JAM_SELESAI,
   detectScheduleConflicts,
   getAssignablePegawaiList,
-  isAdminRole,
   readFileAsDataUrl,
   resolveKategoriTemplate,
   validateDocumentFile,
 } from '@/utils/penugasanHelpers';
 import { sendEmailNotification } from '@/utils/emailService';
 import { formatLocalTimestamp, getAdminBasePath } from '@/utils/formatter';
-import { FileText, Send, ArrowLeft, AlertTriangle, RotateCcw } from 'lucide-react';
+import { FileText, Send, AlertTriangle, RotateCcw } from 'lucide-react';
 import {
   AdminBuatTugasPreviewColumn,
   AdminPegawaiPickerDropdown,
@@ -33,7 +32,6 @@ export const BuatTugasPage = () => {
   const { tasks: allTasks, pegawaiList, createTask } = usePenugasan();
   const { user } = useAuth();
   const basePrefix = getAdminBasePath(user?.role);
-  const isAdmin = isAdminRole(user?.role);
   const assignablePegawaiList = useMemo(
     () => getAssignablePegawaiList(pegawaiList),
     [pegawaiList],
@@ -197,41 +195,29 @@ export const BuatTugasPage = () => {
         ttdUserSignerName: formData.ttdUserSignerName || undefined,
         ttdUserSignedAt: formData.ttdUserSignedAt || undefined,
         status: submitTargetStatusRef.current,
-        workflow:
-          submitTargetStatusRef.current === 'PERSETUJUAN_PIMPINAN'
-            ? [
-                {
-                  stage: 'DRAFT',
-                  label: 'Pengajuan Draft ST',
-                  actor: currentAdmin.nama,
-                  tanggal: formatLocalTimestamp(),
-                  status: 'COMPLETED',
-                  catatan: 'Surat tugas dibuat dan langsung diajukan ke Pimpinan.',
-                },
-                {
-                  stage: 'PERSETUJUAN_PIMPINAN',
-                  label: 'Persetujuan Pimpinan',
-                  actor: 'Pimpinan',
-                  status: 'IN_PROGRESS',
-                  catatan: 'Menunggu persetujuan pimpinan.',
-                },
-                {
-                  stage: 'SURAT_TERBIT',
-                  label: 'Penerbitan Surat Resmi',
-                  actor: 'Tata Usaha',
-                  status: 'PENDING',
-                },
-              ]
-            : [
-                {
-                  stage: 'DRAFT',
-                  label: 'Pengajuan Draft ST',
-                  actor: currentAdmin.nama,
-                  tanggal: formatLocalTimestamp(),
-                  status: 'COMPLETED',
-                  catatan: 'Disimpan sebagai konsep (Draft) oleh Admin.',
-                },
-              ],
+        workflow: [
+          {
+            stage: 'DRAFT',
+            label: 'Pengajuan Surat Tugas',
+            actor: currentAdmin.nama,
+            tanggal: formatLocalTimestamp(),
+            status: 'COMPLETED',
+            catatan: 'Surat tugas dibuat dan langsung diajukan ke Pimpinan.',
+          },
+          {
+            stage: 'PERSETUJUAN_PIMPINAN',
+            label: 'Persetujuan Pimpinan',
+            actor: 'Pimpinan',
+            status: 'IN_PROGRESS',
+            catatan: 'Menunggu persetujuan pimpinan.',
+          },
+          {
+            stage: 'SURAT_TERBIT',
+            label: 'Penerbitan Surat Resmi',
+            actor: 'Tata Usaha',
+            status: 'PENDING',
+          },
+        ],
       };
 
       try {
@@ -272,31 +258,22 @@ export const BuatTugasPage = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto print:max-w-none print:m-0 print:p-0">
-      <div className="no-print flex items-center gap-4 border-b border-slate-200 pb-4 print:hidden">
-        <button 
-          type="button"
-          onClick={() => navigate(`${basePrefix}/tugas`)}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Buat Tugas Baru &amp; Dokumen Kertas A4</h1>
-          <p className="text-sm text-slate-500">Isi form di sebelah kiri — lembar kertas A4 di sebelah kanan terisi otomatis &amp; dapat diedit langsung ala MS Word.</p>
-        </div>
+      <div className="no-print pb-2 print:hidden">
+        <h1 className="text-lg font-bold text-slate-900 tracking-tight">Buat Tugas Baru &amp; Dokumen Kertas A4</h1>
+        <p className="text-xs text-slate-400">Isi form di sebelah kiri — lembar kertas A4 di sebelah kanan terisi otomatis &amp; dapat diedit langsung ala MS Word.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start print:block">
         {/* KOLOM KIRI: FORM INPUT */}
-        <div className="no-print lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm print:hidden">
+        <div className="no-print lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] print:hidden">
           <form onSubmit={handleSubmit} className="space-y-4">
             {restoredDraft && (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-[#ECF2FF]/70 px-3.5 py-2 text-xs text-slate-700">
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-xs text-slate-700">
                 <span>Draft terakhir dipulihkan otomatis.</span>
                 <button
                   type="button"
                   onClick={handleResetDraft}
-                  className="inline-flex items-center gap-1 font-semibold text-[#5D87FF] hover:underline cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 font-semibold text-[#29226D] hover:underline cursor-pointer shrink-0"
                 >
                   <RotateCcw className="w-3 h-3" /> Reset Draft
                 </button>
@@ -327,7 +304,7 @@ export const BuatTugasPage = () => {
                       }
                       setFormData({ ...formData, nomorSurat: candidate });
                     }}
-                    className="text-[11px] font-semibold text-[#5D87FF] hover:underline cursor-pointer"
+                    className="text-[11px] font-semibold text-[#29226D] hover:underline cursor-pointer"
                   >
                     Generate Otomatis
                   </button>
@@ -337,7 +314,7 @@ export const BuatTugasPage = () => {
                   required
                   value={formData.nomorSurat}
                   onChange={(e) => setFormData({ ...formData, nomorSurat: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono text-xs font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 hover:bg-white transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-2xl font-mono text-xs font-bold focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
                 />
                 {formData.nomorSurat.trim() &&
                   allTasks.some(
@@ -358,7 +335,7 @@ export const BuatTugasPage = () => {
                       kategoriTemplate: e.target.value as KategoriTemplateSurat,
                     })
                   }
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 hover:bg-white transition-colors"
+                  className="w-full px-3.5 py-2.5 rounded-2xl text-xs font-bold focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
                 >
                   <option value="INDIVIDU">Individu (1 Orang)</option>
                   <option value="BERDUA">Berdua (2 Orang)</option>
@@ -375,7 +352,7 @@ export const BuatTugasPage = () => {
                 placeholder="Contoh: Pendampingan Monitoring Posko Kesehatan..."
                 value={formData.perihal}
                 onChange={(e) => setFormData({ ...formData, perihal: e.target.value })}
-                className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 hover:bg-white transition-colors"
+                className="w-full px-3.5 py-2.5 rounded-2xl text-sm focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
               />
             </div>
 
@@ -419,7 +396,7 @@ export const BuatTugasPage = () => {
                           : prev.tanggalSelesai,
                     }));
                   }}
-                  className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 hover:bg-white transition-colors"
+                  className="w-full px-3 py-2 rounded-2xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
                 />
               </div>
               <div>
@@ -430,7 +407,7 @@ export const BuatTugasPage = () => {
                   min={formData.tanggalMulai}
                   value={formData.tanggalSelesai}
                   onChange={(e) => setFormData({ ...formData, tanggalSelesai: e.target.value })}
-                  className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 hover:bg-white transition-colors"
+                  className="w-full px-3 py-2 rounded-2xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
                 />
               </div>
               <div>
@@ -440,7 +417,7 @@ export const BuatTugasPage = () => {
                   required
                   value={formData.jamMulai}
                   onChange={(e) => setFormData({ ...formData, jamMulai: e.target.value })}
-                  className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 hover:bg-white transition-colors"
+                  className="w-full px-3 py-2 rounded-2xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
                 />
               </div>
               <div>
@@ -450,7 +427,7 @@ export const BuatTugasPage = () => {
                   required
                   value={formData.jamSelesai}
                   onChange={(e) => setFormData({ ...formData, jamSelesai: e.target.value })}
-                  className="w-full px-2.5 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 hover:bg-white transition-colors"
+                  className="w-full px-3 py-2 rounded-2xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
                 />
               </div>
             </div>
@@ -505,10 +482,10 @@ export const BuatTugasPage = () => {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">Lokasi Penugasan Spesifik</label>
-              <input type="text" required placeholder="Contoh: Kantor, lembaga, atau sekolah tujuan" value={formData.lokasiSpesifik} onChange={(e) => setFormData({ ...formData, lokasiSpesifik: e.target.value })} className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 hover:bg-white transition-colors" />
+              <input type="text" required placeholder="Contoh: Kantor, lembaga, atau sekolah tujuan" value={formData.lokasiSpesifik} onChange={(e) => setFormData({ ...formData, lokasiSpesifik: e.target.value })} className="w-full px-3.5 py-2.5 rounded-2xl text-sm focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors" />
             </div>
 
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
+            <div className="rounded-2xl bg-[#F5F7FB] p-4 space-y-2.5">
               <p className="text-xs font-bold text-slate-700">Dasar Surat &amp; Pembiayaan (Sesuai Template)</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
@@ -518,7 +495,7 @@ export const BuatTugasPage = () => {
                     placeholder="Contoh: Kepala BBPPMPV BMTI"
                     value={formData.dasarSuratDari}
                     onChange={(e) => setFormData({ ...formData, dasarSuratDari: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
+                    className="w-full px-3 py-2 rounded-xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-white"
                   />
                 </div>
                 <div>
@@ -528,7 +505,7 @@ export const BuatTugasPage = () => {
                     placeholder="Contoh: 1234/B7.2/KP/2026"
                     value={formData.dasarSuratNomor}
                     onChange={(e) => setFormData({ ...formData, dasarSuratNomor: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
+                    className="w-full px-3 py-2 rounded-xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-white"
                   />
                 </div>
                 <div>
@@ -537,7 +514,7 @@ export const BuatTugasPage = () => {
                     type="date"
                     value={formData.dasarSuratTanggal}
                     onChange={(e) => setFormData({ ...formData, dasarSuratTanggal: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
+                    className="w-full px-3 py-2 rounded-xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-white"
                   />
                 </div>
                 <div>
@@ -550,7 +527,7 @@ export const BuatTugasPage = () => {
                         sumberBiaya: e.target.value as 'PENYELENGGARA' | 'DIPA' | 'LAINNYA',
                       })
                     }
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white"
+                    className="w-full px-3 py-2 rounded-xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-white"
                   >
                     <option value="PENYELENGGARA">Penyelenggara</option>
                     <option value="DIPA">DIPA BBPPMPV BMTI</option>
@@ -567,24 +544,24 @@ export const BuatTugasPage = () => {
                 placeholder="Penjelasan rinci mengenai agenda dan uraian tugas..."
                 value={formData.deskripsi}
                 onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
-                className="w-full px-3.5 py-2 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-slate-50 hover:bg-white transition-colors"
+                className="w-full px-3.5 py-2.5 rounded-2xl text-sm focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
               />
             </div>
 
             {/* Bagian Pilihan Metode Dokumen */}
-            <div className="space-y-2.5 rounded-2xl border border-blue-200 bg-blue-50/40 p-4">
+            <div className="space-y-2.5 rounded-2xl bg-[#F5F7FB] p-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <FileText className="w-4 h-4 text-blue-600" />
+                  <FileText className="w-4 h-4 text-[#29226D]" />
                   Metode Dokumen Surat
                 </label>
-                <div className="flex bg-slate-200/80 p-0.5 rounded-lg text-[11px] font-semibold">
+                <div className="flex bg-white p-0.5 rounded-xl text-[11px] font-semibold">
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, docMode: 'editor' })}
-                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                       formData.docMode === 'editor'
-                        ? 'bg-white text-blue-700 shadow-xs'
+                        ? 'bg-[#29226D] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -593,9 +570,9 @@ export const BuatTugasPage = () => {
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, docMode: 'upload' })}
-                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                       formData.docMode === 'upload'
-                        ? 'bg-white text-blue-700 shadow-xs'
+                        ? 'bg-[#29226D] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -638,34 +615,21 @@ export const BuatTugasPage = () => {
             <div className="pt-3 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => navigate(`${basePrefix}/tugas`)}
-                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                onClick={() => navigate(`${basePrefix}/arsip`)}
+                className="px-4 py-2.5 rounded-2xl bg-[#F5F7FB] hover:bg-slate-200/70 text-slate-600 text-xs font-bold transition-colors cursor-pointer"
               >
                 Batal
               </button>
-              {isAdmin && (
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    submitTargetStatusRef.current = 'DRAFT';
-                  }}
-                  className="flex items-center gap-1.5 px-4 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>{isSubmitting ? 'Menyimpan...' : 'Simpan Draft'}</span>
-                </button>
-              )}
               <button
                 type="submit"
                 disabled={formScheduleConflicts.length > 0 || isSubmitting}
                 onClick={() => {
                   submitTargetStatusRef.current = 'PERSETUJUAN_PIMPINAN';
                 }}
-                className={`flex items-center gap-2 px-5 py-2 text-xs font-bold rounded-xl shadow-md transition-all ${
+                className={`flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-2xl shadow-md transition-all ${
                   formScheduleConflicts.length > 0 || isSubmitting
                     ? 'bg-rose-200 text-rose-700 cursor-not-allowed shadow-none'
-                    : 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/20 cursor-pointer'
+                    : 'bg-[#29226D] hover:bg-[#1f1957] text-white shadow-[#29226D]/25 cursor-pointer'
                 }`}
               >
                 <Send className="w-3.5 h-3.5" />

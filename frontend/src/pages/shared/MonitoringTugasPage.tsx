@@ -24,9 +24,9 @@ export const MonitoringTugasPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-  const isAdmin = user?.role?.trim().toUpperCase() === 'ADMIN';
   const basePrefix = getAdminBasePath(user?.role);
-  const { tasks } = usePenugasan();
+  const { tasks: rawTasks } = usePenugasan();
+  const tasks = useMemo(() => rawTasks.filter((t) => t.status !== 'DRAFT'), [rawTasks]);
   const { pokjas } = usePokja();
   const unitOptions = useMemo(
     () => buildUnitKerjaOptions(pokjas, tasks.map((t) => t.unitKerja)),
@@ -56,8 +56,7 @@ export const MonitoringTugasPage = () => {
     const total = tasks.length;
     const active = tasks.filter((t) => t.status === 'SURAT_TERBIT').length;
     const pending = tasks.filter((t) => t.status === 'VERIFIKASI_SUBBAGIAN' || t.status === 'PERSETUJUAN_PIMPINAN').length;
-    const draft = tasks.filter((t) => t.status === 'DRAFT').length;
-    return { total, active, pending, draft };
+    return { total, active, pending };
   }, [tasks]);
 
   // Calculate progress percentage based on date or status
@@ -81,18 +80,18 @@ export const MonitoringTugasPage = () => {
   };
 
   return (
-    <div className="p-2 sm:p-4 max-w-7xl mx-auto space-y-5">
+    <div className="max-w-[1400px] mx-auto space-y-6">
       {/* Title & Action */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between px-1 pt-1">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
-            {isSuperAdmin ? <ShieldCheck className="h-4 w-4" /> : <Activity className="h-4 w-4" />}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+            {isSuperAdmin ? <ShieldCheck className="h-5 w-5" /> : <Activity className="h-5 w-5" />}
           </div>
           <div>
-            <h1 className="text-lg font-bold text-slate-900">
+            <h1 className="text-lg font-bold text-slate-900 tracking-tight">
               {isSuperAdmin ? 'Monitoring Penugasan Global (Super Admin)' : 'Monitoring Real-Time Penugasan'}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               {isSuperAdmin
                 ? 'Audit dan pantau pergerakan dinas seluruh pegawai dan surat tugas lintas unit kerja.'
                 : 'Pantau progres operasional surat tugas, lokasi tim lapangan, dan persentase realisasi.'}
@@ -100,91 +99,77 @@ export const MonitoringTugasPage = () => {
           </div>
         </div>
         <button
+          type="button"
           onClick={() => navigate(`${basePrefix}/tugas/buat`)}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#5D87FF] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#4A75F2] transition cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#29226D] px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(41,34,109,0.45)] hover:bg-[#1f1957] transition cursor-pointer shrink-0"
         >
-          Buat Tugas Baru
+          + Buat Tugas Baru
         </button>
       </div>
 
       {/* KPI Cards */}
-      <div className={`grid gap-4 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Penugasan</p>
-              <p className="text-2xl font-bold text-slate-800 mt-1">{stats.total}</p>
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Penugasan</p>
+              <p className="text-2xl font-extrabold text-slate-900 mt-1">{stats.total}</p>
             </div>
-            <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
-              <TrendingUp className="h-6 w-6" />
+            <div className="rounded-2xl bg-[#29226D]/10 p-3 text-[#29226D]">
+              <TrendingUp className="h-5 w-5" />
             </div>
           </div>
           <p className="text-[11px] text-slate-400 mt-3">Akumulasi seluruh surat tugas tercatat</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Sedang Bertugas</p>
-              <p className="text-2xl font-bold text-emerald-600 mt-1">{stats.active}</p>
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sedang Bertugas</p>
+              <p className="text-2xl font-extrabold text-emerald-600 mt-1">{stats.active}</p>
             </div>
-            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
-              <Activity className="h-6 w-6" />
+            <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-600">
+              <Activity className="h-5 w-5" />
             </div>
           </div>
-          <p className="text-[11px] text-slate-400 mt-3">Surat terbit & tim aktif di lokasi</p>
+          <p className="text-[11px] text-slate-400 mt-3">Surat terbit &amp; tim aktif di lokasi</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Proses Persetujuan</p>
-              <p className="text-2xl font-bold text-amber-600 mt-1">{stats.pending}</p>
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Proses Persetujuan</p>
+              <p className="text-2xl font-extrabold text-amber-600 mt-1">{stats.pending}</p>
             </div>
-            <div className="rounded-xl bg-amber-50 p-3 text-amber-600">
-              <Clock className="h-6 w-6" />
+            <div className="rounded-2xl bg-amber-50 p-3 text-amber-600">
+              <Clock className="h-5 w-5" />
             </div>
           </div>
           <p className="text-[11px] text-slate-400 mt-3">Menunggu verifikasi kasubag/pimpinan</p>
         </div>
-
-        {isAdmin && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Draft Tugas</p>
-                <p className="text-2xl font-bold text-slate-700 mt-1">{stats.draft}</p>
-              </div>
-              <div className="rounded-xl bg-slate-100 p-3 text-slate-600">
-                <Calendar className="h-6 w-6" />
-              </div>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-3">Rancangan penugasan belum diajukan</p>
-          </div>
-        )}
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+      {/* Filter and Search Bar Mengambang */}
+      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
             type="text"
             placeholder="Cari perihal, nomor surat, lokasi, atau nama pegawai..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+            className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25"
           />
         </div>
 
         <div className="flex flex-wrap gap-2 items-center">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 pl-1">
-            <Filter className="h-3.5 w-3.5" /> Filter:
+          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-slate-400 px-2">
+            <Filter className="h-3.5 w-3.5" />
           </div>
           <select
             value={unitFilter}
             onChange={(e) => setUnitFilter(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+            className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
           >
             <option value="ALL">Semua Unit Kerja</option>
             {unitOptions.map((unit) => (
@@ -197,13 +182,12 @@ export const MonitoringTugasPage = () => {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+            className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
           >
             <option value="ALL">Semua Status</option>
             <option value="SURAT_TERBIT">Surat Terbit (Aktif)</option>
             <option value="PERSETUJUAN_PIMPINAN">Persetujuan Pimpinan</option>
             <option value="VERIFIKASI_SUBBAGIAN">Verifikasi Subbagian</option>
-            {isAdmin && <option value="DRAFT">Draft</option>}
           </select>
         </div>
       </div>
@@ -223,29 +207,29 @@ export const MonitoringTugasPage = () => {
             return (
               <div
                 key={task.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between"
+                className="rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] hover:shadow-md transition-shadow flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                    <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg">
+                    <span className="font-mono text-xs font-bold text-[#29226D] bg-[#F5F7FB] px-3 py-1 rounded-xl">
                       {task.nomorSurat}
                     </span>
                     <span
-                      className={`text-[11px] font-bold px-2.5 py-1 rounded-md ${
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
                         task.status === 'SURAT_TERBIT'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : task.status === 'PERSETUJUAN_PIMPINAN'
-                          ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                          ? 'bg-[#29226D]/10 text-[#29226D] border-[#29226D]/20'
                           : task.status === 'VERIFIKASI_SUBBAGIAN'
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : 'bg-slate-100 text-slate-700'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : 'bg-slate-100 text-slate-600 border-slate-200'
                       }`}
                     >
                       {task.status.replace(/_/g, ' ')}
                     </span>
                   </div>
 
-                  <h3 className="font-bold text-slate-800 text-base mt-3 line-clamp-2">
+                  <h3 className="font-bold text-slate-900 text-base mt-3 line-clamp-2">
                     {task.perihal}
                   </h3>
 
@@ -257,7 +241,7 @@ export const MonitoringTugasPage = () => {
                     </div>
 
                     <div className="flex items-center gap-2 text-slate-500">
-                      <Calendar className="h-4 w-4 text-blue-500 shrink-0" />
+                      <Calendar className="h-4 w-4 text-[#29226D] shrink-0" />
                       <span>
                         {startDate ? format(startDate, 'dd MMM', { locale: id }) : '-'} -{' '}
                         {endDate ? format(endDate, 'dd MMM yyyy', { locale: id }) : '-'} ({totalDays} Hari)
@@ -274,12 +258,12 @@ export const MonitoringTugasPage = () => {
                       {task.pegawaiDitugaskan.slice(0, 3).map((p) => (
                         <div
                           key={p.id}
-                          className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-full py-1 px-2.5 text-xs font-medium text-slate-700"
+                          className="flex items-center gap-2 bg-[#F8FAFD] rounded-full py-1 px-2.5 text-xs font-medium text-slate-700"
                         >
                           <PegawaiAvatar
                             nama={p.nama}
                             src={p.fotoAvatar}
-                            className="h-5 w-5 border border-slate-300"
+                            className="h-5 w-5"
                             textClassName="text-[9px]"
                           />
                           <span className="truncate max-w-[120px]">{p.nama}</span>
@@ -297,16 +281,16 @@ export const MonitoringTugasPage = () => {
                   <div className="mt-4">
                     <div className="flex justify-between items-center text-xs mb-1">
                       <span className="font-semibold text-slate-600">Progres Penugasan</span>
-                      <span className="font-bold text-blue-600">{progress}%</span>
+                      <span className="font-bold text-[#29226D]">{progress}%</span>
                     </div>
-                    <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-2 w-full bg-[#F5F7FB] rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
                           progress === 100
                             ? 'bg-emerald-500'
                             : progress >= 60
-                            ? 'bg-blue-600'
-                            : 'bg-amber-500'
+                            ? 'bg-[#29226D]'
+                            : 'bg-[#F59E0B]'
                         }`}
                         style={{ width: `${progress}%` }}
                       />
@@ -317,20 +301,19 @@ export const MonitoringTugasPage = () => {
                 {/* Footer Action */}
                 <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-[11px] font-medium text-slate-400">Unit: {task.unitKerja}</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => navigate(`${basePrefix}/tugas/edit?id=${task.id}`)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 transition cursor-pointer"
-                    >
-                      Kelola Tugas <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`${basePrefix}/tugas/edit?id=${task.id}`)}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#29226D] hover:underline transition cursor-pointer"
+                  >
+                    Kelola Tugas <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
             );
           })
         ) : (
-          <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-400">
+          <div className="col-span-full rounded-3xl bg-white p-12 text-center text-slate-400 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
             <Activity className="mx-auto h-10 w-10 text-slate-300 mb-3" />
             <p className="text-base font-semibold text-slate-600">Tidak ada penugasan yang sesuai</p>
             <p className="text-xs text-slate-400 mt-1">Coba sesuaikan kata kunci pencarian atau filter unit kerja.</p>

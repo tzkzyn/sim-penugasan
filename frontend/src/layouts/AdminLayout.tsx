@@ -14,7 +14,6 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
   const isMobileMenuOpen = mobileMenuPath === location.pathname;
   const setIsMobileMenuOpen = (open: boolean) => setMobileMenuPath(open ? location.pathname : null);
@@ -39,42 +38,49 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
         : 'Panel Admin';
 
   return (
-    <div className="h-screen overflow-hidden bg-[#F3F6FB]">
+    <div className="h-screen overflow-hidden bg-[#F5F7FB]">
       <div className="flex h-full">
-        {/* ====== SIDEBAR DESKTOP ====== */}
-        <aside
-          className={`relative hidden h-full shrink-0 flex-col overflow-hidden bg-white border-r border-slate-200/80 py-6 text-slate-700 lg:flex transition-all duration-300 ${
-            isSidebarCollapsed ? 'w-20 px-2.5' : 'w-72 px-4'
-          }`}
-        >
+        {/* ====== SIDEBAR DESKTOP (Deep Indigo Melengkung) ====== */}
+        <aside className="relative hidden h-full w-64 shrink-0 flex-col bg-[#F5F7FB] lg:flex">
           <Link
             to={`${prefix}/dashboard`}
-            className={`relative z-10 flex shrink-0 items-center gap-3 py-2 ${
-              isSidebarCollapsed ? 'justify-center' : 'px-2'
-            }`}
+            className="flex h-20 shrink-0 items-center gap-3 bg-white px-6"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-slate-200/80 shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5F7FB] border border-slate-200/70">
               <img
                 src={`${import.meta.env.BASE_URL}logo-bmti.png`}
                 alt="Logo"
-                className="h-9 w-9"
+                className="h-7 w-7 object-contain"
               />
             </div>
-            {!isSidebarCollapsed && (
-              <div className="overflow-hidden whitespace-nowrap">
-                <p className="text-sm font-bold tracking-tight text-slate-800">SIM Penugasan</p>
-                <p className="text-xs text-slate-500">{panelLabel}</p>
-              </div>
-            )}
+            <div className="overflow-hidden whitespace-nowrap">
+              <p className="text-sm font-extrabold tracking-tight text-[#29226D]">
+                SIM <span className="text-[#F59E0B]">Tugas</span>
+              </p>
+              <p className="text-[11px] font-medium text-slate-400">{panelLabel}</p>
+            </div>
           </Link>
 
-          <nav className="relative z-10 mt-8 flex-1 min-h-0 space-y-1.5 overflow-y-auto">
-            <AdminSidebarMenu
-              role={normalizedRole}
-              prefix={prefix}
-              isSidebarCollapsed={isSidebarCollapsed}
-            />
-          </nav>
+          <div className="flex flex-1 min-h-0 flex-col justify-between overflow-hidden rounded-tr-[36px] bg-[#29226D] px-4 py-7 text-indigo-100 shadow-[6px_0_28px_-10px_rgba(41,34,109,0.45)]">
+            <nav className="flex-1 min-h-0 space-y-1.5 overflow-y-auto pr-0.5">
+              <AdminSidebarMenu
+                role={normalizedRole}
+                prefix={prefix}
+                isSidebarCollapsed={false}
+              />
+            </nav>
+
+            <div className="pt-4 border-t border-white/10">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-indigo-200/80 hover:bg-white/10 hover:text-white transition cursor-pointer"
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          </div>
         </aside>
 
         {/* ====== DRAWER MOBILE ====== */}
@@ -84,29 +90,29 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
               className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
               onClick={() => setIsMobileMenuOpen(false)}
             />
-            <div className="relative flex w-72 max-w-[85vw] flex-col overflow-hidden bg-white border-r border-slate-200/80 p-5 text-slate-700 shadow-2xl">
-              <div className="relative z-10 flex items-center justify-between pb-4 border-b border-slate-200/80">
+            <div className="relative flex w-72 max-w-[85vw] flex-col overflow-hidden bg-[#29226D] p-5 text-indigo-100 shadow-2xl">
+              <div className="relative z-10 flex items-center justify-between pb-4 border-b border-white/15">
                 <Link
                   to={`${prefix}/dashboard`}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className="flex items-center gap-3"
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white border border-slate-200/80 shadow-xs">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-xs">
                     <img
                       src={`${import.meta.env.BASE_URL}logo-bmti.png`}
                       alt="Logo"
-                      className="h-8 w-8"
+                      className="h-7 w-7 object-contain"
                     />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-slate-800">SIM Penugasan</p>
-                    <p className="text-xs text-slate-500">{panelLabel}</p>
+                    <p className="text-sm font-extrabold text-white">SIM Tugas</p>
+                    <p className="text-xs text-indigo-200/80">{panelLabel}</p>
                   </div>
                 </Link>
                 <button
                   type="button"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                  className="rounded-lg p-1.5 text-indigo-200 hover:bg-white/10 hover:text-white"
                   aria-label="Tutup menu"
                 >
                   <X className="h-5 w-5" />
@@ -122,11 +128,11 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
                 />
               </nav>
 
-              <div className="relative z-10 pt-4 border-t border-slate-200/80">
+              <div className="relative z-10 pt-4 border-t border-white/15">
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm font-semibold text-white hover:bg-rose-500/80 transition cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" /> Keluar
                 </button>
@@ -136,12 +142,10 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
         )}
 
         {/* ====== KONTEN UTAMA ====== */}
-        <div className="flex-1 min-w-0 h-full overflow-y-auto bg-[#F3F6FB]">
+        <div className="flex-1 min-w-0 h-full overflow-y-auto bg-[#F5F7FB]">
           <AdminTopNavbar
             user={user}
             prefix={prefix}
-            isSidebarCollapsed={isSidebarCollapsed}
-            onToggleSidebar={() => setIsSidebarCollapsed((prev) => !prev)}
             onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
             onLogout={handleLogout}
           />

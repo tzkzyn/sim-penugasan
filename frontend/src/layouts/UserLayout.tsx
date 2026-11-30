@@ -23,27 +23,45 @@ export const UserLayout = ({ children }: UserLayoutProps) => {
   };
 
   return (
-    <div className="h-screen overflow-hidden bg-[#F3F6FB]">
+    <div className="h-screen overflow-hidden bg-[#F5F7FB]">
       <div className="flex h-full">
-        {/* Sidebar Desktop */}
-        <aside className="relative hidden h-full w-72 shrink-0 flex-col overflow-hidden bg-white border-r border-slate-200/80 px-4 py-6 text-slate-700 lg:flex">
-          <Link to="/user/dashboard" className="relative z-10 flex shrink-0 items-center gap-3 px-2 py-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-slate-200/80 shadow-xs">
+        {/* Sidebar Desktop (Deep Indigo Melengkung) */}
+        <aside className="relative hidden h-full w-64 shrink-0 flex-col bg-[#F5F7FB] lg:flex">
+          <Link
+            to="/user/dashboard"
+            className="flex h-20 shrink-0 items-center gap-3 bg-white px-6"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5F7FB] border border-slate-200/70">
               <img
                 src={`${import.meta.env.BASE_URL}logo-bmti.png`}
                 alt="Logo BMTI"
-                className="h-8 w-8 object-contain"
+                className="h-7 w-7 object-contain"
               />
             </div>
             <div>
-              <p className="text-sm font-bold tracking-tight text-slate-800">SIM Penugasan</p>
-              <p className="text-xs text-slate-500">Pegawai</p>
+              <p className="text-sm font-extrabold tracking-tight text-[#29226D]">
+                SIM <span className="text-[#F59E0B]">Tugas</span>
+              </p>
+              <p className="text-[11px] font-medium text-slate-400">Portal Pegawai</p>
             </div>
           </Link>
 
-          <nav className="relative z-10 mt-8 flex-1 min-h-0 space-y-1.5 overflow-y-auto">
-            <UserSidebarMenu />
-          </nav>
+          <div className="flex flex-1 min-h-0 flex-col justify-between overflow-hidden rounded-tr-[36px] bg-[#29226D] px-4 py-7 text-indigo-100 shadow-[6px_0_28px_-10px_rgba(41,34,109,0.45)]">
+            <nav className="flex-1 min-h-0 space-y-1.5 overflow-y-auto pr-1">
+              <UserSidebarMenu />
+            </nav>
+
+            <div className="pt-4 border-t border-white/10">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-indigo-200/80 hover:bg-white/10 hover:text-white transition cursor-pointer"
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          </div>
         </aside>
 
         {/* Drawer Mobile */}
@@ -53,14 +71,14 @@ export const UserLayout = ({ children }: UserLayoutProps) => {
               className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
               onClick={() => setIsMobileMenuOpen(false)}
             />
-            <div className="relative flex w-72 max-w-[85vw] flex-col overflow-hidden bg-white border-r border-slate-200/80 p-5 text-slate-700 shadow-2xl">
-              <div className="relative z-10 flex items-center justify-between pb-4 border-b border-slate-200/80">
+            <div className="relative flex w-72 max-w-[85vw] flex-col overflow-hidden bg-[#29226D] p-5 text-indigo-100 shadow-2xl">
+              <div className="relative z-10 flex items-center justify-between pb-4 border-b border-white/15">
                 <Link
                   to="/user/dashboard"
                   onClick={() => setIsMobileMenuOpen(false)}
                   className="flex items-center gap-3"
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-slate-200/80 shadow-xs">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white shadow-xs">
                     <img
                       src={`${import.meta.env.BASE_URL}logo-bmti.png`}
                       alt="Logo BMTI"
@@ -68,14 +86,14 @@ export const UserLayout = ({ children }: UserLayoutProps) => {
                     />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-slate-800">SIM Penugasan</p>
-                    <p className="text-xs text-slate-500">Pegawai</p>
+                    <p className="text-sm font-extrabold text-white">SIM Tugas</p>
+                    <p className="text-xs text-indigo-200/80">Portal Pegawai</p>
                   </div>
                 </Link>
                 <button
                   type="button"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                  className="rounded-lg p-1.5 text-indigo-200 hover:bg-white/10 hover:text-white"
                   aria-label="Tutup menu"
                 >
                   <X className="h-5 w-5" />
@@ -86,11 +104,11 @@ export const UserLayout = ({ children }: UserLayoutProps) => {
                 <UserSidebarMenu onNavigate={() => setIsMobileMenuOpen(false)} />
               </nav>
 
-              <div className="relative z-10 pt-4 border-t border-slate-200/80">
+              <div className="relative z-10 pt-4 border-t border-white/15">
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm font-semibold text-white hover:bg-rose-500/80 transition cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" /> Keluar
                 </button>
@@ -100,7 +118,7 @@ export const UserLayout = ({ children }: UserLayoutProps) => {
         )}
 
         {/* Area Konten Utama */}
-        <div className="flex-1 min-w-0 h-full overflow-y-auto bg-[#F3F6FB]">
+        <div className="flex-1 min-w-0 h-full overflow-y-auto bg-[#F5F7FB]">
           <UserTopNavbar
             user={user}
             onOpenMobileMenu={() => setIsMobileMenuOpen(true)}

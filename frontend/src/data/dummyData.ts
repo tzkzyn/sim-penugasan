@@ -1,7 +1,6 @@
 import type {
   Pegawai,
   AjuanSuratTugas,
-  PresensiItem,
   RekapPresensiPribadi,
 } from '@/types';
 
@@ -174,9 +173,6 @@ export const dummyPresensiPribadi: RekapPresensiPribadi = {
     rincianPotongan: [],
   },
 };
-
-// Data Sampel Presensi Pegawai Lain (Dikosongkan)
-export const dummyPresensiPegawaiLain: PresensiItem[] = [];
 
 // Helper Warna per Unit Kerja
 export const UNIT_COLORS: Record<string, { bg: string; text: string; border: string; hex: string }> = {

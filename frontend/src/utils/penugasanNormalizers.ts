@@ -4,9 +4,11 @@ import type {
   StatusSuratTugas,
   TemplateSuratResmi,
   UnitKerjaType,
+  WorkflowStep,
 } from '@/types';
 import { dummyAjuanSuratTugas, dummyPegawaiList } from '@/data/dummyData';
 import { DEFAULT_STARTER_TEMPLATE_HTML } from '@/utils/docxImport';
+import { formatLocalTimestamp } from '@/utils/formatter';
 import { isSamePegawai } from '@/utils/penugasanHelpers';
 
 export const TEMPLATE_STORAGE_KEY = 'sim_penugasan_approval_templates';
@@ -25,9 +27,61 @@ const normalizeTaskRecord = (raw: unknown): AjuanSuratTugas | null => {
   const pegawaiDitugaskan = Array.isArray(rec.pegawaiDitugaskan)
     ? rec.pegawaiDitugaskan.filter((p): p is Pegawai => Boolean(p && typeof p === 'object'))
     : [];
-  const workflow = Array.isArray(rec.workflow)
-    ? rec.workflow.filter((w) => Boolean(w && typeof w === 'object'))
+  const status = (typeof rec.status === 'string' && rec.status ? rec.status : 'DRAFT') as StatusSuratTugas;
+  const terbitTimestamp =
+    typeof rec.terbitAt === 'string' && rec.terbitAt
+      ? formatLocalTimestamp(new Date(rec.terbitAt))
+      : typeof rec.updatedAt === 'string' && rec.updatedAt
+        ? formatLocalTimestamp(new Date(rec.updatedAt))
+        : 'Selesai';
+  const rawWorkflow = Array.isArray(rec.workflow)
+    ? rec.workflow.filter((w): w is WorkflowStep => Boolean(w && typeof w === 'object'))
     : [];
+  const cleanWorkflowNote = (note: string | undefined, isDone: boolean): string | undefined => {
+    if (!note) return note;
+    if (/draft baru/i.test(note)) return 'Surat tugas telah diajukan ke sistem.';
+    if (isDone && /menunggu review dokumen/i.test(note)) return 'Dokumen persyaratan telah diverifikasi.';
+    if (isDone && /menunggu (persetujuan|peninjauan ulang) pimpinan/i.test(note)) {
+      return 'Disetujui oleh Pimpinan.';
+    }
+    return note;
+  };
+  let workflow: WorkflowStep[] = rawWorkflow.map((step) => {
+    const cleanLabel =
+      step.label === 'Pengajuan Draft ST' ? 'Pengajuan Surat Tugas' : step.label;
+    const isCompleted = status === 'SURAT_TERBIT' || step.status === 'COMPLETED';
+    return {
+      ...step,
+      label: cleanLabel,
+      status: status === 'SURAT_TERBIT' ? 'COMPLETED' : step.status,
+      tanggal:
+        status === 'SURAT_TERBIT' ? step.tanggal || terbitTimestamp : step.tanggal,
+      catatan: cleanWorkflowNote(step.catatan, isCompleted),
+    };
+  });
+  if (status === 'SURAT_TERBIT') {
+    const hasApprovalStep = workflow.some((s) => s.stage === 'PERSETUJUAN_PIMPINAN');
+    if (!hasApprovalStep) {
+      workflow.push({
+        stage: 'PERSETUJUAN_PIMPINAN',
+        label: 'Persetujuan Pimpinan',
+        actor: 'Pimpinan',
+        tanggal: terbitTimestamp,
+        status: 'COMPLETED',
+        catatan: 'Disetujui oleh Pimpinan.',
+      });
+    }
+    const terbitSteps = workflow.filter((s) => s.stage === 'SURAT_TERBIT');
+    const nonTerbitSteps = workflow.filter((s) => s.stage !== 'SURAT_TERBIT');
+    const finalTerbitStep: WorkflowStep = terbitSteps[terbitSteps.length - 1] ?? {
+      stage: 'SURAT_TERBIT',
+      label: 'Penerbitan Surat Resmi',
+      actor: 'Tata Usaha',
+      tanggal: terbitTimestamp,
+      status: 'COMPLETED',
+    };
+    workflow = [...nonTerbitSteps, { ...finalTerbitStep, status: 'COMPLETED', tanggal: finalTerbitStep.tanggal || terbitTimestamp }];
+  }
   const koordinat: [number, number] =
     Array.isArray(rec.koordinat) &&
     rec.koordinat.length === 2 &&
@@ -49,7 +103,7 @@ const normalizeTaskRecord = (raw: unknown): AjuanSuratTugas | null => {
     lokasiPenugasan: typeof rec.lokasiPenugasan === 'string' ? rec.lokasiPenugasan : '',
     deskripsi: typeof rec.deskripsi === 'string' ? rec.deskripsi : '',
     koordinat,
-    status: (typeof rec.status === 'string' && rec.status ? rec.status : 'DRAFT') as StatusSuratTugas,
+    status,
     workflow,
   };
 };

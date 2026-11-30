@@ -25,7 +25,7 @@ import type { PengajuanCuti } from '@/types';
 
 export type PengajuanCutiItem = PengajuanCuti;
 
-export const ApprovalCutiPage = () => {
+export const ApprovalCutiPage = ({ embedded = false }: { embedded?: boolean }) => {
   const { user } = useAuth();
   const { cutiList: pengajuanList, updateCuti } = usePengajuanCuti();
   const { pokjas } = usePokja();
@@ -126,32 +126,36 @@ export const ApprovalCutiPage = () => {
   const rejectedCount = pengajuanList.filter((p) => p.status === 'DITOLAK').length;
 
   return (
-    <div className="p-2 sm:p-4 space-y-5 max-w-7xl mx-auto">
+    <div className={embedded ? 'space-y-6' : 'space-y-6 max-w-[1400px] mx-auto'}>
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 pt-1">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
-            <CalendarCheck className="w-4 h-4" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 tracking-tight">Verifikasi &amp; Approval Izin / Cuti</h1>
-            <p className="text-xs text-slate-500">
-              Tinjau dan proses persetujuan pengajuan izin, sakit, cuti tahunan, serta dinas luar pegawai.
-            </p>
-          </div>
-        </div>
+      {(!embedded || pendingCount > 0) && (
+        <div className={`flex flex-col sm:flex-row sm:items-center gap-4 ${embedded ? 'justify-end' : 'justify-between'}`}>
+          {!embedded && (
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+                <CalendarCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight">Verifikasi &amp; Approval Izin / Cuti</h1>
+                <p className="text-xs text-slate-400">
+                  Tinjau dan proses persetujuan pengajuan izin, sakit, cuti tahunan, serta dinas luar pegawai.
+                </p>
+              </div>
+            </div>
+          )}
 
-        {pendingCount > 0 && (
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs font-bold">
-            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>{pendingCount} Permohonan Butuh Persetujuan</span>
-          </div>
-        )}
-      </div>
+          {pendingCount > 0 && (
+            <div className="inline-flex items-center gap-2 px-4 py-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl text-xs font-bold">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>{pendingCount} Permohonan Butuh Persetujuan</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {feedbackMessage && (
         <div
-          className={`flex items-center gap-2 p-4 rounded-xl border text-xs font-medium animate-fadeIn ${
+          className={`flex items-center gap-2 p-4 rounded-2xl border text-xs font-medium animate-fadeIn ${
             feedbackMessage.type === 'error'
               ? 'bg-rose-50 border-rose-200 text-rose-800'
               : 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -169,86 +173,95 @@ export const ApprovalCutiPage = () => {
       {/* Ringkasan Status Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <button
+          type="button"
           onClick={() => setFilterStatus('MENUNGGU')}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`p-5 rounded-3xl text-left transition-all cursor-pointer shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] ${
             filterStatus === 'MENUNGGU'
-              ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-400/30'
-              : 'bg-white border-slate-200 hover:border-amber-300'
+              ? 'bg-[#29226D] text-white shadow-[0_14px_30px_-10px_rgba(41,34,109,0.5)]'
+              : 'bg-white hover:bg-slate-50'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Menunggu Approval</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+            <span className={`text-[11px] font-bold uppercase tracking-wider ${filterStatus === 'MENUNGGU' ? 'text-indigo-200' : 'text-slate-400'}`}>
+              Menunggu Approval
+            </span>
+            <div className={`w-9 h-9 rounded-2xl flex items-center justify-center font-bold ${filterStatus === 'MENUNGGU' ? 'bg-white/15 text-amber-300' : 'bg-amber-50 text-amber-600'}`}>
               <Clock className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-amber-800">{pendingCount}</span>
-            <span className="text-[11px] text-slate-400 block mt-0.5">Permohonan belum ditindaklanjuti</span>
+            <span className={`text-2xl font-extrabold ${filterStatus === 'MENUNGGU' ? 'text-white' : 'text-amber-600'}`}>{pendingCount}</span>
+            <span className={`text-[11px] block mt-0.5 ${filterStatus === 'MENUNGGU' ? 'text-indigo-200' : 'text-slate-400'}`}>Permohonan belum ditindaklanjuti</span>
           </div>
         </button>
 
         <button
+          type="button"
           onClick={() => setFilterStatus('DISETUJUI')}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`p-5 rounded-3xl text-left transition-all cursor-pointer shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] ${
             filterStatus === 'DISETUJUI'
-              ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-400/30'
-              : 'bg-white border-slate-200 hover:border-emerald-300'
+              ? 'bg-[#29226D] text-white shadow-[0_14px_30px_-10px_rgba(41,34,109,0.5)]'
+              : 'bg-white hover:bg-slate-50'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Telah Disetujui</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+            <span className={`text-[11px] font-bold uppercase tracking-wider ${filterStatus === 'DISETUJUI' ? 'text-indigo-200' : 'text-slate-400'}`}>
+              Telah Disetujui
+            </span>
+            <div className={`w-9 h-9 rounded-2xl flex items-center justify-center font-bold ${filterStatus === 'DISETUJUI' ? 'bg-white/15 text-emerald-300' : 'bg-emerald-50 text-emerald-600'}`}>
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-emerald-800">{approvedCount}</span>
-            <span className="text-[11px] text-slate-400 block mt-0.5">Izin/Cuti resmi disahkan</span>
+            <span className={`text-2xl font-extrabold ${filterStatus === 'DISETUJUI' ? 'text-white' : 'text-emerald-600'}`}>{approvedCount}</span>
+            <span className={`text-[11px] block mt-0.5 ${filterStatus === 'DISETUJUI' ? 'text-indigo-200' : 'text-slate-400'}`}>Izin/Cuti resmi disahkan</span>
           </div>
         </button>
 
         <button
+          type="button"
           onClick={() => setFilterStatus('DITOLAK')}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+          className={`p-5 rounded-3xl text-left transition-all cursor-pointer shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] ${
             filterStatus === 'DITOLAK'
-              ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-400/30'
-              : 'bg-white border-slate-200 hover:border-rose-300'
+              ? 'bg-[#29226D] text-white shadow-[0_14px_30px_-10px_rgba(41,34,109,0.5)]'
+              : 'bg-white hover:bg-slate-50'
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Ditolak</span>
-            <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
+            <span className={`text-[11px] font-bold uppercase tracking-wider ${filterStatus === 'DITOLAK' ? 'text-indigo-200' : 'text-slate-400'}`}>
+              Ditolak
+            </span>
+            <div className={`w-9 h-9 rounded-2xl flex items-center justify-center font-bold ${filterStatus === 'DITOLAK' ? 'bg-white/15 text-rose-300' : 'bg-rose-50 text-rose-600'}`}>
               <XCircle className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2">
-            <span className="text-2xl font-black text-rose-800">{rejectedCount}</span>
-            <span className="text-[11px] text-slate-400 block mt-0.5">Permohonan tidak di-ACC</span>
+            <span className={`text-2xl font-extrabold ${filterStatus === 'DITOLAK' ? 'text-white' : 'text-rose-600'}`}>{rejectedCount}</span>
+            <span className={`text-[11px] block mt-0.5 ${filterStatus === 'DITOLAK' ? 'text-indigo-200' : 'text-slate-400'}`}>Permohonan tidak di-ACC</span>
           </div>
         </button>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      {/* Filter Toolbar Mengambang */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Cari nama pegawai, NIP, atau alasan..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 outline-none focus:border-blue-500 w-64"
+              className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] outline-none focus:ring-2 focus:ring-[#29226D]/25"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-            <Building2 className="w-3.5 h-3.5 text-slate-500" />
+          <div className="flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)]">
+            <Building2 className="w-3.5 h-3.5 text-slate-400" />
             <select
               value={filterUnit}
               onChange={(e) => setFilterUnit(e.target.value)}
-              className="bg-transparent text-xs text-slate-700 font-medium outline-none cursor-pointer"
+              className="bg-transparent text-xs font-semibold text-slate-600 outline-none cursor-pointer"
             >
               <option value="ALL">Semua Unit Kerja</option>
               {unitOptions.map((unit) => (
@@ -260,7 +273,7 @@ export const ApprovalCutiPage = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <div className="flex items-center gap-1.5 rounded-2xl bg-white p-1 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] w-fit">
           {([
             { key: 'ALL', label: 'Semua' },
             { key: 'MENUNGGU', label: 'Menunggu' },
@@ -268,10 +281,11 @@ export const ApprovalCutiPage = () => {
             { key: 'DITOLAK', label: 'Ditolak' },
           ] as const).map((tab) => (
             <button
+              type="button"
               key={tab.key}
               onClick={() => setFilterStatus(tab.key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                filterStatus === tab.key ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                filterStatus === tab.key ? 'bg-[#29226D] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {tab.label}
@@ -281,13 +295,11 @@ export const ApprovalCutiPage = () => {
       </div>
 
       {/* Daftar Pengajuan Card List */}
-      <div className="space-y-4">
+      <div className="space-y-3">
         {filteredList.map((item) => (
           <div
             key={item.id}
-            className={`bg-white rounded-2xl border p-5 shadow-xs transition-all flex flex-col md:flex-row md:items-center justify-between gap-5 ${
-              item.status === 'MENUNGGU' ? 'border-amber-300 hover:shadow-md' : 'border-slate-200'
-            }`}
+            className="bg-white rounded-3xl p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-5"
           >
             <div className="space-y-3 flex-1">
               <div className="flex flex-wrap items-center gap-2">

@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, ChevronDown, LogOut, Menu, UserCircle2 } from 'lucide-react';
+import { Bell, Calendar, ChevronDown, LogOut, Menu, Settings, UserCircle2 } from 'lucide-react';
 import type { Pegawai } from '@/types';
 import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
-import { getDisplayFirstName } from '@/utils/formatter';
+import { formatDate, getDisplayFirstName, toIsoDateString } from '@/utils/formatter';
 
 interface AdminTopNavbarProps {
   user: Pegawai | null;
   prefix: string;
-  isSidebarCollapsed: boolean;
-  onToggleSidebar: () => void;
   onOpenMobileMenu: () => void;
   onLogout: () => void;
 }
@@ -17,8 +15,6 @@ interface AdminTopNavbarProps {
 export const AdminTopNavbar = ({
   user,
   prefix,
-  isSidebarCollapsed,
-  onToggleSidebar,
   onOpenMobileMenu,
   onLogout,
 }: AdminTopNavbarProps) => {
@@ -43,43 +39,39 @@ export const AdminTopNavbar = ({
   }, []);
 
   const firstName = getDisplayFirstName(user?.nama, 'Admin');
+  const todayLabel = formatDate(toIsoDateString());
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur-sm">
-      <div className="flex items-center justify-between px-4 py-3 sm:px-6">
-        {/* Kiri: Tombol Menu Mobile & Desktop + Logo Mobile */}
-        <div className="flex items-center gap-2">
+    <header className="sticky top-0 z-40 bg-[#F5F7FB]/90 backdrop-blur-sm">
+      <div className="flex items-center justify-between px-4 py-3.5 sm:px-6">
+        {/* Kiri: Tombol Menu Mobile + Chip Tanggal */}
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition lg:hidden cursor-pointer"
+            className="rounded-xl bg-white p-2 text-slate-600 shadow-xs hover:text-[#29226D] transition lg:hidden cursor-pointer"
             aria-label="Buka menu"
           >
             <Menu className="h-5 w-5" />
           </button>
-          <button
-            type="button"
-            onClick={onToggleSidebar}
-            className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition hidden lg:block cursor-pointer"
-            aria-label={isSidebarCollapsed ? 'Perluas sidebar' : 'Kecilkan sidebar'}
-          >
-            <Menu className="h-5 w-5" />
-          </button>
 
-          <div className="lg:hidden flex items-center gap-2 pl-1">
-            <div className="h-7 w-7 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center">
-              <img
-                src={`${import.meta.env.BASE_URL}logo-bmti.png`}
-                alt="Logo"
-                className="h-6 w-6"
-              />
-            </div>
-            <span className="text-xs font-bold text-slate-800 tracking-tight sm:text-sm">SIM Penugasan</span>
+          <div className="hidden sm:inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-xs font-semibold text-slate-600 shadow-[0_4px_14px_-6px_rgba(41,34,109,0.12)]">
+            <Calendar className="h-3.5 w-3.5 text-[#29226D]" />
+            <span>Hari ini • {todayLabel}</span>
           </div>
         </div>
 
-        {/* Kanan: Notifikasi + Profil */}
+        {/* Kanan: Profil Settings, Notifikasi + Profil */}
         <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+          <Link
+            to={`${prefix}/profile`}
+            aria-label="Pengaturan Profil"
+            title="Pengaturan Profil"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-500 shadow-xs hover:text-[#29226D] transition"
+          >
+            <Settings className="h-[17px] w-[17px]" />
+          </Link>
+
           <div ref={notifRef} className="relative">
             <button
               type="button"
@@ -87,23 +79,23 @@ export const AdminTopNavbar = ({
                 setIsNotifOpen((prev) => !prev);
                 setIsProfileOpen(false);
               }}
-              className="relative p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-full transition-colors cursor-pointer"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-500 shadow-xs hover:text-[#29226D] transition cursor-pointer"
               aria-label="Notifikasi"
             >
-              <Bell className="w-[18px] h-[18px]" />
+              <Bell className="w-[17px] h-[17px]" />
               {hasUnreadNotif && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#5D87FF] rounded-full ring-2 ring-white" />
+                <span className="absolute top-2 right-2 w-1.5 h-1.5 bg-[#F59E0B] rounded-full ring-2 ring-white" />
               )}
             </button>
 
             {isNotifOpen && (
-              <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white rounded-xl shadow-lg border border-slate-200 z-50 overflow-hidden">
+              <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-lg border border-slate-200/80 z-50 overflow-hidden">
                 <div className="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50">
                   <h3 className="font-bold text-slate-800 text-sm">Notifikasi</h3>
                   <button
                     type="button"
                     onClick={() => setHasUnreadNotif(false)}
-                    className="text-xs text-[#5D87FF] hover:underline cursor-pointer font-medium"
+                    className="text-xs text-[#29226D] hover:underline cursor-pointer font-semibold"
                   >
                     Tandai semua dibaca
                   </button>
@@ -118,7 +110,7 @@ export const AdminTopNavbar = ({
                   <Link
                     to={`${prefix}/notifikasi`}
                     onClick={() => setIsNotifOpen(false)}
-                    className="inline-block text-xs font-semibold text-slate-600 hover:text-[#5D87FF] py-1"
+                    className="inline-block text-xs font-semibold text-slate-600 hover:text-[#29226D] py-1"
                   >
                     Lihat Semua Notifikasi
                   </Link>
@@ -127,8 +119,6 @@ export const AdminTopNavbar = ({
             )}
           </div>
 
-          <span className="hidden sm:block h-6 w-px bg-slate-200" aria-hidden="true" />
-
           <div ref={profileRef} className="relative">
             <button
               type="button"
@@ -136,22 +126,25 @@ export const AdminTopNavbar = ({
                 setIsProfileOpen((prev) => !prev);
                 setIsNotifOpen(false);
               }}
-              className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 hover:bg-slate-100/80 transition cursor-pointer"
+              className="flex items-center gap-2.5 rounded-2xl bg-white py-1.5 pl-3 pr-2 shadow-xs hover:shadow-sm transition cursor-pointer"
             >
+              <div className="text-right hidden sm:block">
+                <p className="text-xs font-bold text-slate-800 leading-tight">{firstName}</p>
+                <p className="text-[10px] text-slate-400 leading-tight">
+                  {user?.role?.replace('_', ' ') || 'Admin'}
+                </p>
+              </div>
               <PegawaiAvatar
                 nama={user?.nama || 'Administrator'}
                 src={user?.fotoAvatar}
                 className="w-8 h-8"
                 textClassName="text-xs"
               />
-              <span className="text-sm font-medium text-slate-700 hidden sm:block">
-                Halo, <strong className="font-semibold text-slate-900">{firstName}</strong>
-              </span>
               <ChevronDown className="h-3.5 w-3.5 text-slate-400 hidden sm:block" />
             </button>
 
             {isProfileOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-slate-200 z-50 overflow-hidden">
+              <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-lg border border-slate-200/80 z-50 overflow-hidden">
                 <div className="px-4 py-3 border-b border-slate-100 bg-slate-50">
                   <p className="text-sm font-bold text-slate-800 truncate">{user?.nama || 'Administrator'}</p>
                   <p className="text-xs text-slate-500 truncate">{user?.role?.replace('_', ' ') || 'Admin'}</p>
@@ -160,7 +153,7 @@ export const AdminTopNavbar = ({
                   <Link
                     to={`${prefix}/profile`}
                     onClick={() => setIsProfileOpen(false)}
-                    className="flex items-center gap-3 px-4 py-2 text-sm text-slate-700 hover:bg-[#ECF2FF] hover:text-[#5D87FF] transition-colors"
+                    className="flex items-center gap-3 px-4 py-2 text-sm text-slate-700 hover:bg-[#29226D]/5 hover:text-[#29226D] transition-colors"
                   >
                     <UserCircle2 className="w-4 h-4" />
                     Profil Saya

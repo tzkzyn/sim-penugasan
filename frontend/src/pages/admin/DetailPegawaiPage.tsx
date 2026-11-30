@@ -1,5 +1,5 @@
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Briefcase, Mail, Building2, UserCircle, Activity } from 'lucide-react';
+import { Briefcase, Mail, Building2, UserCircle, Activity } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
 import { isSamePegawai } from '@/utils/penugasanHelpers';
@@ -38,17 +38,9 @@ export const DetailPegawaiPage = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4 border-b border-slate-200 pb-4">
-        <button 
-          onClick={() => navigate(-1)}
-          className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Profil Pegawai</h1>
-          <p className="text-sm text-slate-500">Detail informasi dan riwayat aktifitas pegawai.</p>
-        </div>
+      <div className="pb-2">
+        <h1 className="text-2xl font-bold text-slate-800">Profil Pegawai</h1>
+        <p className="text-sm text-slate-500">Detail informasi dan riwayat aktifitas pegawai.</p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">

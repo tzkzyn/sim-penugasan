@@ -9,9 +9,7 @@ import {
   TaskLaunchTimestampInfo,
   TaskNewTodayBadge,
 } from '@/components/ui/TaskLaunchTimestampInfo';
-import {
-  UNIT_COLORS,
-} from '@/data/dummyData';
+import { UNIT_COLORS } from '@/data/dummyData';
 import type { AjuanSuratTugas, StatusSuratTugas } from '@/types';
 import { Link } from 'react-router-dom';
 import { DashboardDataStatusBar } from '@/components/ui/DashboardDataStatusBar';

@@ -41,16 +41,16 @@ export const AnggotaPage = () => {
   });
 
   return (
-    <div className="p-2 sm:p-4 max-w-7xl mx-auto space-y-5">
+    <div className="max-w-[1400px] mx-auto space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-1 pt-1">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
-            <Users className="w-4 h-4" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+            <Users className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg font-bold text-slate-900 tracking-tight">Data Pegawai</h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               Kelola dan lihat daftar seluruh pegawai yang terdaftar di sistem.
             </p>
           </div>
@@ -59,181 +59,178 @@ export const AnggotaPage = () => {
           <button
             type="button"
             onClick={() => navigate('/super-admin/anggota/tambah')}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#5D87FF] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#4A75F2] transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 rounded-2xl bg-[#29226D] px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(41,34,109,0.45)] hover:bg-[#1f1957] transition cursor-pointer shrink-0"
           >
             <UserPlus className="h-4 w-4" /> Tambah Pegawai Baru
           </button>
         )}
       </div>
 
-      {/* Main Card */}
-      <div className="bg-white border border-slate-100 rounded-2xl shadow-[0_6px_24px_-6px_rgba(30,64,175,0.08)] overflow-hidden">
-        {/* Toolbar */}
-        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row gap-3 items-center bg-white">
-          <div className="relative flex-1 w-full">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Cari berdasarkan nama atau NIP..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-[#F8FAFD] border border-slate-200 rounded-xl text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2.5 w-full md:w-auto">
-            <div className="relative min-w-[160px] flex-1 md:flex-none">
-              <select
-                value={unitFilter}
-                onChange={(e) => setUnitFilter(e.target.value)}
-                className="w-full appearance-none px-3.5 py-2 pr-8 bg-[#F8FAFD] border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
-              >
-                <option value="Semua Unit Kerja">Semua Unit Kerja</option>
-                {unitOptions.map((unit) => (
-                  <option key={unit.kode} value={unit.kode}>
-                    {unit.kode}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-            </div>
-
-            <div className="relative min-w-[140px] flex-1 md:flex-none">
-              <select
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
-                className="w-full appearance-none px-3.5 py-2 pr-8 bg-[#F8FAFD] border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
-              >
-                <option value="Semua Role">Semua Role</option>
-                <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-                <option value="ADMIN">ADMIN</option>
-                <option value="APPROVAL">APPROVAL</option>
-                <option value="USER">PEGAWAI</option>
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-            </div>
-
-            <div className="relative min-w-[170px] flex-1 md:flex-none">
-              <select
-                value={jabatanFilter}
-                onChange={(e) => setJabatanFilter(e.target.value)}
-                className="w-full appearance-none px-3.5 py-2 pr-8 bg-[#F8FAFD] border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
-              >
-                <option>Semua Jabatan</option>
-                {Array.from(new Set(pegawaiList.map((p) => p.jabatan).filter(Boolean))).map((j) => (
-                  <option key={j}>{j}</option>
-                ))}
-              </select>
-              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-            </div>
-          </div>
+      {/* Bar Pencarian & Filter Mengambang */}
+      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+        <div className="relative flex-1">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Cari berdasarkan nama atau NIP..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25"
+          />
         </div>
 
-        {/* Table Data */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-[#F8FAFD] border-b border-slate-100 text-[11px] uppercase tracking-wider font-bold text-slate-500">
-              <tr>
-                <th className="px-6 py-3.5">Pegawai</th>
-                <th className="px-6 py-3.5">Jabatan</th>
-                <th className="px-6 py-3.5">Unit Kerja</th>
-                <th className="px-6 py-3.5">Role</th>
-                {isSuperAdmin && <th className="px-6 py-3.5 text-right">Aksi</th>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredPegawai.length > 0 ? (
-                filteredPegawai.map((pegawai) => {
-                  const colorCode = UNIT_COLORS[pegawai.unitKerja];
-                  const finalUnitClasses = colorCode
-                    ? `${colorCode.bg} ${colorCode.text}`
-                    : 'bg-blue-50 text-blue-600';
-                  const roleBg = getRoleBadgeClass(pegawai.role);
-                  const roleLabel =
-                    !pegawai.role || pegawai.role === 'USER' ? 'PEGAWAI' : pegawai.role;
+        <div className="flex flex-wrap gap-2">
+          <div className="relative">
+            <select
+              value={unitFilter}
+              onChange={(e) => setUnitFilter(e.target.value)}
+              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
+            >
+              <option value="Semua Unit Kerja">Semua Unit Kerja</option>
+              {unitOptions.map((unit) => (
+                <option key={unit.kode} value={unit.kode}>
+                  {unit.kode}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          </div>
 
-                  return (
-                    <tr
-                      key={pegawai.id}
-                      className="hover:bg-slate-50/50 transition-colors group bg-white"
+          <div className="relative">
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
+            >
+              <option value="Semua Role">Semua Role</option>
+              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+              <option value="ADMIN">ADMIN</option>
+              <option value="APPROVAL">APPROVAL</option>
+              <option value="USER">PEGAWAI</option>
+            </select>
+            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          </div>
+
+          <div className="relative">
+            <select
+              value={jabatanFilter}
+              onChange={(e) => setJabatanFilter(e.target.value)}
+              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer max-w-[200px]"
+            >
+              <option>Semua Jabatan</option>
+              {Array.from(new Set(pegawaiList.map((p) => p.jabatan).filter(Boolean))).map((j) => (
+                <option key={j}>{j}</option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+          </div>
+        </div>
+      </div>
+
+      {/* Main Card (Floating Rows) */}
+      <div className="bg-white rounded-3xl p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-slate-900">Daftar Pegawai</h2>
+          <span className="rounded-full bg-[#F5F7FB] px-3 py-1 text-xs font-semibold text-[#29226D]">
+            {filteredPegawai.length} Pegawai
+          </span>
+        </div>
+
+        {filteredPegawai.length > 0 ? (
+          <div className="space-y-2.5">
+            <div className="hidden lg:grid grid-cols-12 gap-4 px-4 text-[11px] font-semibold text-slate-400">
+              <span className="col-span-4">Pegawai</span>
+              <span className="col-span-4">Jabatan &amp; Email</span>
+              <span className="col-span-2">Unit Kerja</span>
+              <span className={isSuperAdmin ? 'col-span-1' : 'col-span-2 text-right'}>Role</span>
+              {isSuperAdmin && <span className="col-span-1 text-right">Aksi</span>}
+            </div>
+
+            {filteredPegawai.map((pegawai) => {
+              const colorCode = UNIT_COLORS[pegawai.unitKerja];
+              const finalUnitClasses = colorCode
+                ? `${colorCode.bg} ${colorCode.text}`
+                : 'bg-[#29226D]/10 text-[#29226D]';
+              const roleBg = getRoleBadgeClass(pegawai.role);
+              const roleLabel =
+                !pegawai.role || pegawai.role === 'USER' ? 'PEGAWAI' : pegawai.role;
+
+              return (
+                <div
+                  key={pegawai.id}
+                  className="grid grid-cols-1 lg:grid-cols-12 items-start lg:items-center gap-3 rounded-2xl bg-[#F8FAFD] px-4 py-3.5 hover:bg-slate-100/80 transition-colors"
+                >
+                  <div className="lg:col-span-4 flex items-center gap-3 min-w-0">
+                    <PegawaiAvatar
+                      nama={pegawai.nama}
+                      src={pegawai.fotoAvatar}
+                      className="w-10 h-10 shrink-0"
+                      textClassName="text-xs"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 text-sm truncate">{pegawai.nama}</div>
+                      <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                        NIP. {pegawai.nip}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-4 min-w-0">
+                    <div className="font-medium text-slate-700 text-xs sm:text-sm truncate">
+                      {pegawai.jabatan}
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+                      {pegawai.email || '-'}
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-2">
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${finalUnitClasses}`}
                     >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-4">
-                          <PegawaiAvatar
-                            nama={pegawai.nama}
-                            src={pegawai.fotoAvatar}
-                            className="w-10 h-10 border border-slate-200 shadow-xs"
-                            textClassName="text-xs"
-                          />
-                          <div>
-                            <div className="font-bold text-slate-800 text-sm">{pegawai.nama}</div>
-                            <div className="text-xs text-slate-400 font-medium mt-0.5">
-                              NIP. {pegawai.nip}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div>
-                          <div className="font-medium text-slate-600 text-sm">
-                            {pegawai.jabatan}
-                          </div>
-                          <div className="text-xs text-slate-400 mt-0.5">
-                            {pegawai.email || '-'}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide ${finalUnitClasses}`}
-                        >
-                          {pegawai.unitKerja}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider ${roleBg}`}
-                        >
-                          {roleLabel}
-                        </span>
-                      </td>
-                      {isSuperAdmin && (
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/super-admin/anggota/edit?id=${pegawai.id}`)}
-                              className="p-1.5 text-slate-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors cursor-pointer"
-                              title="Edit Data Pegawai"
-                            >
-                              <Edit2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigate(`/super-admin/anggota/hapus?id=${pegawai.id}`)
-                              }
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                              title="Hapus / Nonaktifkan"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={isSuperAdmin ? 5 : 4} className="px-6 py-12 text-center text-slate-500">
-                    Tidak ada data pegawai yang ditemukan.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                      {pegawai.unitKerja}
+                    </span>
+                  </div>
+
+                  <div className={isSuperAdmin ? 'lg:col-span-1' : 'lg:col-span-2 lg:text-right'}>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${roleBg}`}
+                    >
+                      {roleLabel}
+                    </span>
+                  </div>
+
+                  {isSuperAdmin && (
+                    <div className="lg:col-span-1 flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/super-admin/anggota/edit?id=${pegawai.id}`)}
+                        className="p-2 text-slate-400 hover:text-[#29226D] hover:bg-white rounded-xl transition-colors cursor-pointer"
+                        title="Edit Data Pegawai"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate(`/super-admin/anggota/hapus?id=${pegawai.id}`)
+                        }
+                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-white rounded-xl transition-colors cursor-pointer"
+                        title="Hapus / Nonaktifkan"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-[#F8FAFD] px-6 py-12 text-center text-xs text-slate-400">
+            Tidak ada data pegawai yang ditemukan.
+          </div>
+        )}
       </div>
     </div>
   );

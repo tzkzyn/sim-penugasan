@@ -19,59 +19,61 @@ export function DashboardAjuanDetailModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-5 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+      <div className="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-5 shadow-[0_20px_50px_-12px_rgba(41,34,109,0.25)] max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
-            <FileCheck className="w-5 h-5 text-blue-600" />
+          <h3 className="font-bold text-lg text-slate-900 flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#29226D] text-white">
+              <FileCheck className="w-4 h-4" />
+            </span>
             Detail Ajuan Surat Tugas
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
+            className="p-1.5 rounded-xl hover:bg-[#F5F7FB] text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="bg-blue-50/70 p-4 rounded-xl border border-blue-200 space-y-2">
+        <div className="bg-[#F5F7FB] p-4 rounded-2xl space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-xs font-bold text-blue-700">{ajuan.nomorSurat}</span>
-            <span className="text-xs text-slate-500">{ajuan.unitKerja}</span>
+            <span className="font-mono text-xs font-bold text-[#29226D]">{ajuan.nomorSurat}</span>
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#29226D]">{ajuan.unitKerja}</span>
           </div>
           <h4 className="font-bold text-slate-900 text-sm">{ajuan.perihal}</h4>
           <p className="text-xs text-slate-600">{ajuan.deskripsi}</p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
-            <div className="text-[11px] font-semibold uppercase text-slate-500 mb-2">Tanggal Penugasan</div>
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="rounded-2xl p-4 bg-[#F5F7FB]">
+            <div className="text-[11px] font-semibold uppercase text-slate-400 mb-1.5">Tanggal Penugasan</div>
             <div className="text-sm font-semibold text-slate-800">{ajuan.tanggalMulai} s/d {ajuan.tanggalSelesai}</div>
           </div>
-          <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
-            <div className="text-[11px] font-semibold uppercase text-slate-500 mb-2">Lokasi</div>
+          <div className="rounded-2xl p-4 bg-[#F5F7FB]">
+            <div className="text-[11px] font-semibold uppercase text-slate-400 mb-1.5">Lokasi</div>
             <div className="text-sm font-semibold text-slate-800">{formatLokasiDisplay(ajuan.lokasiPenugasan)}</div>
           </div>
           <TaskLaunchModalMetaCard task={ajuan} />
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
-            <div className="text-[11px] font-semibold uppercase text-slate-500 mb-3">Pegawai Ditugaskan</div>
+          <div className="rounded-2xl p-4 bg-[#F5F7FB]">
+            <div className="text-[11px] font-semibold uppercase text-slate-400 mb-3">Pegawai Ditugaskan</div>
             <div className="space-y-2">
               {ajuan.pegawaiDitugaskan.map((p) => (
-                <div key={p.id} className="rounded-xl bg-white border border-slate-200 p-3 text-sm font-medium text-slate-800">
+                <div key={p.id} className="rounded-xl bg-white p-3 text-sm font-medium text-slate-800 shadow-[0_2px_8px_-4px_rgba(41,34,109,0.08)]">
                   {p.nama} • {p.jabatan}
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
-            <div className="text-[11px] font-semibold uppercase text-slate-500 mb-3">Riwayat Workflow</div>
+          <div className="rounded-2xl p-4 bg-[#F5F7FB]">
+            <div className="text-[11px] font-semibold uppercase text-slate-400 mb-3">Riwayat Workflow</div>
             <div className="space-y-3">
               {ajuan.workflow.map((w, idx) => (
-                <div key={idx} className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white">
+                <div key={idx} className="flex items-start gap-3 p-3.5 rounded-2xl bg-white shadow-[0_2px_8px_-4px_rgba(41,34,109,0.08)]">
                   {w.status === 'COMPLETED' ? (
                     <CheckCircle2 className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
                   ) : (
@@ -79,11 +81,11 @@ export function DashboardAjuanDetailModal({
                   )}
                   <div className="w-full space-y-1">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                      <span>{w.label}</span>
+                      <span>{w.label === 'Pengajuan Draft ST' ? 'Pengajuan Surat Tugas' : w.label}</span>
                       <span className="text-slate-400 font-normal">{w.tanggal || 'Menunggu'}</span>
                     </div>
                     <p className="text-xs text-slate-600">Aktor: {w.actor}</p>
-                    {w.catatan && <p className="text-xs text-slate-500 bg-slate-50 p-2 rounded border border-slate-200">{w.catatan}</p>}
+                    {w.catatan && <p className="text-xs text-slate-500 bg-[#F5F7FB] p-2.5 rounded-xl">{w.catatan}</p>}
                   </div>
                 </div>
               ))}
@@ -95,7 +97,7 @@ export function DashboardAjuanDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+            className="px-5 py-2.5 bg-[#29226D] hover:bg-[#1f1957] text-white text-xs font-bold rounded-2xl shadow-sm shadow-[#29226D]/25 transition-colors cursor-pointer"
           >
             Tutup
           </button>

@@ -38,31 +38,34 @@ export const PemetaanPage = () => {
   );
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-[1400px] mx-auto">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 px-1 pt-1">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
-            <MapPin className="w-4 h-4" />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+            <MapPin className="w-5 h-5" />
           </div>
-          <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-            Pemetaan Lokasi Penugasan Pegawai
-          </h2>
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+              Pemetaan Lokasi Penugasan Pegawai
+            </h2>
+            <p className="text-xs text-slate-400">Sebaran titik penugasan dan jadwal dinas lintas unit kerja.</p>
+          </div>
         </div>
 
         {/* Quick Stats Badges */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="bg-white border border-slate-200/80 px-4 py-2 rounded-xl text-center shadow-xs">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="bg-white px-4 py-2.5 rounded-2xl text-center shadow-[0_4px_16px_-6px_rgba(41,34,109,0.08)]">
             <span className="text-[11px] text-emerald-600 font-semibold block">Penugasan Aktif</span>
-            <span className="text-base font-bold text-slate-900">{totalOrangAktif} Orang</span>
+            <span className="text-base font-extrabold text-slate-900">{totalOrangAktif} Orang</span>
           </div>
-          <div className="bg-white border border-slate-200/80 px-4 py-2 rounded-xl text-center shadow-xs">
+          <div className="bg-white px-4 py-2.5 rounded-2xl text-center shadow-[0_4px_16px_-6px_rgba(41,34,109,0.08)]">
             <span className="text-[11px] text-amber-600 font-semibold block">Jadwal Mendatang</span>
-            <span className="text-base font-bold text-slate-900">{totalOrangMendatang} Orang</span>
+            <span className="text-base font-extrabold text-slate-900">{totalOrangMendatang} Orang</span>
           </div>
-          <div className="bg-white border border-slate-200/80 px-4 py-2 rounded-xl text-center shadow-xs">
-            <span className="text-[11px] text-[#5D87FF] font-semibold block">Total Ditugaskan</span>
-            <span className="text-base font-bold text-slate-900">{totalOrangDitugaskan} Orang</span>
+          <div className="bg-white px-4 py-2.5 rounded-2xl text-center shadow-[0_4px_16px_-6px_rgba(41,34,109,0.08)]">
+            <span className="text-[11px] text-[#29226D] font-semibold block">Total Ditugaskan</span>
+            <span className="text-base font-extrabold text-[#29226D]">{totalOrangDitugaskan} Orang</span>
           </div>
         </div>
       </div>
@@ -82,12 +85,12 @@ export const PemetaanPage = () => {
       />
 
       {/* Interactive Visualizer Wrapper */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-5">
+      <div className="bg-white p-5 sm:p-6 rounded-3xl shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-5">
         {/* Active filter summary pill + View Mode Toggle */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 text-[11px]">
             <span className="text-slate-400">Menampilkan:</span>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-bold border border-blue-200">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F7FB] text-[#29226D] font-bold">
               <MapPin className="w-3 h-3" />
               {filteredLocations.length} titik penugasan
             </span>
@@ -116,24 +119,26 @@ export const PemetaanPage = () => {
           </div>
 
           {/* View Mode Toggle */}
-          <div className="flex items-center bg-slate-100 rounded-xl p-1 gap-0.5">
+          <div className="flex items-center bg-[#F5F7FB] rounded-2xl p-1 gap-0.5">
             <button
+              type="button"
               onClick={() => setViewMode('peta')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
                 viewMode === 'peta'
-                  ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-200'
-                  : 'text-slate-500 hover:text-slate-700'
+                  ? 'bg-[#29226D] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" />
               Peta
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('kalender')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
                 viewMode === 'kalender'
-                  ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-200'
-                  : 'text-slate-500 hover:text-slate-700'
+                  ? 'bg-[#29226D] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Calendar className="w-3.5 h-3.5" />

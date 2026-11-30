@@ -16,7 +16,6 @@ import {
   History,
   Archive,
   LayoutTemplate,
-  Clock,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -73,12 +72,10 @@ const getSidebarMenuByRole = (role: string, prefix: string): SidebarMenuItemConf
   return [
     { to: `${prefix}/dashboard`, label: 'Dashboard', icon: LayoutDashboard },
     { to: `${prefix}/tugas/buat`, label: 'Buat Surat Tugas', icon: FileText, sectionTitle: 'Penugasan' },
-    { to: `${prefix}/tugas?tab=draft`, label: 'Draft Surat', icon: Clock },
     { to: `${prefix}/template-surat`, label: 'Template Surat', icon: LayoutTemplate },
-    { to: `${prefix}/arsip`, label: 'Arsip Surat & Laporan', icon: Archive },
+    { to: `${prefix}/arsip`, label: 'Arsip & Rekap Tugas', icon: Archive },
     { to: `${prefix}/anggota`, label: 'Data Pegawai', icon: Users, sectionTitle: 'Pegawai & Kehadiran' },
-    { to: `${prefix}/absensi`, label: 'Presensi Kehadiran', icon: CalendarCheck },
-    { to: `${prefix}/absensi/verifikasi`, label: 'Verifikasi Izin & Cuti', icon: CheckSquare },
+    { to: `${prefix}/absensi`, label: 'Presensi & Izin Cuti', icon: CalendarCheck },
     { to: `${prefix}/pemetaan`, label: 'Pemetaan', icon: MapPin },
   ];
 };
@@ -125,13 +122,13 @@ const SidebarMenuItem = ({ link, isSidebarCollapsed, onNavigate }: SidebarMenuIt
           } ${
             isSectionVariant
               ? isActiveStyle
-                ? 'bg-[#ECF2FF] text-[#5D87FF] font-semibold'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                ? 'bg-white/15 text-white font-semibold'
+                : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
               : isActiveStyle
-                ? 'bg-[#5D87FF] text-white font-semibold shadow-sm shadow-[#5D87FF]/25'
+                ? 'bg-white/15 text-white font-semibold shadow-xs'
                 : isOpen
-                  ? 'bg-[#ECF2FF] text-[#5D87FF] font-semibold'
-                  : 'text-slate-600 hover:bg-[#ECF2FF] hover:text-[#5D87FF]'
+                  ? 'bg-white/10 text-white font-semibold'
+                  : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
           }`}
         >
           <div className="flex items-center gap-3">
@@ -151,7 +148,7 @@ const SidebarMenuItem = ({ link, isSidebarCollapsed, onNavigate }: SidebarMenuIt
         </button>
 
         {!isSidebarCollapsed && isOpen && (
-          <div className="mt-1 ml-4 flex flex-col space-y-1 border-l border-slate-200 pl-3">
+          <div className="mt-1 ml-4 flex flex-col space-y-1 border-l border-white/15 pl-3">
             {link.items.map((subItem) => {
               const childActive = isSubItemActive(subItem.to, location.pathname, location.search);
               const SubIcon = subItem.icon;
@@ -162,8 +159,8 @@ const SidebarMenuItem = ({ link, isSidebarCollapsed, onNavigate }: SidebarMenuIt
                   onClick={onNavigate}
                   className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-all ${
                     childActive
-                      ? 'bg-[#5D87FF] text-white font-semibold shadow-sm shadow-[#5D87FF]/25'
-                      : 'text-slate-600 hover:bg-[#ECF2FF] hover:text-[#5D87FF]'
+                      ? 'bg-white/15 text-white font-semibold shadow-xs'
+                      : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   {SubIcon && <SubIcon className="h-4 w-4 shrink-0" />}
@@ -182,8 +179,8 @@ const SidebarMenuItem = ({ link, isSidebarCollapsed, onNavigate }: SidebarMenuIt
       isSidebarCollapsed ? 'justify-center px-0' : 'px-4'
     } ${
       isActive
-        ? 'bg-[#5D87FF] text-white font-semibold shadow-sm shadow-[#5D87FF]/25'
-        : 'text-slate-600 hover:bg-[#ECF2FF] hover:text-[#5D87FF]'
+        ? 'bg-white/15 text-white font-semibold shadow-xs'
+        : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
     }`;
 
   if (link.to.includes('?')) {
@@ -233,14 +230,14 @@ export const AdminSidebarMenu = ({
   return (
     <>
       {!isSidebarCollapsed && (
-        <p className="px-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+        <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-indigo-300/60">
           Utama
         </p>
       )}
       {menuItems.map((link) => (
         <div key={link.label}>
           {!isSidebarCollapsed && link.sectionTitle && (
-            <p className="px-4 pt-4 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-indigo-300/60">
               {link.sectionTitle}
             </p>
           )}

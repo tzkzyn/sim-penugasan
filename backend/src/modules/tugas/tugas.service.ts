@@ -468,6 +468,44 @@ export class TugasService {
           : new Date().toISOString();
     }
 
+    if (effectiveStatus === 'SURAT_TERBIT' && !Array.isArray(data.workflow)) {
+      const terbitIso =
+        typeof payloadToSave.terbitAt === 'string'
+          ? payloadToSave.terbitAt
+          : new Date().toISOString();
+      const d = new Date(terbitIso);
+      const terbitLocal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const existingWf = Array.isArray(existing['workflow'])
+        ? (existing['workflow'] as Array<Record<string, unknown>>)
+        : [];
+      const normalizedWf: Array<Record<string, unknown>> = existingWf.map((step) => ({
+        ...step,
+        label:
+          step.label === 'Pengajuan Draft ST'
+            ? 'Pengajuan Surat Tugas'
+            : step.label,
+        status: 'COMPLETED',
+        tanggal:
+          typeof step.tanggal === 'string' && step.tanggal.trim()
+            ? step.tanggal
+            : terbitLocal,
+        catatan:
+          typeof step.catatan === 'string' &&
+          /menunggu (persetujuan|peninjauan ulang) pimpinan/i.test(step.catatan)
+            ? 'Disetujui oleh Pimpinan.'
+            : step.catatan,
+      }));
+      const nonTerbit = normalizedWf.filter((s) => s.stage !== 'SURAT_TERBIT');
+      const terbitStep = normalizedWf.find((s) => s.stage === 'SURAT_TERBIT') ?? {
+        stage: 'SURAT_TERBIT',
+        label: 'Penerbitan Surat Resmi',
+        actor: 'Tata Usaha',
+        tanggal: terbitLocal,
+        status: 'COMPLETED',
+      };
+      payloadToSave.workflow = [...nonTerbit, terbitStep];
+    }
+
     const updated = await this.prisma.suratTugas.update({
       where: { id },
       data: payloadToSave,

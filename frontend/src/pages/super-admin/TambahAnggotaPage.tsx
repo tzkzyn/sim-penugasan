@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UserPlus,
-  ArrowLeft,
   Save,
   CheckCircle2,
   AlertCircle,
@@ -111,23 +110,14 @@ export const TambahAnggotaPage = () => {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
-        <button
-          type="button"
-          onClick={() => navigate('/super-admin/anggota')}
-          className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-            <UserPlus className="h-6 w-6 text-purple-600" />
-            Tambah Pegawai & Akun Login
-          </h1>
-          <p className="text-sm text-slate-500">
-            Simpan data kepegawaian sekaligus aktifkan akun login dalam satu tabel PostgreSQL.
-          </p>
-        </div>
+      <div className="border-b border-slate-200 pb-4">
+        <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+          <UserPlus className="h-6 w-6 text-purple-600" />
+          Tambah Pegawai & Akun Login
+        </h1>
+        <p className="text-sm text-slate-500">
+          Simpan data kepegawaian sekaligus aktifkan akun login dalam satu tabel PostgreSQL.
+        </p>
       </div>
 
       {errorMsg && (

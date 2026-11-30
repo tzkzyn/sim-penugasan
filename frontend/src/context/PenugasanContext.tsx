@@ -289,11 +289,11 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       workflow: newTaskData.workflow || [
         {
           stage: 'DRAFT',
-          label: 'Pengajuan Draft ST',
+          label: 'Pengajuan Surat Tugas',
           actor: 'Pengaju',
           tanggal: formatLocalTimestamp(),
           status: 'COMPLETED',
-          catatan: 'Draft tugas telah masuk ke sistem antrean.',
+          catatan: 'Pengajuan surat tugas telah masuk ke sistem antrean.',
         },
         {
           stage: 'VERIFIKASI_SUBBAGIAN',

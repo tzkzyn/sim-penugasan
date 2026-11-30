@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { UserMinus, ArrowLeft, AlertTriangle, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { UserMinus, AlertTriangle, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
 import { isSamePegawai } from '@/utils/penugasanHelpers';
@@ -78,23 +78,14 @@ export const HapusAnggotaPage = () => {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
-        <button
-          type="button"
-          onClick={() => navigate('/super-admin/anggota')}
-          className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-            <UserMinus className="h-6 w-6 text-rose-600" />
-            Penonaktifan / Hapus Data Pegawai
-          </h1>
-          <p className="text-sm text-slate-500">
-            Prosedur penonaktifan akun kedinasan dan pemutusan akses sistem penugasan.
-          </p>
-        </div>
+      <div className="border-b border-slate-200 pb-4">
+        <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+          <UserMinus className="h-6 w-6 text-rose-600" />
+          Penonaktifan / Hapus Data Pegawai
+        </h1>
+        <p className="text-sm text-slate-500">
+          Prosedur penonaktifan akun kedinasan dan pemutusan akses sistem penugasan.
+        </p>
       </div>
 
       {errorMsg && (
