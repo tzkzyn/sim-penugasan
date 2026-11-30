@@ -48,8 +48,8 @@ Sistem memiliki 4 portal hak akses terpisah dengan otorisasi ketat:
 
 ### 1. Clone Repositori
 ```bash
-git clone https://github.com/yyadott/kp-26-sim-penugasan.git
-cd kp-26-sim-penugasan
+git clone https://github.com/tzkzyn/sim-penugasan.git
+cd sim-penugasan
 ```
 
 ### 2. Menjalankan Backend (NestJS)

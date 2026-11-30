@@ -4,6 +4,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService, type SuratTugasEntity } from '../../prisma.service';
+import { TugasController, matchesTaskParticipant } from './tugas.controller';
 import { TugasService } from './tugas.service';
 
 const baseTask: SuratTugasEntity = {
@@ -653,5 +654,52 @@ describe('TugasService', () => {
       'APPROVAL',
     );
     expect(updated?.status).toBe('SURAT_TERBIT');
+  });
+
+  it('memprioritaskan pencocokan id pelaksana sehingga dua pegawai bernama sama tidak saling menimpa laporan', async () => {
+    expect(
+      matchesTaskParticipant(
+        { id: 'peg-99', nama: 'Drs. H. Mulyadi, M.Si.' },
+        'peg-04',
+        'Drs. H. Mulyadi, M.Si.',
+      ),
+    ).toBe(false);
+    expect(
+      matchesTaskParticipant(
+        { id: 'peg-04', nama: 'Nama Berbeda' },
+        'peg-04',
+        'Drs. H. Mulyadi, M.Si.',
+      ),
+    ).toBe(true);
+    expect(
+      matchesTaskParticipant(
+        { nama: 'Drs. H. Mulyadi, M.Si.' },
+        'peg-04',
+        'Drs. H. Mulyadi, M.Si.',
+      ),
+    ).toBe(true);
+
+    const controller = new TugasController(service);
+    findUnique.mockResolvedValueOnce({
+      ...baseTask,
+      id: 'st-same-name',
+      pegawaiDitugaskan: [{ id: 'peg-99', nama: 'Drs. H. Mulyadi, M.Si.' }],
+    });
+    await expect(
+      controller.updateTugas(
+        'st-same-name',
+        { catatanLaporan: 'Ubah ilegal' },
+        {
+          user: {
+            sub: 'peg-04',
+            role: 'USER',
+            unitKerja: 'RBI',
+            nama: 'Drs. H. Mulyadi, M.Si.',
+            iat: 0,
+            exp: 9999999999,
+          },
+        } as never,
+      ),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

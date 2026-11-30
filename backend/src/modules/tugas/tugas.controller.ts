@@ -21,6 +21,22 @@ const USER_ALLOWED_TASK_UPDATE_KEYS = new Set([
   'tanggalLaporan',
 ]);
 
+export const matchesTaskParticipant = (
+  participant: { id?: string; nama?: string } | undefined,
+  userSub?: string,
+  userNama?: string,
+): boolean => {
+  if (!participant) return false;
+  const entryId =
+    typeof participant.id === 'string' ? participant.id.trim() : '';
+  if (entryId) {
+    return Boolean(userSub && entryId === userSub);
+  }
+  const entryNama =
+    typeof participant.nama === 'string' ? participant.nama.trim() : '';
+  return Boolean(userNama && entryNama && entryNama === userNama);
+};
+
 @Controller('tugas')
 export class TugasController {
   constructor(private readonly tugasService: TugasService) {}
@@ -98,13 +114,10 @@ export class TugasController {
         { id?: string; nama?: string } | undefined;
       const userSub = req.user?.sub?.trim();
       const userNama = req.user?.nama?.trim();
-      const matchesUser = (p?: { id?: string; nama?: string }) =>
-        Boolean(
-          (userSub && p?.id && p.id === userSub) ||
-          (userNama && p?.nama && p.nama === userNama),
-        );
       const isAssigned =
-        assignedList.some((p) => matchesUser(p)) || matchesUser(pengaju);
+        assignedList.some((p) =>
+          matchesTaskParticipant(p, userSub, userNama),
+        ) || matchesTaskParticipant(pengaju, userSub, userNama);
 
       if (!isAssigned) {
         throw new ForbiddenException(
