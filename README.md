@@ -48,17 +48,18 @@ Sistem memiliki 4 portal hak akses terpisah dengan otorisasi ketat:
 
 ### 1. Clone Repositori
 ```bash
-git clone https://github.com/yyadott/kp-26-sim-penugasan.git
-cd kp-26-sim-penugasan
+git clone https://github.com/tzkzyn/sim-penugasan.git
+cd sim-penugasan
 ```
 
 ### 2. Menjalankan Backend (NestJS)
 ```bash
 cd backend
+cp .env.example .env # Sesuaikan DATABASE_URL, JWT_SECRET, dan TRUST_PROXY (opsional)
 npm install
 npm run start:dev
 ```
-Backend berjalan di: `http://localhost:3001`
+Backend berjalan di: `http://localhost:3001` (prefix endpoint: `/api`)
 
 ### 3. Menjalankan Frontend (React + Vite)
 Buka terminal baru:
@@ -71,14 +72,29 @@ Frontend berjalan di: `http://localhost:5173/kp-26-sim-penugasan/`
 
 ---
 
-## 👥 Akun Demo untuk Pengujian
+## 👥 Akun Demo untuk Pengujian (Seed Development)
 
-| Peran (Role) | Username | Password | Deskripsi |
+| Peran (Role) | Username / NIP | Password Bawaan | Deskripsi |
 | :--- | :--- | :--- | :--- |
-| **Super Admin** | `superadmin` | `password` | Akses penuh seluruh master data |
-| **Admin** | `admin` | `password` | Manajemen penugasan operasional |
-| **Approval** | `approval` | `password` | Pejabat penelaah dan penyetuju tugas |
-| **User (Pegawai)** | `user` | `password` | Pengajuan tugas dan absensi mandiri |
+| **Super Admin** | `taryadi` / `2350081041` | `password123` | Akses penuh master pegawai, POKJA, akun & rekap |
+| **Admin** | `admin` / `198503122010011002` | `password123` | Pengelolaan draf/tugas dinas, unggah & monitoring |
+| **Approval** | `anita.purnamasari` / `198106142006042011` | `password123` | Pejabat penelaah, pemberi ACC/Tolak & penandatangan |
+| **User (Pegawai)** | `mulyadi` / `siti.nurhaliza` / `rahmat.hidayat` | `password123` | Pengajuan tugas mandiri, absensi, cuti & laporan |
+
+> **Catatan Keamanan:** Password bawaan hanya dipakai saat seeding environment development dan otomatis ditingkatkan ke hash `scrypt` ketika login berhasil. Untuk deployment `NODE_ENV=production`, `JWT_SECRET` wajib dikonfigurasi pada `.env` dan password pegawai baru wajib diisi eksplisit (minimal 6 karakter).
+
+---
+
+## 📂 Struktur Modular Frontend (Pola 1)
+
+Kode frontend dipisahkan per role (*Strict Per-Role Separation*) agar mudah dirawat dan ditambah fiturnya:
+
+- `frontend/src/pages/<role>/` — Halaman utama masing-masing role (`admin`, `super-admin`, `approval`, `user`, `auth`) serta `shared/` untuk halaman bersama lintas role (`AdminDashboardPage`, `ArsipSuratLaporanPage`, `MonitoringTugasPage`, `RekapPenugasanPage`).
+- `frontend/src/components/<role>/` — Sub-komponen, tab, form, dan modal khusus tiap role (`admin/`, `super-admin/`, `approval/`, `user/`).
+- `frontend/src/components/ui/` — Komponen UI bersama lintas role (`A4WordEditorCanvas`, `CetakSuratTugasModal`, `DashboardAjuanDetailModal`, `signature-pad`, navbar/sidebar).
+- `frontend/src/utils/` — Helper murni non-UI (generator HTML A4, geometri tanda tangan, normalisasi data API, dan ekspor/impor `.docx`).
+
+Lihat detail lengkap struktur direktori di [ARCHITECTURE.md](./ARCHITECTURE.md) dan panduan pengembangan frontend di [frontend/README.md](./frontend/README.md).
 
 ---
 

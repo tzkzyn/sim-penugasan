@@ -1,29 +1,12 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { Plus, Search, Edit, Trash2, X } from 'lucide-react';
+import { usePokja } from '@/hooks/usePokja';
+import type { PokjaItem } from '@/types';
 
-type Pokja = {
-  id: number;
-  kode: string;
-  nama: string;
-};
+type Pokja = PokjaItem;
 
 export const PokjaPage = () => {
-  const [pokjas, setPokjas] = useState<Pokja[]>(() => {
-    try {
-      const saved = localStorage.getItem('sim_pokjas');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('sim_pokjas', JSON.stringify(pokjas));
-    } catch {
-      // ignore
-    }
-  }, [pokjas]);
+  const { pokjas, createPokja, updatePokja, deletePokja } = usePokja();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -54,7 +37,7 @@ export const PokjaPage = () => {
     setIsFormOpen(true);
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const kode = form.kode.trim().toUpperCase();
     const nama = form.nama.trim();
@@ -67,16 +50,27 @@ export const PokjaPage = () => {
     }
 
     if (editingPokja) {
-      setPokjas((items) => items.map((pokja) => pokja.id === editingPokja.id ? { ...pokja, kode, nama } : pokja));
+      const res = await updatePokja(editingPokja.id, kode, nama);
+      if (!res.success) {
+        window.alert(res.message || 'Gagal memperbarui POKJA.');
+        return;
+      }
     } else {
-      setPokjas((items) => [...items, { id: Date.now(), kode, nama }]);
+      const res = await createPokja(kode, nama);
+      if (!res.success) {
+        window.alert(res.message || 'Gagal menambahkan POKJA.');
+        return;
+      }
     }
     closeForm();
   };
 
-  const handleDelete = (pokja: Pokja) => {
+  const handleDelete = async (pokja: Pokja) => {
     if (!window.confirm(`Hapus ${pokja.kode} — ${pokja.nama}?`)) return;
-    setPokjas((items) => items.filter((item) => item.id !== pokja.id));
+    const res = await deletePokja(pokja.id);
+    if (!res.success) {
+      window.alert(res.message || 'Gagal menghapus POKJA.');
+    }
   };
 
   return (

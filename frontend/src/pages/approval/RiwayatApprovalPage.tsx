@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { usePokja } from '@/hooks/usePokja';
 import { usePenugasan } from '@/context/PenugasanContext';
+import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
+import type { AjuanSuratTugas } from '@/types';
+import { CetakSuratTugasModal } from '@/components/ui/CetakSuratTugasModal';
 import {
   History,
   CheckCircle2,
@@ -14,9 +18,15 @@ import {
 export const RiwayatApprovalPage = () => {
   const { user } = useAuth();
   const { tasks } = usePenugasan();
+  const { pokjas } = usePokja();
+  const unitOptions = useMemo(
+    () => buildUnitKerjaOptions(pokjas, tasks.map((t) => t.unitKerja)),
+    [pokjas, tasks],
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [filterDecision, setFilterDecision] = useState<'ALL' | 'SURAT_TERBIT' | 'DITOLAK'>('ALL');
   const [selectedUnit, setSelectedUnit] = useState<string>('ALL');
+  const [selectedSuratForA4, setSelectedSuratForA4] = useState<AjuanSuratTugas | null>(null);
 
   // Ambil data riwayat (SURAT_TERBIT atau DITOLAK)
   const historyData = tasks.filter(
@@ -27,9 +37,9 @@ export const RiwayatApprovalPage = () => {
 
   const filteredHistory = historyData.filter((item) => {
     const matchSearch =
-      item.nomorSurat.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.perihal.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.lokasiPenugasan.toLowerCase().includes(searchTerm.toLowerCase());
+      (item.nomorSurat || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.perihal || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (item.lokasiPenugasan || '').toLowerCase().includes(searchTerm.toLowerCase());
 
     if (!matchSearch) return false;
     if (filterDecision !== 'ALL' && item.status !== filterDecision) return false;
@@ -38,15 +48,17 @@ export const RiwayatApprovalPage = () => {
   });
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-6">
-      <div>
-        <h1 className="text-2xl font-black text-slate-800 flex items-center gap-2">
-          <History className="h-7 w-7 text-blue-600" />
-          Riwayat Keputusan Approval
-        </h1>
-        <p className="text-sm text-slate-500">
-          Catatan riwayat surat tugas yang telah disetujui (terbit) maupun ditolak di unit {user?.unitKerja || ''}.
-        </p>
+    <div className="mx-auto max-w-7xl space-y-5 p-2 sm:p-4">
+      <div className="flex items-center gap-2.5 px-1 pt-1">
+        <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
+          <History className="h-4 w-4" />
+        </div>
+        <div>
+          <h1 className="text-lg font-bold text-slate-900">Riwayat Keputusan Approval</h1>
+          <p className="text-xs text-slate-500">
+            Catatan riwayat surat tugas yang telah disetujui (terbit) maupun ditolak di unit {user?.unitKerja || ''}.
+          </p>
+        </div>
       </div>
 
       {/* Filter Toolbar */}
@@ -68,10 +80,11 @@ export const RiwayatApprovalPage = () => {
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           >
             <option value="ALL">Semua Unit</option>
-            <option value="RBI">RBI</option>
-            <option value="Fastingkom">Fastingkom</option>
-            <option value="Kepeg">Kepeg</option>
-            <option value="PM">PM</option>
+            {unitOptions.map((unit) => (
+              <option key={unit.kode} value={unit.kode}>
+                {unit.kode}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -166,10 +179,10 @@ export const RiwayatApprovalPage = () => {
 
               <div className="shrink-0 self-end md:self-center">
                 <button
-                  onClick={() => alert(`Membuka rincian arsip surat: ${item.nomorSurat}`)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                  onClick={() => setSelectedSuratForA4(item)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors cursor-pointer"
                 >
-                  Lihat Dokumen
+                  Lihat &amp; Cetak Kertas A4
                 </button>
               </div>
             </div>
@@ -181,6 +194,13 @@ export const RiwayatApprovalPage = () => {
           </div>
         )}
       </div>
+
+      <CetakSuratTugasModal
+        surat={selectedSuratForA4}
+        isOpen={Boolean(selectedSuratForA4)}
+        onClose={() => setSelectedSuratForA4(null)}
+        showApprovalActions={true}
+      />
     </div>
   );
 };

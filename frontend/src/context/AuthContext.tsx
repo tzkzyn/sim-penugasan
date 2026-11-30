@@ -1,13 +1,23 @@
 import React, { createContext, useState, useEffect } from 'react';
-import type { Pegawai } from '@/types';
-import { dummyPegawaiList } from '@/data/dummyData';
+import type { Pegawai, UnitKerjaType } from '@/types';
+import { apiService } from '@/api/apiService';
+import { sanitizeCustomAvatar } from '@/utils/formatter';
 
 export interface AuthContextType {
   user: Pegawai | null;
   isAuthenticated: boolean;
-  login: (usernameOrNip: string, password: string) => { success: boolean; message?: string };
-  updateCredentials: (data: { username: string; currentPassword: string; newPassword: string }) => { success: boolean; message?: string };
-  getDemoCredentials: () => { username: string; password: string };
+  login: (
+    usernameOrNip: string,
+    password: string,
+  ) => Promise<{ success: boolean; message?: string }>;
+  updateCredentials: (data: {
+    username: string;
+    currentPassword: string;
+    newPassword: string;
+  }) => Promise<{ success: boolean; message?: string }>;
+  updateAvatar: (
+    fotoAvatar: string,
+  ) => Promise<{ success: boolean; message?: string }>;
   logout: () => void;
 }
 
@@ -15,114 +25,225 @@ export interface AuthContextType {
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const AUTH_STORAGE_KEY = 'sim_penugasan_user';
-const CREDENTIALS_STORAGE_KEY = 'sim_penugasan_credentials';
-const DEFAULT_CREDENTIALS = { username: 'yadiyudi', password: 'password123' };
+const SESSION_EXPIRES_AT_KEY = 'sim_penugasan_session_expires_at';
+export const SESSION_EXPIRED_NOTICE_KEY = 'sim_session_expired_notice';
+const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8 jam
 
-const getCredentials = () => {
-  try {
-    const saved = localStorage.getItem(CREDENTIALS_STORAGE_KEY);
-    return saved ? { ...DEFAULT_CREDENTIALS, ...JSON.parse(saved) } : DEFAULT_CREDENTIALS;
-  } catch {
-    return DEFAULT_CREDENTIALS;
+const VALID_ROLES = ['SUPER_ADMIN', 'ADMIN', 'APPROVAL', 'USER', 'PEGAWAI'] as const;
+type ValidRole = (typeof VALID_ROLES)[number];
+
+const VALID_UNITS: UnitKerjaType[] = ['RBI', 'Fastingkom', 'Kepeg', 'PM'];
+const isValidRole = (val: unknown): val is ValidRole =>
+  typeof val === 'string' && (VALID_ROLES as readonly string[]).includes(val);
+
+const resolveAvatar = (rawAvatar?: string): string | undefined =>
+  sanitizeCustomAvatar(rawAvatar);
+
+/**
+ * Menormalkan data sesi user yang tersimpan di localStorage agar role dan identitas
+ * tetap konsisten dan aman dari struktur data lama/rusak.
+ */
+const sanitizeUserSession = (parsed: unknown): Pegawai | null => {
+  if (!parsed || typeof parsed !== 'object') return null;
+  const candidate = parsed as Partial<Pegawai>;
+  if (!candidate.id || !candidate.nama || !isValidRole(candidate.role)) {
+    return null;
   }
+
+  const normalizedRole = candidate.role === 'PEGAWAI' ? 'USER' : candidate.role;
+  const unitKerja: UnitKerjaType = VALID_UNITS.includes(candidate.unitKerja as UnitKerjaType)
+    ? (candidate.unitKerja as UnitKerjaType)
+    : 'RBI';
+
+  const sanitized: Pegawai = {
+    id: String(candidate.id),
+    nama: String(candidate.nama),
+    nip: String(candidate.nip || '-'),
+    unitKerja,
+    jabatan: String(candidate.jabatan || 'Pegawai'),
+    pangkatGolongan: candidate.pangkatGolongan,
+    telepon: candidate.telepon,
+    email: candidate.email,
+    fotoAvatar: resolveAvatar(candidate.fotoAvatar),
+    username: candidate.username,
+    role: normalizedRole,
+  };
+  return sanitized;
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<Pegawai | null>(() => {
     try {
       const stored = localStorage.getItem(AUTH_STORAGE_KEY);
+      const token = localStorage.getItem('token');
+      if (stored && !token) {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+        localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
+        return null;
+      }
       if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.id === 'peg-01') parsed.role = 'SUPER_ADMIN';
-        if (parsed.id === 'peg-07') parsed.nama = 'Arnest, S.Kom.';
-        if (!parsed.fotoAvatar || parsed.fotoAvatar.includes('unsplash') || parsed.id === 'peg-01') {
-          parsed.fotoAvatar = `${import.meta.env.BASE_URL}pp-navbar-2.jpg`;
+        const expiresRaw = localStorage.getItem(SESSION_EXPIRES_AT_KEY);
+        const expiresAt = expiresRaw ? Number(expiresRaw) : 0;
+        if (expiresRaw && (!Number.isFinite(expiresAt) || Date.now() > expiresAt)) {
+          localStorage.removeItem('token');
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+          localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
+          localStorage.setItem(
+            SESSION_EXPIRED_NOTICE_KEY,
+            'Sesi Anda telah berakhir (lebih dari 8 jam). Silakan masuk kembali.',
+          );
+          return null;
         }
-        return parsed;
+        const parsed: unknown = JSON.parse(stored);
+        const sanitized = sanitizeUserSession(parsed);
+        if (sanitized) {
+          if (!expiresRaw) {
+            localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_DURATION_MS));
+          }
+          return sanitized;
+        }
+        localStorage.removeItem(AUTH_STORAGE_KEY);
       }
     } catch {
-      // fallback
+      // ignore invalid storage
     }
-    // Pengunjung baru harus melewati halaman login terlebih dahulu.
     return null;
   });
 
   const isAuthenticated = !!user;
 
-  const login = (usernameOrNip: string, password: string) => {
-    const cleanInput = usernameOrNip.trim().toLowerCase();
-    const credentials = getCredentials();
-    const isCustomUsername = cleanInput === credentials.username.toLowerCase();
-
-    if (isCustomUsername && password !== credentials.password) {
-      return { success: false, message: 'Password tidak sesuai.' };
+  const login: AuthContextType['login'] = async (usernameOrNip, password) => {
+    const cleanInput = usernameOrNip.trim();
+    if (!cleanInput) {
+      return { success: false, message: 'Username / NIP wajib diisi.' };
+    }
+    if (!password.trim()) {
+      return { success: false, message: 'Password wajib diisi.' };
     }
 
-    // Find matching user by NIP, email prefix, or name
-    const foundUser = dummyPegawaiList.find((p) => {
-      const nipMatch = p.nip.toLowerCase() === cleanInput;
-      const emailPrefixMatch = p.email?.toLowerCase().split('@')[0] === cleanInput;
-      const nameMatch = p.nama.toLowerCase().includes(cleanInput);
-      const usernameMatch = p.username?.toLowerCase() === cleanInput;
-      return nipMatch || emailPrefixMatch || nameMatch || usernameMatch;
+    const apiRes = await apiService.login(cleanInput, password);
+    if (apiRes.success && apiRes.data?.token && apiRes.data?.user) {
+      const safePegawai: Pegawai = {
+        ...apiRes.data.user,
+        fotoAvatar: resolveAvatar(apiRes.data.user.fotoAvatar),
+      };
+      delete safePegawai.password;
+      setUser(safePegawai);
+      localStorage.setItem('token', apiRes.data.token);
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(safePegawai));
+      localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_DURATION_MS));
+      localStorage.removeItem(SESSION_EXPIRED_NOTICE_KEY);
+      return { success: true };
+    }
+
+    if (apiRes.fallback) {
+      return {
+        success: false,
+        message: 'Server backend tidak dapat dihubungi. Pastikan server backend sedang berjalan.',
+      };
+    }
+
+    return {
+      success: false,
+      message: apiRes.message || 'Username/NIP atau password tidak sesuai.',
+    };
+  };
+
+  const updateCredentials: AuthContextType['updateCredentials'] = async ({
+    username,
+    currentPassword,
+    newPassword,
+  }) => {
+    const trimmedUsername = username.trim();
+    if (!trimmedUsername) return { success: false, message: 'Username wajib diisi.' };
+    if (!currentPassword) return { success: false, message: 'Password lama wajib diisi.' };
+    if (!newPassword || newPassword.length < 6) {
+      return { success: false, message: 'Password baru minimal 6 karakter.' };
+    }
+
+    const res = await apiService.changeCredentials({
+      username: trimmedUsername,
+      currentPassword,
+      newPassword,
     });
 
-    if (foundUser) {
-      const authenticatedUser = { ...foundUser, username: foundUser.username || credentials.username };
-      setUser(authenticatedUser);
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authenticatedUser));
-      return { success: true };
-    } else {
-      // Fallback: quick test logins
-      if (['superadmin', 'approval', 'admin', 'user', ''].includes(cleanInput) || isCustomUsername) {
-        const defaultUser = { ...dummyPegawaiList[0], username: cleanInput || credentials.username };
-        if (cleanInput === 'superadmin') {
-          defaultUser.role = 'SUPER_ADMIN';
-          defaultUser.nama = 'Taryadi (Super Admin)';
-        } else if (cleanInput === 'approval') {
-          defaultUser.role = 'APPROVAL';
-          defaultUser.nama = 'Kepala Subbagian (Approval)';
-          defaultUser.unitKerja = 'RBI';
-        } else if (cleanInput === 'admin') {
-          defaultUser.role = 'ADMIN';
-          defaultUser.nama = 'Admin Operasional';
-          defaultUser.unitKerja = 'RBI';
-        } else if (cleanInput === 'user') {
-          defaultUser.role = 'USER';
-          defaultUser.nama = 'Pegawai Pelaksana';
-          defaultUser.unitKerja = 'RBI';
-        } else {
-          defaultUser.role = 'SUPER_ADMIN';
-        }
-        
-        setUser(defaultUser);
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(defaultUser));
-        return { success: true };
-      }
-      return { success: false, message: 'Username / NIP tidak ditemukan dalam database.' };
+    if (res.success && res.data?.user) {
+      const updatedUser: Pegawai = {
+        ...res.data.user,
+        fotoAvatar: resolveAvatar(res.data.user.fotoAvatar),
+      };
+      delete updatedUser.password;
+      setUser(updatedUser);
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updatedUser));
+      return { success: true, message: res.data.message };
     }
+
+    return {
+      success: false,
+      message: res.fallback
+        ? 'Server backend tidak dapat dihubungi. Perubahan gagal disimpan.'
+        : res.message || 'Gagal memperbarui username dan password.',
+    };
   };
 
-  const updateCredentials: AuthContextType['updateCredentials'] = ({ username, currentPassword, newPassword }) => {
-    const trimmedUsername = username.trim();
-    const credentials = getCredentials();
-
-    if (!trimmedUsername) return { success: false, message: 'Username wajib diisi.' };
-    if (currentPassword !== credentials.password) return { success: false, message: 'Password lama tidak sesuai.' };
-    if (!newPassword || newPassword.length < 6) return { success: false, message: 'Password baru minimal 6 karakter.' };
-
-    const nextCredentials = { username: trimmedUsername, password: newPassword };
-    localStorage.setItem(CREDENTIALS_STORAGE_KEY, JSON.stringify(nextCredentials));
-    setUser((currentUser) => currentUser ? { ...currentUser, username: trimmedUsername } : currentUser);
-    return { success: true, message: 'Username dan password berhasil diperbarui.' };
+  const updateAvatar: AuthContextType['updateAvatar'] = async (fotoAvatar) => {
+    if (!user) return { success: false, message: 'Sesi pengguna tidak ditemukan.' };
+    const cleanAvatar = fotoAvatar.trim();
+    const res = await apiService.updatePegawai(user.id, { fotoAvatar: cleanAvatar });
+    if (res.success && res.data) {
+      const updatedUser: Pegawai = {
+        ...user,
+        ...res.data,
+        fotoAvatar: resolveAvatar(res.data.fotoAvatar),
+      };
+      delete updatedUser.password;
+      setUser(updatedUser);
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(updatedUser));
+      return {
+        success: true,
+        message: cleanAvatar
+          ? 'Foto profil berhasil diperbarui.'
+          : 'Foto profil berhasil dihapus.',
+      };
+    }
+    return {
+      success: false,
+      message: res.fallback
+        ? 'Server backend tidak dapat dihubungi. Foto profil gagal disimpan.'
+        : res.message || 'Gagal memperbarui foto profil.',
+    };
   };
-
-  const getDemoCredentials = () => getCredentials();
 
   const logout = () => {
     setUser(null);
+    localStorage.removeItem('token');
     localStorage.removeItem(AUTH_STORAGE_KEY);
+    localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
   };
+
+  useEffect(() => {
+    if (!user) return;
+    const checkExpiry = () => {
+      try {
+        const expiresRaw = localStorage.getItem(SESSION_EXPIRES_AT_KEY);
+        const expiresAt = expiresRaw ? Number(expiresRaw) : 0;
+        if (expiresRaw && (!Number.isFinite(expiresAt) || Date.now() > expiresAt)) {
+          localStorage.setItem(
+            SESSION_EXPIRED_NOTICE_KEY,
+            'Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.',
+          );
+          setUser(null);
+          localStorage.removeItem('token');
+          localStorage.removeItem(AUTH_STORAGE_KEY);
+          localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    const timer = window.setInterval(checkExpiry, 60_000);
+    return () => window.clearInterval(timer);
+  }, [user]);
 
   useEffect(() => {
     if (user) {
@@ -133,7 +254,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user]);
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, login, updateCredentials, getDemoCredentials, logout }}>
+    <AuthContext.Provider
+      value={{ user, isAuthenticated, login, updateCredentials, updateAvatar, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

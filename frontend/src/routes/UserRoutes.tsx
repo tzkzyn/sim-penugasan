@@ -1,42 +1,43 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { DashboardPage } from '@/pages/user/DashboardPage';
-import { TugasPage } from '@/pages/user/TugasPage';
-import { ProgresTugasPage } from '@/pages/user/ProgresTugasPage';
-import { LaporanTugasPage } from '@/pages/user/LaporanTugasPage';
-import { UploadSuratPage } from '@/pages/user/UploadSuratPage';
-import { StatusApprovalPage } from '@/pages/user/StatusApprovalPage';
-import { AbsensiPage } from '@/pages/user/AbsensiPage';
-import { CutiPage } from '@/pages/user/CutiPage';
-import { NotifikasiPage } from '@/pages/user/NotifikasiPage';
-import { SimpananPage } from '@/pages/user/SimpananPage';
-import { ProfilePage } from '@/pages/user/ProfilePage';
-import { PemetaanPage } from '@/pages/super-admin/PemetaanPage';
+import { PageLoader } from '@/components/ui/PageLoader';
+
+const DashboardPage = lazy(() => import('@/pages/user/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const TugasPage = lazy(() => import('@/pages/user/TugasPage').then((m) => ({ default: m.TugasPage })));
+const LaporanTugasPage = lazy(() => import('@/pages/user/LaporanTugasPage').then((m) => ({ default: m.LaporanTugasPage })));
+const UploadSuratPage = lazy(() => import('@/pages/user/UploadSuratPage').then((m) => ({ default: m.UploadSuratPage })));
+const AbsensiPage = lazy(() => import('@/pages/shared/AbsensiPage').then((m) => ({ default: m.AbsensiPage })));
+const CutiPage = lazy(() => import('@/pages/user/CutiPage').then((m) => ({ default: m.CutiPage })));
+const NotifikasiPage = lazy(() => import('@/pages/shared/NotifikasiPage').then((m) => ({ default: m.NotifikasiPage })));
+const ProfilePage = lazy(() => import('@/pages/shared/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const PemetaanPage = lazy(() => import('@/pages/shared/PemetaanPage').then((m) => ({ default: m.PemetaanPage })));
+const ArsipSuratLaporanPage = lazy(() => import('@/pages/shared/ArsipSuratLaporanPage').then((m) => ({ default: m.ArsipSuratLaporanPage })));
 
 export const UserRoutes = () => {
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to="dashboard" replace />} />
-      <Route path="dashboard" element={<DashboardPage />} />
-      
-      {/* Sub-menu Tugas */}
-      <Route path="tugas" element={<Navigate to="pengajuan" replace />} />
-      <Route path="tugas/pengajuan" element={<TugasPage />} />
-      <Route path="tugas/progres" element={<ProgresTugasPage />} />
-      <Route path="tugas/laporan" element={<LaporanTugasPage />} />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/" element={<Navigate to="/user/dashboard" replace />} />
+        <Route path="dashboard" element={<DashboardPage />} />
 
-      {/* Sub-menu Absensi */}
-      <Route path="absensi" element={<Navigate to="kehadiran" replace />} />
-      <Route path="absensi/kehadiran" element={<AbsensiPage />} />
-      <Route path="absensi/cuti" element={<CutiPage />} />
+        {/* Sub-menu Tugas */}
+        <Route path="tugas" element={<Navigate to="/user/tugas/pengajuan" replace />} />
+        <Route path="tugas/pengajuan" element={<TugasPage />} />
+        <Route path="tugas/laporan" element={<LaporanTugasPage />} />
 
-      {/* Fitur Lainnya */}
-      <Route path="upload-surat" element={<UploadSuratPage />} />
-      <Route path="status-approval" element={<StatusApprovalPage />} />
-      <Route path="pemetaan" element={<PemetaanPage />} />
-      <Route path="notifikasi" element={<NotifikasiPage />} />
-      <Route path="simpanan" element={<SimpananPage />} />
-      <Route path="profile" element={<ProfilePage />} />
-      <Route path="*" element={<Navigate to="dashboard" replace />} />
-    </Routes>
+        {/* Sub-menu Absensi */}
+        <Route path="absensi" element={<Navigate to="/user/absensi/kehadiran" replace />} />
+        <Route path="absensi/kehadiran" element={<AbsensiPage />} />
+        <Route path="absensi/cuti" element={<CutiPage />} />
+
+        {/* Fitur Lainnya */}
+        <Route path="upload-surat" element={<UploadSuratPage />} />
+        <Route path="pemetaan" element={<PemetaanPage />} />
+        <Route path="arsip" element={<ArsipSuratLaporanPage />} />
+        <Route path="notifikasi" element={<NotifikasiPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="*" element={<Navigate to="/user/dashboard" replace />} />
+      </Routes>
+    </Suspense>
   );
 };

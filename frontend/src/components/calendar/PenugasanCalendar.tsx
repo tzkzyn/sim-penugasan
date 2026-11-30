@@ -2,6 +2,8 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { UNIT_COLORS } from '@/data/dummyData';
 import type { LokasiPenugasanPegawai } from '@/types';
+import { getJenisDinas } from '@/utils/penugasanHelpers';
+import { parseLocalDate } from '@/utils/formatter';
 import { ChevronLeft, ChevronRight, MapPin, FileText, Info, X, Users, Tag } from 'lucide-react';
 
 const NAMA_BULAN = [
@@ -10,15 +12,6 @@ const NAMA_BULAN = [
 ];
 
 const NAMA_HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-
-// Simulated "jenis dinas" for each surat tugas based on location
-const getJenisDinas = (lokasi: string): string => {
-  if (lokasi.includes('Cimahi') || lokasi.includes('Bandung')) return 'Luar';
-  if (lokasi.includes('Bogor')) return 'Dalam';
-  if (lokasi.includes('Depok')) return 'Daring';
-  if (lokasi.includes('Jakarta') || lokasi.includes('Sukabumi')) return 'Izin';
-  return 'Luar';
-};
 
 const JENIS_DINAS_COLORS: Record<string, { bg: string; text: string; border: string; dot: string }> = {
   Luar: { bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-300', dot: '#3b82f6' },
@@ -62,10 +55,14 @@ const getMondayBasedDay = (year: number, month: number, day: number) => {
   return d === 0 ? 6 : d - 1; // Convert Sunday=0 to 6, Monday=1 to 0, etc.
 };
 
-// Helper: check if a date falls within a range
+// Helper: check if a date falls within a range using local calendar dates
 const isDateInRange = (dateStr: string, startStr: string, endStr: string): boolean => {
-  const d = new Date(dateStr).getTime();
-  return d >= new Date(startStr).getTime() && d <= new Date(endStr).getTime();
+  const d = parseLocalDate(dateStr);
+  const s = parseLocalDate(startStr);
+  const e = parseLocalDate(endStr || startStr);
+  if (!d || !s || !e) return false;
+  const targetMs = d.getTime();
+  return targetMs >= s.getTime() && targetMs <= e.getTime();
 };
 
 // Detail Modal

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
+import { PrismaService } from '../../prisma.service';
 import { TugasController } from './tugas.controller';
 import { TugasService } from './tugas.service';
-import { PrismaService } from '../../prisma.service';
 
 @Module({
   controllers: [TugasController],

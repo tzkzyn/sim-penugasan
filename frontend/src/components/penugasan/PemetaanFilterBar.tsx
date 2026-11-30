@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, Filter, Users, User, Globe, ChevronDown, X } from 'lucide-react';
 import { UNIT_COLORS } from '@/data/dummyData';
+import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
 import type { FilterMode } from '@/hooks/usePemetaanFilter';
 import type { LokasiPenugasanPegawai, Pegawai } from '@/types';
 
@@ -263,7 +264,7 @@ export const PemetaanFilterBar = ({
                             }`}
                         >
                           <div className="flex items-center gap-2.5">
-                            <img src={peg.fotoAvatar} alt={peg.nama} className="w-7 h-7 rounded-full object-cover bg-slate-100 border border-slate-200" />
+                            <PegawaiAvatar nama={peg.nama} src={peg.fotoAvatar} className="w-7 h-7 border border-slate-200" textClassName="text-[10px]" />
                             <div className="flex flex-col">
                               <span className={`text-xs ${isSelected ? 'font-bold text-blue-700' : 'font-semibold text-slate-700'}`}>{peg.nama}</span>
                               <div className="flex items-center gap-1.5 mt-0.5">

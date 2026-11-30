@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import {
   CheckCircle2,
   FilePlus2,
@@ -12,103 +12,39 @@ import {
   UserCheck
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { usePengajuanCuti } from '@/hooks/usePengajuanCuti';
+import {
+  formatDate as formatTanggal,
+  formatShortDate,
+  toIsoDateString as tanggalHariIni,
+} from '@/utils/formatter';
+import type { JenisPengajuanCuti, PengajuanCuti } from '@/types';
 
-type JenisPengajuan = 'CUTI' | 'IZIN' | 'SAKIT' | 'DINAS_LUAR';
-
-interface PengajuanCuti {
-  id: string | number;
-  nama: string;
-  nip: string;
-  unitKerja: string;
-  jabatan?: string;
-  jenis: JenisPengajuan;
-  mulai: string;
-  selesai: string;
-  alasan: string;
-  dokumenLampiran?: string;
-  status: 'MENUNGGU' | 'DISETUJUI' | 'DITOLAK';
-  tanggalPengajuan: string;
-  disetujuiOleh?: string;
-  disetujuiPada?: string;
-  catatanPenolakan?: string;
-}
-
-const formatTanggal = (tanggal: string) => {
-  try {
-    return new Intl.DateTimeFormat('id-ID', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date(`${tanggal}T00:00:00`));
-  } catch {
-    return tanggal;
-  }
-};
-
-const tanggalHariIni = () => {
-  const sekarang = new Date();
-  const tahun = sekarang.getFullYear();
-  const bulan = String(sekarang.getMonth() + 1).padStart(2, '0');
-  const tanggal = String(sekarang.getDate()).padStart(2, '0');
-  return `${tahun}-${bulan}-${tanggal}`;
-};
+type JenisPengajuan = JenisPengajuanCuti;
 
 export const CutiPage = () => {
   const { user } = useAuth();
+  const { cutiList: pengajuan, createCuti } = usePengajuanCuti();
   const [jenis, setJenis] = useState<JenisPengajuan>('CUTI');
   const [tanggalMulai, setTanggalMulai] = useState('');
   const [tanggalSelesai, setTanggalSelesai] = useState('');
   const [alasan, setAlasan] = useState('');
   const [lampiranNama, setLampiranNama] = useState<string>('');
-  const [pengajuan, setPengajuan] = useState<PengajuanCuti[]>(() => {
-    try {
-      const saved = localStorage.getItem('sim_pengajuan_cuti');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          return parsed.filter(
-            (p: any) => p.id !== 101 && !p.alasan?.includes('Keperluan Keluarga')
-          );
-        }
-      }
-      return [];
-    } catch {
-      return [];
-    }
-  });
 
   const [pesan, setPesan] = useState('');
   const [errorPesan, setErrorPesan] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const hariIni = tanggalHariIni();
 
-  // Real-time synchronization dengan data pengajuan
-  const syncFromStorage = () => {
-    try {
-      const saved = localStorage.getItem('sim_pengajuan_cuti');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) {
-          const valid = parsed.filter(
-            (p: any) => p.id !== 101 && !p.alasan?.includes('Keperluan Keluarga')
-          );
-          setPengajuan(valid);
-        }
-      }
-    } catch {
-      // ignore
-    }
-  };
-
-  useEffect(() => {
-    syncFromStorage();
-    const handleStorage = () => syncFromStorage();
-    window.addEventListener('storage', handleStorage);
-    const interval = setInterval(syncFromStorage, 2500);
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      clearInterval(interval);
-    };
-  }, []);
+  const myPengajuan = useMemo(() => {
+    if (!user) return [];
+    const currentNip = (user.nip || '').trim();
+    const currentNama = (user.nama || '').trim().toLowerCase();
+    return pengajuan.filter((item) => {
+      if (currentNip && currentNip !== '-' && item.nip.trim() === currentNip) return true;
+      return Boolean(currentNama && item.nama.trim().toLowerCase() === currentNama);
+    });
+  }, [pengajuan, user]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -117,8 +53,9 @@ export const CutiPage = () => {
     }
   };
 
-  const kirimPengajuan = (event: React.FormEvent<HTMLFormElement>) => {
+  const kirimPengajuan = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
     setPesan('');
     setErrorPesan('');
 
@@ -135,11 +72,7 @@ export const CutiPage = () => {
       return;
     }
 
-    const tglSekarang = new Date().toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+    const tglSekarang = formatShortDate(hariIni);
 
     const itemBaru: PengajuanCuti = {
       id: `cuti-${Date.now()}`,
@@ -156,21 +89,25 @@ export const CutiPage = () => {
       tanggalPengajuan: tglSekarang,
     };
 
-    const updated = [itemBaru, ...pengajuan];
-    setPengajuan(updated);
-
-    try {
-      localStorage.setItem('sim_pengajuan_cuti', JSON.stringify(updated));
-      window.dispatchEvent(new Event('storage'));
-    } catch {
-      // ignore
+    setIsSubmitting(true);
+    const res = await createCuti(itemBaru);
+    setIsSubmitting(false);
+    if (!res.success) {
+      setErrorPesan(res.message || 'Gagal mengirim permohonan ke server.');
+      return;
     }
 
     setTanggalMulai('');
     setTanggalSelesai('');
     setAlasan('');
     setLampiranNama('');
-    setPesan(`Permohonan ${jenis === 'CUTI' ? 'Cuti' : 'Izin'} berhasil dikirim ke atasan. Mohon menunggu proses ACC verifikasi.`);
+    const jenisLabel =
+      jenis === 'CUTI'
+        ? 'Cuti'
+        : jenis === 'DINAS_LUAR'
+          ? 'Izin Dinas Luar'
+          : 'Izin';
+    setPesan(`Permohonan ${jenisLabel} berhasil dikirim ke atasan. Mohon menunggu proses ACC verifikasi.`);
   };
 
   return (
@@ -289,9 +226,10 @@ export const CutiPage = () => {
 
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700 transition cursor-pointer"
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
             >
-              <Send className="h-4 w-4" /> Kirim Permohonan ke Atasan
+              <Send className="h-4 w-4" /> {isSubmitting ? 'Mengirim...' : 'Kirim Permohonan ke Atasan'}
             </button>
           </form>
         </section>
@@ -307,7 +245,7 @@ export const CutiPage = () => {
             </div>
 
             <div className="mt-5 space-y-3 max-h-[500px] overflow-y-auto pr-1">
-              {pengajuan.map((item) => (
+              {myPengajuan.map((item) => (
                 <div
                   key={item.id}
                   className={`rounded-xl border p-4 space-y-2.5 transition-all ${
@@ -324,6 +262,8 @@ export const CutiPage = () => {
                         ? 'Cuti Tahunan'
                         : item.jenis === 'SAKIT'
                         ? 'Izin Sakit'
+                        : item.jenis === 'DINAS_LUAR'
+                        ? 'Izin Dinas Luar'
                         : 'Izin Tidak Masuk'}
                     </span>
                     <span
@@ -378,7 +318,7 @@ export const CutiPage = () => {
                 </div>
               ))}
 
-              {pengajuan.length === 0 && (
+              {myPengajuan.length === 0 && (
                 <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-400 space-y-1">
                   <Calendar className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   <p className="font-semibold text-slate-600">Belum ada riwayat permohonan</p>

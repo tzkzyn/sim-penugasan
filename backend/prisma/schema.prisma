@@ -3,177 +3,92 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
 }
 
-model Departemen {
-  id    Int    @id @default(autoincrement())
-  name  String @db.VarChar(100)
+model Pegawai {
+  id              String   @id @db.VarChar(40)
+  nama            String   @db.VarChar(120)
+  nip             String   @unique @db.VarChar(25)
+  unitKerja       String   @map("unit_kerja") @db.VarChar(20)
+  jabatan         String   @db.VarChar(120)
+  pangkatGolongan String?  @map("pangkat_golongan") @db.VarChar(50)
+  telepon         String?  @db.VarChar(20)
+  email           String?  @db.VarChar(100)
+  fotoAvatar      String?  @map("foto_avatar") @db.Text
+  username        String?  @db.VarChar(50)
+  password        String   @default("password123") @db.VarChar(180)
+  role            String   @default("USER") @db.VarChar(20)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  users   User[]
-  dokumen Dokumen[]
-
-  @@map("departemen")
+  @@map("pegawai")
 }
-
-model Role {
-  id    Int    @id @default(autoincrement())
-  name  String @db.VarChar(100)
-
-  users              User[]
-  featureActivations FeatureActivation[]
-
-  @@map("role")
-}
-
-model Fitur {
-  id    Int    @id @default(autoincrement())
-  name  String @db.VarChar(100)
-
-  featureActivations FeatureActivation[]
-
-  @@map("fitur")
-}
-
-model FeatureActivation {
-  id       Int @id @default(autoincrement())
-  role_id  Int
-  fitur_id Int
-
-  role  Role  @relation(fields: [role_id], references: [id])
-  fitur Fitur @relation(fields: [fitur_id], references: [id])
-
-  @@map("feature_activation")
-}
-
-model User {
-  id            Int    @id @default(autoincrement())
-  nama          String @db.VarChar(100)
-  email         String @unique @db.VarChar(100)
-  password      String @db.VarChar(255)
-  departemen_id Int
-  role_id       Int
-
-  departemen       Departemen         @relation(fields: [departemen_id], references: [id])
-  role             Role               @relation(fields: [role_id], references: [id])
-  dokumen          Dokumen[]
-  dokumenPengajuan DokumenPengajuan[]
-
-  // Relasi baru ke SIM Penugasan
-  suratDiajukan     SuratTugas[]        @relation("PengajuTugas")
-  suratDitugaskan   SuratTugasPegawai[]
-  absensi           Absensi[]
-
-  @@map("users")
-}
-
-model JenisDokumen {
-  id    Int    @id @default(autoincrement())
-  name  String @db.VarChar(100)
-
-  dokumen Dokumen[]
-
-  @@map("jenis_dokumen")
-}
-
-model StatusDokumen {
-  id    Int    @id @default(autoincrement())
-  name  String @db.VarChar(100)
-
-  dokumenPengajuan DokumenPengajuan[]
-
-  @@map("status_dokumen")
-}
-
-model Pengajuan {
-  id    Int    @id @default(autoincrement())
-  name  String @db.VarChar(100)
-
-  dokumenPengajuan DokumenPengajuan[]
-
-  @@map("pengajuan")
-}
-
-model Dokumen {
-  id               Int    @id @default(autoincrement())
-  name             String @db.VarChar(150)
-  user_id          Int
-  departemen_id    Int
-  jenis_dokumen_id Int
-
-  user             User               @relation(fields: [user_id], references: [id])
-  departemen       Departemen         @relation(fields: [departemen_id], references: [id])
-  jenis_dokumen    JenisDokumen       @relation(fields: [jenis_dokumen_id], references: [id])
-  dokumenPengajuan DokumenPengajuan[]
-
-  @@map("dokumen")
-}
-
-model DokumenPengajuan {
-  id                Int      @id @default(autoincrement())
-  dokumen_id        Int
-  user_id           Int
-  pengajuan_id      Int
-  status_dokumen_id Int
-  tgl               DateTime
-
-  dokumen        Dokumen       @relation(fields: [dokumen_id], references: [id])
-  user           User          @relation(fields: [user_id], references: [id])
-  pengajuan      Pengajuan     @relation(fields: [pengajuan_id], references: [id])
-  status_dokumen StatusDokumen @relation(fields: [status_dokumen_id], references: [id])
-
-  @@map("dokumen_pengajuan")
-}
-
-// ----------------------------------------------------------------------
-// MODEL TAMBAHAN SIM PENUGASAN (SURAT TUGAS & ABSENSI)
-// ----------------------------------------------------------------------
 
 model SuratTugas {
-  id              String   @id @default(uuid())
-  nomorSurat      String   @db.VarChar(100)
-  perihal         String   @db.VarChar(255)
-  pengaju_id      Int
-  unitKerja       String   @db.VarChar(50)
-  tanggalMulai    String   @db.VarChar(20)
-  tanggalSelesai  String   @db.VarChar(20)
-  lokasiPenugasan String   @db.VarChar(255)
-  koordinatLat    Float?
-  koordinatLng    Float?
-  deskripsi       String?  @db.Text
-  status          String   @db.VarChar(50) // DRAFT, VERIFIKASI_SUBBAGIAN, PERSETUJUAN_PIMPINAN, SURAT_TERBIT, DITOLAK
-  fileDraftUrl    String?  @db.VarChar(255)
-  fileFixUrl      String?  @db.VarChar(255)
-
-  pengaju           User                @relation("PengajuTugas", fields: [pengaju_id], references: [id])
-  pegawaiDitugaskan SuratTugasPegawai[]
+  id              String   @id @db.VarChar(40)
+  nomorSurat      String   @map("nomor_surat") @db.VarChar(80)
+  perihal         String   @db.VarChar(200)
+  unitKerja       String   @map("unit_kerja") @db.VarChar(20)
+  tanggalMulai    String   @map("tanggal_mulai") @db.VarChar(15)
+  tanggalSelesai  String   @map("tanggal_selesai") @db.VarChar(15)
+  lokasiPenugasan String   @map("lokasi_penugasan") @db.VarChar(200)
+  status          String   @default("DRAFT") @db.VarChar(30)
+  payload         Json
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   @@map("surat_tugas")
 }
 
-model SuratTugasPegawai {
-  id             String     @id @default(uuid())
-  surat_tugas_id String
-  user_id        Int
+model TemplateSurat {
+  id               String   @id @db.VarChar(40)
+  namaTemplate     String   @map("nama_template") @db.VarChar(150)
+  kategoriTemplate String   @default("INDIVIDU") @map("kategori_template") @db.VarChar(30)
+  aktif            Boolean  @default(true)
+  payload          Json
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  suratTugas     SuratTugas @relation(fields: [surat_tugas_id], references: [id], onDelete: Cascade)
-  user           User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
-
-  @@map("surat_tugas_pegawai")
+  @@map("template_surat")
 }
 
-model Absensi {
-  id                   String  @id @default(uuid())
-  user_id              Int
-  tanggal              String  @db.VarChar(20) // YYYY-MM-DD
-  jamMasuk             String  @db.VarChar(10) // HH:mm
-  lokasiPresensiMasuk  String  @db.VarChar(255)
-  jamKeluar            String? @db.VarChar(10)
-  lokasiPresensiKeluar String? @db.VarChar(255)
-  status               String  @db.VarChar(50) // HADIR, IZIN, SAKIT, ALFA, TERLAMBAT
-  keterangan           String? @db.Text
+model PengajuanCuti {
+  id        String   @id @db.VarChar(40)
+  nip       String   @db.VarChar(25)
+  nama      String   @db.VarChar(120)
+  unitKerja String   @map("unit_kerja") @db.VarChar(20)
+  jenis     String   @db.VarChar(20)
+  mulai     String   @db.VarChar(15)
+  selesai   String   @db.VarChar(15)
+  status    String   @default("MENUNGGU") @db.VarChar(20)
+  payload   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  @@map("pengajuan_cuti")
+}
 
-  @@map("absensi")
+model Pokja {
+  id        String   @id @db.VarChar(40)
+  kode      String   @unique @db.VarChar(20)
+  nama      String   @db.VarChar(120)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("pokja")
+}
+
+model Notifikasi {
+  id          String   @id @db.VarChar(40)
+  targetRole  String   @map("target_role") @db.VarChar(20)
+  title       String   @db.VarChar(150)
+  description String   @db.Text
+  timeLabel   String   @map("time_label") @db.VarChar(40)
+  unread      Boolean  @default(true)
+  category    String   @default("SISTEM") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("notifikasi")
 }

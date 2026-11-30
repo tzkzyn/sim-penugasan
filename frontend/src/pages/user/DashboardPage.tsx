@@ -1,12 +1,15 @@
 import { useState, useMemo } from 'react';
-import { formatDate } from '@/utils/formatter';
+import { formatDate, formatLokasiDisplay, toIsoDateString } from '@/utils/formatter';
 import { useAuth } from '@/hooks/useAuth';
 import { usePenugasan } from '@/context/PenugasanContext';
-import { CalendarWidget } from '@/components/ui/CalendarWidget';
+import { usePresensiStorage } from '@/hooks/usePresensiStorage';
+import { KalenderRekapDinasModal } from '@/components/ui/KalenderRekapDinasModal';
 import { PenugasanMap } from '@/components/map/PenugasanMap';
+import { getPegawaiDinasStats } from '@/utils/penugasanHelpers';
+import { format } from 'date-fns';
+import { id } from 'date-fns/locale';
 import {
   dummyPresensiPegawaiLain,
-  dummyPresensiPribadi,
   UNIT_COLORS,
 } from '@/data/dummyData';
 import type { AjuanSuratTugas, LokasiPenugasanPegawai } from '@/types';
@@ -20,18 +23,25 @@ import {
   UserCheck,
   Building,
   X,
-  FileCheck,
   CheckCircle2,
+  BarChart3,
+  CalendarDays,
+  UploadCloud,
+  Archive,
+  ArrowRight,
 } from 'lucide-react';
+import { DashboardAjuanDetailModal } from '@/components/ui/DashboardAjuanDetailModal';
+import { DashboardDataStatusBar } from '@/components/ui/DashboardDataStatusBar';
 
 export const DashboardPage = () => {
   const { user } = useAuth();
-  const { tasks } = usePenugasan();
-  const todayFormatted = formatDate(new Date().toISOString());
+  const { myTasks: tasks } = usePenugasan();
+  const { riwayatPresensi } = usePresensiStorage(user);
+  const todayFormatted = formatDate(toIsoDateString());
 
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedAjuan, setSelectedAjuan] = useState<AjuanSuratTugas | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isKalenderRekapOpen, setIsKalenderRekapOpen] = useState(false);
   const ajuanMapLocations: LokasiPenugasanPegawai[] = tasks.map((item) => ({
     id: `ajuan-${item.id}`,
     suratTugasId: item.id,
@@ -48,13 +58,33 @@ export const DashboardPage = () => {
     status: item.status === 'SURAT_TERBIT' ? 'AKTIF' : item.status === 'DITOLAK' ? 'SELESAI' : 'MENDATANG',
     markerType: 'approvedAjuan',
   }));
-  const activeLocations = ajuanMapLocations.filter((l) => l.status === 'AKTIF');
-  const recentAjuan = tasks.filter((item) => {
-    if (!selectedDate) return true;
-    const itemDate = new Date(item.tanggalMulai);
-    return itemDate.toDateString() === selectedDate.toDateString();
-  }).slice(0, 8);
-  const recentPresensi = dummyPresensiPegawaiLain.slice(0, 8);
+  const recentAjuan = tasks.slice(0, 8);
+
+  const persentaseKehadiranReal = useMemo(() => {
+    const myAttendanceList = user?.nip
+      ? riwayatPresensi.filter((r) => r.nip === user.nip)
+      : riwayatPresensi;
+    const hadir = myAttendanceList.filter((r) => r.status === 'HADIR').length;
+    const terlambat = myAttendanceList.filter((r) => r.status === 'TERLAMBAT').length;
+    const izinSakit = myAttendanceList.filter(
+      (r) => r.status === 'IZIN' || r.status === 'SAKIT',
+    ).length;
+    const alfa = myAttendanceList.filter((r) => r.status === 'ALFA').length;
+    const totalHari = hadir + terlambat + izinSakit + alfa;
+    return totalHari > 0 ? Math.round(((hadir + terlambat) / totalHari) * 100) : 0;
+  }, [riwayatPresensi, user]);
+
+  const recentPresensi = useMemo(() => {
+    const combined = [...riwayatPresensi, ...dummyPresensiPegawaiLain];
+    const seen = new Set<string>();
+    return combined
+      .filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      })
+      .slice(0, 8);
+  }, [riwayatPresensi]);
 
   const draftApprovalCount = useMemo(() => {
     return tasks.filter(
@@ -62,338 +92,465 @@ export const DashboardPage = () => {
     ).length;
   }, [tasks]);
 
+  const taskProgress = useMemo(() => {
+    const total = tasks.length;
+    const selesai = tasks.filter((t) => Boolean(t.fileLaporanUrl || t.fileLaporanNama || t.tanggalLaporan)).length;
+    const terbit = tasks.filter((t) => t.status === 'SURAT_TERBIT').length;
+    const ditolak = tasks.filter((t) => t.status === 'DITOLAK').length;
+    const persentaseSelesai = total > 0 ? Math.round((selesai / total) * 100) : 0;
+    return { total, selesai, terbit, ditolak, persentaseSelesai };
+  }, [tasks]);
 
-  const formatLokasiDisplay = (lokasi: string) => {
-    const cleaned = lokasi.trim();
-    if (!cleaned) return '';
-    if (cleaned.toLowerCase().includes('jawa barat')) return cleaned;
-    if (
-      cleaned.toLowerCase().includes('kota ') ||
-      cleaned.toLowerCase().includes('kabupaten ') ||
-      cleaned.toLowerCase().includes('kecamatan ')
-    ) {
-      return `${cleaned}, Jawa Barat`;
-    }
-    return cleaned;
-  };
+  const belumLaporanTasks = useMemo(
+    () =>
+      tasks.filter(
+        (t) =>
+          t.status === 'SURAT_TERBIT' &&
+          !t.fileLaporanUrl &&
+          !t.fileLaporanNama &&
+          !t.tanggalLaporan,
+      ),
+    [tasks],
+  );
+
+  const myDinasStats = useMemo(() => {
+    if (!user) return { totalDinas: 0, dinasMingguIni: 0, dinasBulanIni: 0 };
+    return getPegawaiDinasStats(user, tasks);
+  }, [user, tasks]);
+
+  const currentMonthLabel = useMemo(() => {
+    return format(new Date(), 'MMMM yyyy', { locale: id });
+  }, []);
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-2 sm:p-4 space-y-6 max-w-7xl mx-auto">
       {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-7 rounded-3xl shadow-xl relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6 border border-slate-800">
-        <div className="space-y-2 z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-500/20 text-blue-300 rounded-full text-xs font-semibold backdrop-blur-md border border-blue-400/30">
+      <div className="bg-white border border-slate-200/80 text-slate-800 p-7 rounded-2xl shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#ECF2FF] text-[#5D87FF] rounded-full text-xs font-semibold border border-[#5D87FF]/20">
             <Building className="w-3.5 h-3.5" />
             <span>{user?.unitKerja} • {user?.role}</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Selamat Datang, <span className="text-blue-400">{user?.nama}</span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+            Selamat Datang, <span className="text-[#5D87FF]">{user?.nama}</span>
           </h2>
-          <p className="text-slate-300 text-sm max-w-xl">
+          <p className="text-slate-500 text-sm max-w-xl">
             Sistem Informasi Manajemen Penugasan, Presensi Pegawai, & Visualisasi Pemetaan Lokasi Terpadu.
           </p>
         </div>
 
-        <div className="z-10 bg-white/10 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/15 text-right font-mono text-xs sm:text-sm">
-          <span className="text-slate-400 block text-[11px] font-sans">Hari ini:</span>
-          <span className="font-bold text-white text-base">{todayFormatted}</span>
+        <div className="bg-slate-50/80 px-5 py-3 rounded-2xl border border-slate-200/80 text-right font-mono text-xs sm:text-sm shrink-0">
+          <span className="text-slate-500 block text-[11px] font-sans">Hari ini:</span>
+          <span className="font-bold text-slate-800 text-base">{todayFormatted}</span>
         </div>
-
-        {/* Decorative Circles */}
-        <div className="absolute -right-10 -bottom-10 w-48 h-48 bg-blue-500/10 rounded-full blur-2xl" />
-        <div className="absolute right-40 top-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-xl" />
       </div>
 
-      {/* Executive Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Penugasan Aktif</span>
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+      <DashboardDataStatusBar />
+
+      {/* Pintasan Menu Utama (Ramah Pengguna, Langsung Klik dari Dashboard) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <Link
+          to="/user/tugas/pengajuan"
+          className="group bg-white p-5 rounded-2xl border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:border-[#5D87FF] hover:shadow-md transition-all flex flex-col justify-between gap-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </div>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#5D87FF] group-hover:translate-x-0.5 transition-transform">
+              Buka <ArrowRight className="w-3.5 h-3.5" />
+            </span>
           </div>
-          <div className="mt-4">
-            <span className="text-3xl font-black text-slate-800">{activeLocations.length}</span>
-            <span className="text-xs text-slate-500 block mt-0.5">Pegawai On-Site di Lapangan</span>
+          <div>
+            <p className="text-base font-bold text-slate-900">Surat Tugas Saya</p>
+            <p className="text-xs text-slate-500 mt-0.5">Lihat &amp; cetak surat perintah tugas</p>
+            <p className="text-sm font-bold text-[#5D87FF] mt-2">{taskProgress.terbit} Surat Terbit</p>
           </div>
-        </div>
+        </Link>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-300 transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Presensi Hari Ini</span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+        <Link
+          to="/user/upload-surat"
+          className="group bg-white p-5 rounded-2xl border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:border-emerald-500 hover:shadow-md transition-all flex flex-col justify-between gap-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <UploadCloud className="w-5 h-5" />
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 group-hover:translate-x-0.5 transition-transform">
+              Buka <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </div>
+          <div>
+            <p className="text-base font-bold text-slate-900">Upload Laporan</p>
+            <p className="text-xs text-slate-500 mt-0.5">Kirim laporan hasil tugas Anda</p>
+            <p className="text-sm font-bold text-emerald-600 mt-2">
+              {taskProgress.selesai} / {taskProgress.total} Dilaporkan
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          to="/user/arsip"
+          className="group bg-white p-5 rounded-2xl border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:border-amber-500 hover:shadow-md transition-all flex flex-col justify-between gap-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <Archive className="w-5 h-5" />
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 group-hover:translate-x-0.5 transition-transform">
+              Buka <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </div>
+          <div>
+            <p className="text-base font-bold text-slate-900">Arsip Surat &amp; Laporan</p>
+            <p className="text-xs text-slate-500 mt-0.5">Lihat &amp; unduh dokumen Anda</p>
+            <p className="text-sm font-bold text-amber-600 mt-2">{taskProgress.total} Arsip Tersedia</p>
+          </div>
+        </Link>
+
+        <Link
+          to="/user/absensi/kehadiran"
+          className="group bg-white p-5 rounded-2xl border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:border-rose-500 hover:shadow-md transition-all flex flex-col justify-between gap-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
               <CalendarCheck className="w-5 h-5" />
             </div>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 group-hover:translate-x-0.5 transition-transform">
+              Buka <ArrowRight className="w-3.5 h-3.5" />
+            </span>
           </div>
-          <div className="mt-4">
-            <span className="text-3xl font-black text-emerald-700">{dummyPresensiPribadi.persentaseKehadiran}%</span>
-            <span className="text-xs text-emerald-600 font-semibold block mt-0.5">Tingkat Kehadiran Instansi</span>
+          <div>
+            <p className="text-base font-bold text-slate-900">Absensi &amp; Izin / Cuti</p>
+            <p className="text-xs text-slate-500 mt-0.5">Catat kehadiran atau ajukan izin</p>
+            <p className="text-sm font-bold text-rose-600 mt-2">
+              {persentaseKehadiranReal}% Kehadiran
+            </p>
           </div>
-        </div>
+        </Link>
+      </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-amber-300 transition-all flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Draft Butuh Approval</span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-              <Clock className="w-5 h-5" />
+      {/* Pengingat Tugas Belum Dilaporkan */}
+      {belumLaporanTasks.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-5 py-4">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <UploadCloud className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-amber-900">
+                Ada {belumLaporanTasks.length} surat tugas yang belum diunggah laporannya
+              </p>
+              <p className="text-xs text-amber-800/80 mt-0.5">
+                {belumLaporanTasks.length === 1
+                  ? `Tugas "${belumLaporanTasks[0].perihal}" (${belumLaporanTasks[0].nomorSurat}) menunggu laporan hasil Anda.`
+                  : 'Segera unggah laporan hasil pelaksanaan tugas setelah kegiatan selesai.'}
+              </p>
             </div>
           </div>
-          <div className="mt-4">
-            <span className="text-3xl font-black text-amber-800">{draftApprovalCount}</span>
-            <span className="text-xs text-slate-500 block mt-0.5">Ajuan Tahap Verifikasi</span>
+          <Link
+            to={
+              belumLaporanTasks.length === 1
+                ? `/user/upload-surat?id=${encodeURIComponent(belumLaporanTasks[0].id)}`
+                : '/user/upload-surat'
+            }
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition shrink-0"
+          >
+            Upload Laporan <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
+      {/* Progres & Capaian Tugas Saya */}
+      <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-slate-800">Progres Tugas Saya</h3>
+            <p className="text-xs text-slate-500">
+              Ringkasan tugas yang sudah dikerjakan (dilaporkan) dari total {taskProgress.total} penugasan Anda
+            </p>
           </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+              taskProgress.selesai === 0
+                ? 'bg-rose-50 text-rose-600'
+                : 'bg-[#ECF2FF] text-[#5D87FF]'
+            }`}
+          >
+            {taskProgress.persentaseSelesai}% Selesai
+          </span>
+        </div>
+
+        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              taskProgress.selesai === 0 ? 'bg-rose-500' : 'bg-[#5D87FF]'
+            }`}
+            style={{ width: `${taskProgress.persentaseSelesai}%` }}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-1">
+          <div className="rounded-xl bg-slate-50/80 border border-slate-200/60 px-4 py-3">
+            <p className="text-[11px] font-medium text-slate-500">Total Tugas</p>
+            <p className="text-lg font-bold text-slate-900 mt-0.5">{taskProgress.total}</p>
+          </div>
+          <div
+            className={`rounded-xl border px-4 py-3 ${
+              taskProgress.selesai === 0
+                ? 'bg-rose-50/70 border-rose-200/70'
+                : 'bg-emerald-50/60 border-emerald-200/60'
+            }`}
+          >
+            <p
+              className={`text-[11px] font-medium ${
+                taskProgress.selesai === 0 ? 'text-rose-600' : 'text-emerald-700'
+              }`}
+            >
+              Sudah Dikerjakan
+            </p>
+            <p
+              className={`text-lg font-bold mt-0.5 ${
+                taskProgress.selesai === 0 ? 'text-rose-600' : 'text-emerald-700'
+              }`}
+            >
+              {taskProgress.selesai}
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#ECF2FF]/70 border border-[#5D87FF]/20 px-4 py-3">
+            <p className="text-[11px] font-medium text-[#5D87FF]">Surat Terbit</p>
+            <p className="text-lg font-bold text-[#5D87FF] mt-0.5">{taskProgress.terbit}</p>
+          </div>
+          <div className="rounded-xl bg-amber-50/60 border border-amber-200/60 px-4 py-3">
+            <p className="text-[11px] font-medium text-amber-700">Dalam Proses</p>
+            <p className="text-lg font-bold text-amber-700 mt-0.5">{draftApprovalCount}</p>
+          </div>
+          <Link
+            to="/user/arsip?tab=belum-laporan"
+            className="col-span-2 sm:col-span-1 rounded-xl bg-rose-50/70 border border-rose-200/70 px-4 py-3 hover:border-rose-400 transition-colors block"
+          >
+            <p className="text-[11px] font-medium text-rose-700">Laporan Belum Selesai</p>
+            <p className="text-lg font-bold text-rose-700 mt-0.5">{belumLaporanTasks.length}</p>
+          </Link>
         </div>
       </div>
 
-      {/* Map Widget Section */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
+      {/* Rekapan Frekuensi Dinas Akun Anda (Ringkas) */}
+      <div className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center font-bold shrink-0">
+            <BarChart3 className="w-5 h-5" />
+          </div>
           <div>
-            <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
-              <MapPin className="w-5 h-5 text-blue-600" />
-              Visualisasi Pemetaan Lokasi Penugasan Pegawai
+            <h3 className="text-sm sm:text-base font-bold text-slate-800">
+              Rekapan Frekuensi Dinas Anda
             </h3>
-            <p className="text-xs text-slate-500">Peta sebaran penugasan pegawai dari unit yang berbeda-beda secara realtime.</p>
+            <p className="text-xs text-slate-500">
+              Total <strong className="text-slate-800">{myDinasStats.totalDinas}x</strong> · Minggu Ini <strong className="text-emerald-600">{myDinasStats.dinasMingguIni}x</strong> · Bulan {currentMonthLabel} <strong className="text-amber-600">{myDinasStats.dinasBulanIni}x</strong>
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsKalenderRekapOpen(true)}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#5D87FF] hover:bg-[#4A75F2] text-white text-xs font-semibold rounded-xl shadow-xs transition-all cursor-pointer shrink-0"
+        >
+          <CalendarDays className="w-4 h-4" />
+          <span>Buka Kalender Khusus Rekapan</span>
+        </button>
+      </div>
+
+      {/* Ajuan Surat Tugas Terbaru (Full-width) */}
+      <div className="bg-white rounded-2xl border border-slate-200/70 p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] flex flex-col">
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center">
+              <FileText className="w-4 h-4" />
+            </div>
+            <h3 className="font-bold text-slate-800 text-base">
+              Proses Ajuan Surat Tugas Terbaru
+            </h3>
           </div>
           <Link
-            to="/pemetaan"
-            className="flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 transition-colors"
+            to="/user/tugas/pengajuan"
+            className="inline-flex items-center gap-1 rounded-full border border-[#5D87FF]/25 bg-[#ECF2FF] px-3 py-1 text-xs font-bold text-[#5D87FF] hover:bg-blue-100 transition-colors"
           >
-            <span>Lihat Detail</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+            Lihat Semua
           </Link>
         </div>
 
-        <PenugasanMap
-          locations={ajuanMapLocations}
-          height="h-[380px]"
-          showBoundary={false}
-          defaultCenter={[-2.5, 118]}
-          defaultZoom={5}
-          autoFitBounds={false}
-        />
+        <div className="space-y-3 flex-1 overflow-y-auto max-h-[340px] pr-1">
+          {recentAjuan.map((item) => {
+            const unitColor = UNIT_COLORS[item.unitKerja] || { bg: 'bg-slate-100', text: 'text-slate-800' };
+            const statusIsApproved = item.status === 'SURAT_TERBIT';
+            const statusIsRejected = item.status === 'DITOLAK';
+            const statusIsDraft = item.status === 'DRAFT';
+            const statusLabel = statusIsApproved
+              ? 'DiApprove'
+              : statusIsRejected
+                ? 'Ditolak'
+                : statusIsDraft
+                  ? 'Draft'
+                  : 'Diproses';
+            const statusBadgeClass = statusIsApproved
+              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+              : statusIsRejected
+                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                : statusIsDraft
+                  ? 'bg-slate-100 text-slate-600 border border-slate-200'
+                  : 'bg-amber-50 text-amber-700 border border-amber-200';
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setSelectedAjuan(item);
+                  setIsModalOpen(true);
+                }}
+                className="w-full rounded-xl border border-slate-100 bg-[#F8FAFD] p-4 text-left transition-all hover:border-[#5D87FF]/30 hover:bg-white hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-[#5D87FF]/30 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-mono text-xs font-bold text-[#5D87FF] truncate">{item.nomorSurat}</span>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${statusBadgeClass}`}>
+                    {statusIsApproved ? (
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                    ) : statusIsRejected ? (
+                      <X className="w-3 h-3 text-rose-600" />
+                    ) : statusIsDraft ? (
+                      <FileText className="w-3 h-3 text-slate-500" />
+                    ) : (
+                      <Clock className="w-3 h-3 text-amber-600" />
+                    )}
+                    {statusLabel}
+                  </span>
+                </div>
+
+                <h4 className="mt-1.5 text-sm font-bold text-slate-800 line-clamp-1">{item.perihal}</h4>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
+                  <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${unitColor.bg} ${unitColor.text}`}>
+                    {item.unitKerja}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                    <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                    <span className="line-clamp-1">{formatLokasiDisplay(item.lokasiPenugasan)}</span>
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+          {recentAjuan.length === 0 && (
+            <div className="py-12 text-center text-xs text-slate-400">
+              Belum ada proses ajuan surat tugas terbaru.
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Stacked Tables Layout: Recent Assignments & Attendance Log */}
-      <div className="space-y-6">
-        {/* Ajuan Surat Tugas Terbaru */}
-        <div className="w-full bg-white rounded-2xl border-2 border-slate-300 p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-            <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-600" />
-              Proses Ajuan Surat Tugas Terbaru
-            </h3>
-            <Link to="/tugas" className="text-sm font-semibold text-blue-600 hover:underline">
-              Lihat Semua
+      {/* Baris Bawah 2 Kolom: Peta Lokasi & Presensi Pegawai */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Map Widget Section */}
+        <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-100 shadow-[0_6px_24px_-6px_rgba(30,64,175,0.08)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-base text-slate-800 flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-[#1D4ED8]" />
+                Visualisasi Pemetaan Lokasi Penugasan
+              </h3>
+              <p className="text-xs text-slate-500">Peta sebaran penugasan pegawai secara realtime.</p>
+            </div>
+            <Link
+              to="/user/pemetaan"
+              className="flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:bg-blue-100 bg-[#EEF3FB] px-3 py-1.5 rounded-full transition-colors"
+            >
+              <span>Lihat Detail</span>
+              <ChevronRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          <div className="overflow-x-auto pb-2">
-            <div className="flex gap-4 min-w-max">
-              {recentAjuan.map((item) => {
-                const unitColor = UNIT_COLORS[item.unitKerja] || { bg: 'bg-slate-100', text: 'text-slate-800' };
-                const statusIsApproved = item.status === 'SURAT_TERBIT';
-                const statusIsRejected = item.status === 'DITOLAK';
-                const statusLabel = statusIsApproved ? 'DiApprove' : statusIsRejected ? 'Ditolak' : 'Diproses';
-                const statusBadgeClass = statusIsApproved
-                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                  : statusIsRejected
-                    ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                    : 'bg-slate-100 text-slate-700 border border-slate-300';
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedAjuan(item);
-                      setIsModalOpen(true);
-                    }}
-                    className="min-w-[760px] shrink-0 rounded-3xl border border-slate-200 bg-slate-50 p-6 shadow-sm text-left transition hover:border-blue-300 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-300"
-                  >
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="font-mono text-xs font-bold text-blue-700 whitespace-nowrap">{item.nomorSurat}</span>
-                      <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold ${statusBadgeClass}`}>
-                        {statusIsApproved ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        ) : statusIsRejected ? (
-                          <X className="w-3.5 h-3.5 text-rose-600" />
-                        ) : (
-                          <Clock className="w-3.5 h-3.5 text-slate-500" />
-                        )}
-                        {statusLabel}
-                      </span>
-                    </div>
-
-                    <div className="mt-4">
-                      <h4 className="text-base font-semibold text-slate-900 whitespace-nowrap overflow-x-auto">{item.perihal}</h4>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap gap-3 items-center">
-                      <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-bold ${unitColor.bg} ${unitColor.text}`}>
-                        {item.unitKerja}
-                      </span>
-                      <span className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 whitespace-nowrap">
-                        <MapPin className="w-4 h-4 text-rose-500 shrink-0" />
-                        {formatLokasiDisplay(item.lokasiPenugasan)}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-              {recentAjuan.length === 0 && (
-                <div className="w-full py-8 text-center text-xs text-slate-400">
-                  Belum ada proses ajuan surat tugas terbaru.
-                </div>
-              )}
-            </div>
-          </div>
+          <PenugasanMap
+            locations={ajuanMapLocations}
+            height="h-[340px]"
+            showBoundary={false}
+            defaultCenter={[-2.5, 118]}
+            defaultZoom={5}
+            autoFitBounds={false}
+          />
         </div>
 
-        {/* Presensi & Calendar Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          {/* Ringkasan Presensi Pegawai Hari Ini */}
-          <div className="lg:col-span-3 bg-white rounded-2xl border-2 border-slate-300 p-6 shadow-sm space-y-4 overflow-hidden">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-emerald-600" />
-                Ringkasan Presensi Pegawai Hari Ini
-              </h3>
-              <Link to="/absensi" className="text-sm font-semibold text-blue-600 hover:underline">
-                Lihat Detail
-              </Link>
-            </div>
-
-            <div className="overflow-x-auto pb-2">
-              <div className="flex gap-4 min-w-max">
-                {recentPresensi.map((p) => {
-                  const unitColor = UNIT_COLORS[p.unitKerja] || { bg: 'bg-slate-100', text: 'text-slate-800' };
-
-                  return (
-                    <div key={p.id} className="w-[260px] shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 shadow-sm">
-                      <div className="space-y-1">
-                        <h4 className="font-bold text-slate-900 text-sm">{p.nama}</h4>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${unitColor.bg} ${unitColor.text}`}>
-                            {p.unitKerja}
-                          </span>
-                          <span className="text-xs text-slate-400 font-mono">NIP: {p.nip}</span>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2 text-sm">
-                        <div className="rounded-lg bg-white border border-slate-200 p-2">
-                          <div className="text-[11px] font-semibold uppercase text-slate-500">Masuk</div>
-                          <div className="font-mono font-bold text-emerald-700">{p.jamMasuk}</div>
-                        </div>
-                        <div className="rounded-lg bg-white border border-slate-200 p-2">
-                          <div className="text-[11px] font-semibold uppercase text-slate-500">Keluar</div>
-                          <div className="font-mono text-slate-700">{p.jamKeluar || '-'}</div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-                {recentPresensi.length === 0 && (
-                  <div className="w-full py-8 text-center text-xs text-slate-400">
-                    Belum ada aktivitas presensi pegawai hari ini.
-                  </div>
-                )}
+        {/* Ringkasan Presensi Pegawai Hari Ini */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-100 p-6 shadow-[0_6px_24px_-6px_rgba(30,64,175,0.08)] flex flex-col">
+          <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <UserCheck className="w-4 h-4" />
               </div>
+              <h3 className="font-bold text-slate-800 text-base">
+                Presensi Pegawai Hari Ini
+              </h3>
             </div>
+            <Link
+              to="/user/absensi/kehadiran"
+              className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50/70 px-3 py-1 text-xs font-bold text-[#1D4ED8] hover:bg-blue-100 transition-colors"
+            >
+              Lihat Detail
+            </Link>
           </div>
 
-          {/* Calendar Widget */}
-          <div className="lg:col-span-1">
-            <CalendarWidget selectedDate={selectedDate} onSelectDate={setSelectedDate} />
+          <div className="space-y-3 flex-1 overflow-y-auto max-h-[340px] pr-1">
+            {recentPresensi.map((p) => {
+              const unitColor = UNIT_COLORS[p.unitKerja] || { bg: 'bg-slate-100', text: 'text-slate-800' };
+
+              return (
+                <div key={p.id} className="rounded-xl border border-slate-100 bg-[#F8FAFD] p-3.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <h4 className="font-bold text-slate-800 text-sm truncate">{p.nama}</h4>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${unitColor.bg} ${unitColor.text}`}>
+                        {p.unitKerja}
+                      </span>
+                      <span className="text-[11px] text-slate-400 font-mono">NIP: {p.nip}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0 text-xs">
+                    <div className="rounded-lg bg-white border border-slate-100 px-2.5 py-1.5 text-center">
+                      <div className="text-[10px] font-semibold uppercase text-slate-400">Masuk</div>
+                      <div className="font-mono font-bold text-emerald-600">{p.jamMasuk}</div>
+                    </div>
+                    <div className="rounded-lg bg-white border border-slate-100 px-2.5 py-1.5 text-center">
+                      <div className="text-[10px] font-semibold uppercase text-slate-400">Keluar</div>
+                      <div className="font-mono font-semibold text-slate-600">{p.jamKeluar || '-'}</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            {recentPresensi.length === 0 && (
+              <div className="py-12 text-center text-xs text-slate-400">
+                Belum ada aktivitas presensi pegawai hari ini.
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {isModalOpen && selectedAjuan && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-5 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-lg text-slate-800 flex items-center gap-2">
-                <FileCheck className="w-5 h-5 text-blue-600" />
-                Detail Ajuan Surat Tugas
-              </h3>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <DashboardAjuanDetailModal
+        ajuan={selectedAjuan}
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        formatLokasiDisplay={formatLokasiDisplay}
+      />
 
-            <div className="bg-blue-50/70 p-4 rounded-xl border border-blue-200 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-blue-700">{selectedAjuan.nomorSurat}</span>
-                <span className="text-xs text-slate-500">{selectedAjuan.unitKerja}</span>
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm">{selectedAjuan.perihal}</h4>
-              <p className="text-xs text-slate-600">{selectedAjuan.deskripsi}</p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
-                <div className="text-[11px] font-semibold uppercase text-slate-500 mb-2">Tanggal Penugasan</div>
-                <div className="text-sm font-semibold text-slate-800">{selectedAjuan.tanggalMulai} s/d {selectedAjuan.tanggalSelesai}</div>
-              </div>
-              <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
-                <div className="text-[11px] font-semibold uppercase text-slate-500 mb-2">Lokasi</div>
-                <div className="text-sm font-semibold text-slate-800">{formatLokasiDisplay(selectedAjuan.lokasiPenugasan)}</div>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
-                <div className="text-[11px] font-semibold uppercase text-slate-500 mb-3">Pegawai Ditugaskan</div>
-                <div className="space-y-2">
-                  {selectedAjuan.pegawaiDitugaskan.map((p) => (
-                    <div key={p.id} className="rounded-xl bg-white border border-slate-200 p-3 text-sm font-medium text-slate-800">
-                      {p.nama} • {p.jabatan}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
-                <div className="text-[11px] font-semibold uppercase text-slate-500 mb-3">Riwayat Workflow</div>
-                <div className="space-y-3">
-                  {selectedAjuan.workflow.map((w, idx) => (
-                    <div key={idx} className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white">
-                      {w.status === 'COMPLETED' ? (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
-                      ) : (
-                        <div className="w-5 h-5 rounded-full border-2 border-slate-300 mt-0.5 shrink-0" />
-                      )}
-                      <div className="w-full space-y-1">
-                        <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                          <span>{w.label}</span>
-                          <span className="text-slate-400 font-normal">{w.tanggal || 'Menunggu'}</span>
-                        </div>
-                        <p className="text-xs text-slate-600">Aktor: {w.actor}</p>
-                        {w.catatan && <p className="text-xs text-slate-500 bg-slate-50 p-2 rounded border border-slate-200">{w.catatan}</p>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Modal Kalender Khusus Rekapan Penugasan */}
+      <KalenderRekapDinasModal
+        isOpen={isKalenderRekapOpen}
+        onClose={() => setIsKalenderRekapOpen(false)}
+        pegawai={user}
+        tasks={tasks}
+      />
     </div>
   );
 };

@@ -11,9 +11,9 @@ export const useAuth = (): AuthContextType => {
     return {
       user: dummyPegawaiList[0],
       isAuthenticated: true,
-      login: () => ({ success: true }),
-      updateCredentials: () => ({ success: true }),
-      getDemoCredentials: () => ({ username: 'yadiyudi', password: 'password123' }),
+      login: async () => ({ success: true }),
+      updateCredentials: async () => ({ success: true }),
+      updateAvatar: async () => ({ success: true }),
       logout: () => {},
     };
   }
