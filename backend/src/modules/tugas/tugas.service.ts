@@ -367,6 +367,7 @@ export class TugasService {
     id: string,
     data: Record<string, unknown>,
     callerRole?: string,
+    viewerId?: string,
   ): Promise<SuratTugasEntity | null> {
     const existing = await this.prisma.suratTugas.findUnique({
       where: { id },
@@ -471,7 +472,9 @@ export class TugasService {
       where: { id },
       data: payloadToSave,
     });
-    return updated ? sanitizeTaskPegawaiData(updated, callerRole) : null;
+    return updated
+      ? sanitizeTaskPegawaiData(updated, callerRole, viewerId)
+      : null;
   }
 
   async delete(id: string, callerRole?: string): Promise<SuratTugasEntity> {

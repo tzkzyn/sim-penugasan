@@ -373,7 +373,7 @@ export const DashboardPage = () => {
             </h3>
           </div>
           <Link
-            to="/tugas"
+            to="/user/tugas/pengajuan"
             className="inline-flex items-center gap-1 rounded-full border border-[#5D87FF]/25 bg-[#ECF2FF] px-3 py-1 text-xs font-bold text-[#5D87FF] hover:bg-blue-100 transition-colors"
           >
             Lihat Semua
@@ -462,7 +462,7 @@ export const DashboardPage = () => {
               <p className="text-xs text-slate-500">Peta sebaran penugasan pegawai secara realtime.</p>
             </div>
             <Link
-              to="/pemetaan"
+              to="/user/pemetaan"
               className="flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:bg-blue-100 bg-[#EEF3FB] px-3 py-1.5 rounded-full transition-colors"
             >
               <span>Lihat Detail</span>
@@ -492,7 +492,7 @@ export const DashboardPage = () => {
               </h3>
             </div>
             <Link
-              to="/absensi"
+              to="/user/absensi/kehadiran"
               className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50/70 px-3 py-1 text-xs font-bold text-[#1D4ED8] hover:bg-blue-100 transition-colors"
             >
               Lihat Detail

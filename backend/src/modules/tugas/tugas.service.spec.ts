@@ -544,6 +544,36 @@ describe('TugasService', () => {
             nip: '198801012012011005',
             unitKerja: 'RBI',
             jabatan: 'Pelaksana',
+            pangkatGolongan: 'Penata / III/c',
+            email: 'rahmat@pemda.go.id',
+            telepon: '081300001111',
+            username: 'rahmat.hidayat',
+            password: 'password123',
+            role: 'USER',
+          },
+        ],
+      },
+      {
+        ...baseTask,
+        id: 'st-other-team',
+        nomorSurat: 'ST/OTHER/2026',
+        pengaju: {
+          id: 'peg-02',
+          nama: 'Admin Operasional',
+          nip: '198503122010011002',
+          unitKerja: 'RBI',
+          jabatan: 'Admin',
+          password: 'password123',
+          role: 'ADMIN',
+        },
+        pegawaiDitugaskan: [
+          {
+            id: 'peg-05',
+            nama: 'Rahmat Hidayat, S.STP.',
+            nip: '198801012012011005',
+            unitKerja: 'RBI',
+            jabatan: 'Pelaksana',
+            pangkatGolongan: 'Penata / III/c',
             email: 'rahmat@pemda.go.id',
             telepon: '081300001111',
             password: 'password123',
@@ -567,10 +597,25 @@ describe('TugasService', () => {
     expect(listForUser[0].nip).toBe('197805122002121003');
     expect(listForUser[0].email).toBe('mulyadi@pemda.go.id');
 
+    // Rekan satu tim (Opsi B): NIP dan pangkatGolongan tampil untuk cetak SPT resmi,
+    // sedangkan kredensial & kontak pribadi tetap terhapus.
     expect(listForUser[1].password).toBeUndefined();
-    expect(listForUser[1].nip).toBe('-');
+    expect(listForUser[1].nip).toBe('198801012012011005');
+    expect(listForUser[1].pangkatGolongan).toBe('Penata / III/c');
     expect(listForUser[1].email).toBeUndefined();
     expect(listForUser[1].telepon).toBeUndefined();
+    expect(listForUser[1].username).toBeUndefined();
+
+    // Tugas tim lain yang tidak melibatkan peg-04 tetap disamarkan penuh
+    const otherRow = userVisible[1] as Record<string, unknown>;
+    const otherList = otherRow.pegawaiDitugaskan as Array<
+      Record<string, unknown>
+    >;
+    expect(otherList[0].password).toBeUndefined();
+    expect(otherList[0].nip).toBe('-');
+    expect(otherList[0].pangkatGolongan).toBeUndefined();
+    expect(otherList[0].email).toBeUndefined();
+    expect(otherList[0].telepon).toBeUndefined();
   });
 
   it('menormalisasi status lowercase/campuran menjadi uppercase secara konsisten di create dan update', async () => {

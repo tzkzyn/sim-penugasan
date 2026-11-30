@@ -37,7 +37,7 @@ export const SuperAdminRoutes = () => {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
-        <Route path="/" element={<Navigate to="dashboard" replace />} />
+        <Route path="/" element={<Navigate to="/super-admin/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
 
         {/* Anggota Management */}
@@ -56,6 +56,7 @@ export const SuperAdminRoutes = () => {
         <Route path="tugas/edit" element={<EditTugasPage />} />
         <Route path="tugas/upload-surat" element={<UploadSuratPage />} />
         <Route path="tugas/monitoring" element={<MonitoringTugasPage />} />
+        <Route path="monitoring" element={<Navigate to="/super-admin/tugas/monitoring" replace />} />
 
         {/* Pemetaan & Arsip */}
         <Route path="pemetaan" element={<PemetaanPage />} />
@@ -72,7 +73,7 @@ export const SuperAdminRoutes = () => {
         <Route path="notifikasi" element={<NotifikasiPage />} />
         <Route path="profile" element={<ProfilePage />} />
 
-        <Route path="*" element={<Navigate to="dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/super-admin/dashboard" replace />} />
       </Routes>
     </Suspense>
   );

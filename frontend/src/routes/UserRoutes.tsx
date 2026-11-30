@@ -17,16 +17,16 @@ export const UserRoutes = () => {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
-        <Route path="/" element={<Navigate to="dashboard" replace />} />
+        <Route path="/" element={<Navigate to="/user/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
 
         {/* Sub-menu Tugas */}
-        <Route path="tugas" element={<Navigate to="pengajuan" replace />} />
+        <Route path="tugas" element={<Navigate to="/user/tugas/pengajuan" replace />} />
         <Route path="tugas/pengajuan" element={<TugasPage />} />
         <Route path="tugas/laporan" element={<LaporanTugasPage />} />
 
         {/* Sub-menu Absensi */}
-        <Route path="absensi" element={<Navigate to="kehadiran" replace />} />
+        <Route path="absensi" element={<Navigate to="/user/absensi/kehadiran" replace />} />
         <Route path="absensi/kehadiran" element={<AbsensiPage />} />
         <Route path="absensi/cuti" element={<CutiPage />} />
 
@@ -36,7 +36,7 @@ export const UserRoutes = () => {
         <Route path="arsip" element={<ArsipSuratLaporanPage />} />
         <Route path="notifikasi" element={<NotifikasiPage />} />
         <Route path="profile" element={<ProfilePage />} />
-        <Route path="*" element={<Navigate to="dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/user/dashboard" replace />} />
       </Routes>
     </Suspense>
   );

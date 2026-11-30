@@ -15,7 +15,7 @@ export const ApprovalRoutes = () => {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
-        <Route path="/" element={<Navigate to="dashboard" replace />} />
+        <Route path="/" element={<Navigate to="/approval/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="tugas" element={<Navigate to="/approval/approval-tugas" replace />} />
         <Route path="approval-tugas" element={<ApprovalTugasPage />} />
@@ -26,7 +26,7 @@ export const ApprovalRoutes = () => {
         <Route path="riwayat-approval" element={<RiwayatApprovalPage />} />
         <Route path="notifikasi" element={<NotifikasiPage />} />
         <Route path="profile" element={<ProfilePage />} />
-        <Route path="*" element={<Navigate to="dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/approval/dashboard" replace />} />
       </Routes>
     </Suspense>
   );

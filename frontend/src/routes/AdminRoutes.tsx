@@ -25,7 +25,7 @@ export const AdminRoutes = () => {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
-        <Route path="/" element={<Navigate to="dashboard" replace />} />
+        <Route path="/" element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="anggota" element={<AnggotaPage />} />
         
@@ -43,6 +43,7 @@ export const AdminRoutes = () => {
         <Route path="tugas/buat" element={<BuatTugasPage />} />
         <Route path="tugas/edit" element={<EditTugasPage />} />
         <Route path="tugas/monitoring" element={<MonitoringTugasPage />} />
+        <Route path="monitoring" element={<Navigate to="/admin/tugas/monitoring" replace />} />
         <Route path="tugas/upload-surat" element={<UploadSuratPage />} />
 
         {/* Other Pages */}
@@ -51,7 +52,7 @@ export const AdminRoutes = () => {
         <Route path="notifikasi" element={<NotifikasiPage />} />
         <Route path="profile" element={<ProfilePage />} />
         
-        <Route path="*" element={<Navigate to="dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
       </Routes>
     </Suspense>
   );

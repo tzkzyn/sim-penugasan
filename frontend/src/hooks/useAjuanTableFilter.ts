@@ -11,7 +11,18 @@ const STATUS_OPTIONS = [
   { value: 'DITOLAK', label: 'Dibatalkan' },
 ];
 
-export const useAjuanTableFilter = (ajuanList: AjuanSuratTugas[]) => {
+export const useAjuanTableFilter = (
+  ajuanList: AjuanSuratTugas[],
+  options?: { includeDraftStatus?: boolean },
+) => {
+  const includeDraftStatus = options?.includeDraftStatus ?? false;
+  const statusOptions = useMemo(
+    () =>
+      includeDraftStatus
+        ? STATUS_OPTIONS
+        : STATUS_OPTIONS.filter((opt) => opt.value !== 'DRAFT'),
+    [includeDraftStatus],
+  );
   const [selectedUnits, setSelectedUnits] = useState<UnitKerjaType[]>([]);
   const [isUnitFilterOpen, setIsUnitFilterOpen] = useState(false);
   const [openFilter, setOpenFilter] = useState<string | null>(null);
@@ -150,7 +161,7 @@ export const useAjuanTableFilter = (ajuanList: AjuanSuratTugas[]) => {
     activeFilterCount,
     filteredAjuan,
     unitOptions: UNIT_OPTIONS,
-    statusOptions: STATUS_OPTIONS,
+    statusOptions,
     applicantOptions,
     assigneeOptions,
     locationOptions,

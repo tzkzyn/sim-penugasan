@@ -349,33 +349,55 @@ export const isPrivilegedPegawaiReader = (role?: string): boolean =>
 type DirectoryPegawaiSource = {
   id?: unknown;
   nama?: unknown;
+  nip?: unknown;
   unitKerja?: unknown;
   jabatan?: unknown;
+  pangkatGolongan?: unknown;
   fotoAvatar?: unknown;
   role?: unknown;
 };
 
 export const toDirectoryPegawai = <T extends DirectoryPegawaiSource>(
   pegawai: T,
+  options?: { includeOfficialSptFields?: boolean },
 ): T => {
   const directory: Record<string, unknown> = {
     id: pegawai.id,
     nama: pegawai.nama,
-    nip: '-',
+    nip:
+      options?.includeOfficialSptFields &&
+      typeof pegawai.nip === 'string' &&
+      pegawai.nip.trim()
+        ? pegawai.nip
+        : '-',
     unitKerja: pegawai.unitKerja,
     jabatan: pegawai.jabatan,
     role: pegawai.role,
   };
+  if (
+    options?.includeOfficialSptFields &&
+    typeof pegawai.pangkatGolongan === 'string' &&
+    pegawai.pangkatGolongan.trim()
+  ) {
+    directory.pangkatGolongan = pegawai.pangkatGolongan;
+  }
   if (pegawai.fotoAvatar !== undefined) {
     directory.fotoAvatar = pegawai.fotoAvatar;
   }
   return directory as T;
 };
 
+const hasMatchingViewerId = (entry: unknown, viewerId?: string): boolean => {
+  if (!viewerId || !entry || typeof entry !== 'object') return false;
+  const record = entry as { id?: unknown };
+  return typeof record.id === 'string' && record.id === viewerId;
+};
+
 const stripSensitiveFromTaskPegawai = (
   entry: unknown,
   maskNonOwner: boolean,
   viewerId?: string,
+  includeOfficialSptFields = false,
 ): unknown => {
   if (!entry || typeof entry !== 'object') return entry;
   const { password: _password, ...withoutPassword } = entry as Record<
@@ -383,10 +405,10 @@ const stripSensitiveFromTaskPegawai = (
     unknown
   >;
   void _password;
-  if (!maskNonOwner || (viewerId && withoutPassword.id === viewerId)) {
+  if (!maskNonOwner || hasMatchingViewerId(withoutPassword, viewerId)) {
     return withoutPassword;
   }
-  return toDirectoryPegawai(withoutPassword);
+  return toDirectoryPegawai(withoutPassword, { includeOfficialSptFields });
 };
 
 export const sanitizeTaskPegawaiData = <T extends Record<string, unknown>>(
@@ -397,6 +419,14 @@ export const sanitizeTaskPegawaiData = <T extends Record<string, unknown>>(
   const maskNonOwner = Boolean(
     callerRole && !isPrivilegedPegawaiReader(callerRole),
   );
+  const assignedList = Array.isArray(task.pegawaiDitugaskan)
+    ? task.pegawaiDitugaskan
+    : [];
+  const isViewerTeamMember =
+    Boolean(viewerId) &&
+    (hasMatchingViewerId(task.pengaju, viewerId) ||
+      assignedList.some((item) => hasMatchingViewerId(item, viewerId)));
+
   const next: Record<string, unknown> = { ...task };
 
   if (next.pengaju !== undefined) {
@@ -404,11 +434,17 @@ export const sanitizeTaskPegawaiData = <T extends Record<string, unknown>>(
       next.pengaju,
       maskNonOwner,
       viewerId,
+      false,
     );
   }
   if (Array.isArray(next.pegawaiDitugaskan)) {
     next.pegawaiDitugaskan = next.pegawaiDitugaskan.map((item) =>
-      stripSensitiveFromTaskPegawai(item, maskNonOwner, viewerId),
+      stripSensitiveFromTaskPegawai(
+        item,
+        maskNonOwner,
+        viewerId,
+        isViewerTeamMember,
+      ),
     );
   }
   return next as T;

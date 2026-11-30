@@ -444,7 +444,7 @@ export const DashboardPage = () => {
               </div>
             </div>
             <Link
-              to="/tugas"
+              to={`${basePrefix}/tugas`}
               className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50/70 px-3 py-1 text-xs font-bold text-[#1D4ED8] hover:bg-blue-100 transition-colors"
             >
               Lihat Semua
@@ -534,7 +534,7 @@ export const DashboardPage = () => {
             </h3>
           </div>
           <Link
-            to="/absensi"
+            to={`${basePrefix}/absensi`}
             className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50/70 px-3 py-1 text-xs font-bold text-[#1D4ED8] hover:bg-blue-100 transition-colors"
           >
             Lihat Detail

@@ -67,9 +67,9 @@ Dokumen ini memetakan rincian tahapan pengerjaan proyek dari awal, status penyel
 ### 📋 Tugas Mendatang (*Upcoming Tasks*)
 
 #### ⏳ Tahap Selanjutnya: Uji Coba & Deployment
-- [ ] **Uji Coba Pengguna (User Acceptance Testing / UAT)**:
-  - Uji alur pembuatan draf tugas oleh akun `user`/`admin` $\rightarrow$ telaah dan ACC oleh akun `approval` $\rightarrow$ verifikasi penerbitan nomor SPT.
-  - Uji cetak fisik dokumen SPT ke printer atau *Save as PDF* di browser.
+- [x] **Uji Coba Pengguna (User Acceptance Testing / UAT — Alur Web & Pratinjau Cetak)**:
+  - [x] Uji alur lintas 4 role (`SUPER_ADMIN`, pembuatan draf/ajuan tim oleh `ADMIN` $\rightarrow$ ACC oleh `APPROVAL` $\rightarrow$ verifikasi penerbitan & pratinjau cetak SPT kolektif di portal `USER`).
+  - [ ] Uji cetak fisik dokumen SPT ke printer atau *Save as PDF* di dialog sistem browser oleh pengguna akhir.
 - [ ] **Deployment Staging / Production**:
   - Menjalankan migrasi database server target dan mengisi environment variabel produksi (`DATABASE_URL`, `JWT_SECRET`, `TRUST_PROXY`) di `.env`.
   - Merapikan commit dan menggabungkan (*merge*) branch `dev` ke branch `main` setelah review disetujui.

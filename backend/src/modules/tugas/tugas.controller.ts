@@ -69,6 +69,7 @@ export class TugasController {
       id,
       { status: status.trim() },
       req.user?.role,
+      req.user?.sub,
     );
   }
 
@@ -122,10 +123,10 @@ export class TugasController {
           'Pegawai hanya dapat memperbarui berkas laporan pelaksanaan tugas.',
         );
       }
-      return this.tugasService.update(id, safeBody, userRole);
+      return this.tugasService.update(id, safeBody, userRole, req.user?.sub);
     }
 
-    return this.tugasService.update(id, body, userRole);
+    return this.tugasService.update(id, body, userRole, req.user?.sub);
   }
 
   @Roles('SUPER_ADMIN', 'ADMIN')

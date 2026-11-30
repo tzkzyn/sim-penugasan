@@ -28,6 +28,7 @@ backend/*_storage.json
 Hasil_analisis.txt
 Hasil_perbaikan.txt
 lembar_konsultasi_teknis_anita_purnamasari.md
+progres_besok.txt
 
 # Misc
 *.tgz
