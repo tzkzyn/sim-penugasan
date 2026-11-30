@@ -27,8 +27,11 @@ aturan/
 backend/*_storage.json
 Hasil_analisis.txt
 Hasil_perbaikan.txt
-lembar_konsultasi_teknis_anita_purnamasari.md
 progres_besok.txt
+
+# Markdown (hanya README.md yang di-track)
+*.md
+!README.md
 
 # Misc
 *.tgz
