@@ -92,8 +92,8 @@ export const UserTaskCurveChart = ({ tasks, mode }: TaskCurveChartProps) => {
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-40 overflow-visible">
         <defs>
           <linearGradient id="amberCurveFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.01" />
+            <stop offset="0%" stopColor="#F97316" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#F97316" stopOpacity="0.01" />
           </linearGradient>
         </defs>
 
@@ -117,7 +117,7 @@ export const UserTaskCurveChart = ({ tasks, mode }: TaskCurveChartProps) => {
           <path
             d={smoothLine}
             fill="none"
-            stroke="#F59E0B"
+            stroke="#F97316"
             strokeWidth="2.4"
             strokeLinecap="round"
           />
@@ -125,7 +125,7 @@ export const UserTaskCurveChart = ({ tasks, mode }: TaskCurveChartProps) => {
 
         {peakPoint && (
           <g>
-            <circle cx={peakPoint.x} cy={peakPoint.y} r="5.5" fill="#FFFFFF" stroke="#F59E0B" strokeWidth="2.5" />
+            <circle cx={peakPoint.x} cy={peakPoint.y} r="5.5" fill="#FFFFFF" stroke="#F97316" strokeWidth="2.5" />
             <title>{`${labels[peakIdx]}: ${peakPoint.val} tugas`}</title>
           </g>
         )}
@@ -272,7 +272,7 @@ export const UserWeeklyCalendarStrip = ({
         <button
           type="button"
           onClick={onOpenFullCalendar}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-[#29226D]/40 hover:text-[#29226D] transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:border-[#5A81FA]/40 hover:text-[#5A81FA] transition cursor-pointer"
         >
           <CalendarIcon className="w-3 h-3 text-slate-400" />
           <span className="capitalize">{monthTitle}</span>
@@ -301,7 +301,7 @@ export const UserWeeklyCalendarStrip = ({
               onClick={() => onSelectDate(day)}
               className={`flex flex-col items-center justify-center rounded-xl py-2 transition cursor-pointer ${
                 isSelected
-                  ? 'bg-[#F59E0B] text-white shadow-sm shadow-amber-500/30'
+                  ? 'bg-[#F97316] text-white shadow-sm shadow-amber-500/30'
                   : 'hover:bg-slate-100 text-slate-700'
               }`}
             >
@@ -317,7 +317,7 @@ export const UserWeeklyCalendarStrip = ({
                 {hasTask && (
                   <span
                     className={`h-1 w-1 rounded-full ${
-                      isSelected ? 'bg-white' : 'bg-[#29226D]'
+                      isSelected ? 'bg-white' : 'bg-[#5A81FA]'
                     }`}
                   />
                 )}

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { formatDate, formatLokasiDisplay, toIsoDateString } from '@/utils/formatter';
-import { useAuth } from '@/hooks/useAuth';
+import { formatDate, formatLokasiDisplay } from '@/utils/formatter';
 import { usePengajuanCuti } from '@/hooks/usePengajuanCuti';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { sortTasksNewestFirst } from '@/utils/penugasanHelpers';
@@ -17,7 +16,6 @@ import {
   FileText,
   MapPin,
   Clock,
-  Building,
   X,
   FileCheck,
   CheckCircle2,
@@ -51,9 +49,7 @@ const STATUS_META: Record<StatusSuratTugas, { label: string; badgeClass: string 
 };
 
 export const DashboardPage = () => {
-  const { user } = useAuth();
   const { tasks } = usePenugasan();
-  const todayFormatted = formatDate(toIsoDateString());
 
   const [selectedAjuan, setSelectedAjuan] = useState<AjuanSuratTugas | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -97,101 +93,80 @@ export const DashboardPage = () => {
 
   return (
     <div className="p-2 sm:p-4 space-y-6 max-w-7xl mx-auto">
-      {/* Welcome Banner */}
-      <div className="bg-white border border-slate-200/80 text-slate-800 p-7 rounded-2xl shadow-[0_2px_12px_-4px_rgba(15,23,42,0.06)] flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#ECF2FF] text-[#5D87FF] rounded-full text-xs font-semibold border border-[#5D87FF]/20">
-            <Building className="w-3.5 h-3.5" />
-            <span>{user?.unitKerja} • {user?.role}</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
-            Selamat Datang, <span className="text-[#5D87FF]">{user?.nama}</span>
-          </h2>
-          <p className="text-slate-500 text-sm max-w-xl">
-            Sistem Informasi Manajemen Penugasan, Presensi Pegawai, & Visualisasi Pemetaan Lokasi Terpadu.
-          </p>
-        </div>
-
-        <div className="bg-slate-50/80 px-5 py-3 rounded-2xl border border-slate-200/80 text-right font-mono text-xs sm:text-sm shrink-0">
-          <span className="text-slate-500 block text-[11px] font-sans">Hari ini:</span>
-          <span className="font-bold text-slate-800 text-base">{todayFormatted}</span>
-        </div>
-      </div>
-
       <DashboardDataStatusBar />
 
       {/* Executive Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <button
           onClick={() => setTableFilter(prev => prev === 'APPROVED' ? 'ALL' : 'APPROVED')}
-          className={`text-left p-6 rounded-2xl border shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] transition-all flex items-start justify-between gap-4 focus:outline-none cursor-pointer ${
+          className={`text-left p-6 rounded-3xl transition-all flex items-start justify-between gap-4 focus:outline-none cursor-pointer ${
             tableFilter === 'APPROVED'
-              ? 'bg-[#ECF2FF]/60 border-[#5D87FF]/40 ring-2 ring-[#5D87FF]/50'
-              : 'bg-white border-slate-200/70 hover:border-[#5D87FF]/40'
+              ? 'bg-[#2C3D8F] text-white shadow-[0_14px_30px_-10px_rgba(44,61,143,0.45)]'
+              : 'bg-white shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] hover:bg-[#F2F5FF]/60'
           }`}
         >
           <div className="min-w-0">
-            <span className="text-sm font-medium text-slate-500 block">Surat Disetujui</span>
-            <span className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight mt-1 block">{approvedLettersCount}</span>
-            <span className="text-xs text-slate-400 mt-1 block">Surat Tugas terbit</span>
+            <span className={`text-sm font-medium block ${tableFilter === 'APPROVED' ? 'text-[#CDDEFF]' : 'text-slate-500'}`}>Surat Disetujui</span>
+            <span className={`text-2xl sm:text-3xl font-bold leading-tight mt-1 block ${tableFilter === 'APPROVED' ? 'text-white' : 'text-slate-900'}`}>{approvedLettersCount}</span>
+            <span className={`text-xs mt-1 block ${tableFilter === 'APPROVED' ? 'text-[#CDDEFF]/80' : 'text-slate-400'}`}>Surat Tugas terbit</span>
           </div>
-          <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${tableFilter === 'APPROVED' ? 'bg-[#5D87FF] text-white' : 'bg-[#ECF2FF] text-[#5D87FF]'}`}>
+          <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${tableFilter === 'APPROVED' ? 'bg-[#5A81FA] text-white' : 'bg-[#F2F5FF] text-[#5A81FA]'}`}>
             <CheckCircle2 className="w-5 h-5" />
           </div>
         </button>
 
         <button
           onClick={() => setTableFilter(prev => prev === 'PENDING' ? 'ALL' : 'PENDING')}
-          className={`text-left p-6 rounded-2xl border shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] transition-all flex items-start justify-between gap-4 focus:outline-none cursor-pointer ${
+          className={`text-left p-6 rounded-3xl transition-all flex items-start justify-between gap-4 focus:outline-none cursor-pointer ${
             tableFilter === 'PENDING'
-              ? 'bg-amber-50/70 border-amber-300 ring-2 ring-amber-400/50'
-              : 'bg-white border-slate-200/70 hover:border-amber-200'
+              ? 'bg-[#2C3D8F] text-white shadow-[0_14px_30px_-10px_rgba(44,61,143,0.45)]'
+              : 'bg-white shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] hover:bg-[#F2F5FF]/60'
           }`}
         >
           <div className="min-w-0">
-            <span className="text-sm font-medium text-slate-500 block">Butuh Approval</span>
-            <span className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight mt-1 block">{pendingLettersCount}</span>
-            <span className="text-xs text-slate-400 mt-1 block">Ajuan menunggu ACC</span>
+            <span className={`text-sm font-medium block ${tableFilter === 'PENDING' ? 'text-[#CDDEFF]' : 'text-slate-500'}`}>Butuh Approval</span>
+            <span className={`text-2xl sm:text-3xl font-bold leading-tight mt-1 block ${tableFilter === 'PENDING' ? 'text-white' : 'text-slate-900'}`}>{pendingLettersCount}</span>
+            <span className={`text-xs mt-1 block ${tableFilter === 'PENDING' ? 'text-[#CDDEFF]/80' : 'text-slate-400'}`}>Ajuan menunggu ACC</span>
           </div>
-          <div className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${tableFilter === 'PENDING' ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-500'}`}>
+          <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${tableFilter === 'PENDING' ? 'bg-[#F97316] text-white' : 'bg-amber-50 text-amber-500'}`}>
             <Clock className="w-5 h-5" />
           </div>
         </button>
 
         <Link
           to="/approval/arsip?tab=belum-laporan"
-          className="text-left p-6 rounded-2xl border border-slate-200/70 bg-white hover:border-rose-200 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] transition-all flex items-start justify-between gap-4"
+          className="text-left p-6 rounded-3xl bg-white hover:bg-[#F2F5FF]/60 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] transition-all flex items-start justify-between gap-4"
         >
           <div className="min-w-0">
             <span className="text-sm font-medium text-slate-500 block">Laporan Belum Selesai</span>
             <span className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight mt-1 block">{belumLaporanCount}</span>
             <span className="text-xs text-slate-400 mt-1 block">Cek di Arsip Laporan</span>
           </div>
-          <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-rose-50 text-rose-500">
+          <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 bg-rose-50 text-rose-500">
             <FileText className="w-5 h-5" />
           </div>
         </Link>
 
         <Link
           to="/approval/approval-cuti"
-          className="text-left p-6 rounded-2xl border border-slate-200/70 bg-white hover:border-emerald-200 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] transition-all flex items-start justify-between gap-4"
+          className="text-left p-6 rounded-3xl bg-white hover:bg-[#F2F5FF]/60 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] transition-all flex items-start justify-between gap-4"
         >
           <div className="min-w-0">
             <span className="text-sm font-medium text-slate-500 block">Izin & Cuti Menunggu</span>
             <span className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight mt-1 block">{pendingCutiCount}</span>
             <span className="text-xs text-slate-400 mt-1 block">Butuh persetujuan</span>
           </div>
-          <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-emerald-50 text-emerald-500">
+          <div className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 bg-emerald-50 text-emerald-500">
             <CalendarCheck className="w-5 h-5" />
           </div>
         </Link>
       </div>
 
       {/* Ajuan Surat Tugas Terbaru (Full-width) */}
-      <div className="bg-white rounded-2xl border border-slate-200/70 p-6 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] space-y-4">
+      <div className="bg-white rounded-3xl p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[#5D87FF]" />
+            <FileText className="w-4 h-4 text-[#5A81FA]" />
             {tableFilter === 'APPROVED'
               ? 'Surat Tugas Disetujui'
               : tableFilter === 'PENDING'
@@ -202,7 +177,7 @@ export const DashboardPage = () => {
           </h3>
           <Link
             to="/approval/approval-tugas"
-            className="inline-flex w-fit items-center rounded-full border border-[#5D87FF]/25 bg-[#ECF2FF] px-3 py-1 text-xs font-bold text-[#5D87FF] hover:bg-blue-100 transition-colors"
+            className="inline-flex w-fit items-center rounded-full border border-[#CDDEFF] bg-[#F2F5FF] px-3 py-1 text-xs font-bold text-[#5A81FA] hover:bg-[#5A81FA] hover:text-white transition-colors"
           >
             Lihat Semua
           </Link>
@@ -216,10 +191,10 @@ export const DashboardPage = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setTableFilter(tab.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#5D87FF] text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                    ? 'bg-[#5A81FA] text-white shadow-xs'
+                    : 'bg-[#F5F7FB] text-slate-600 hover:bg-[#F2F5FF] hover:text-[#5A81FA]'
                 }`}
               >
                 <span>{tab.label}</span>
@@ -263,11 +238,11 @@ export const DashboardPage = () => {
                       setSelectedAjuan(item);
                       setIsModalOpen(true);
                     }}
-                    className="group hover:bg-slate-50 cursor-pointer transition-colors"
+                    className="group hover:bg-[#F2F5FF]/50 cursor-pointer transition-colors"
                   >
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                        <span className="font-mono text-xs font-bold text-[#5D87FF]">{item.nomorSurat}</span>
+                        <span className="font-mono text-xs font-bold text-[#5A81FA]">{item.nomorSurat}</span>
                         <TaskNewTodayBadge task={item} />
                       </div>
                       <div className="font-medium text-slate-800 line-clamp-1">{item.perihal}</div>
@@ -309,7 +284,7 @@ export const DashboardPage = () => {
                           setSelectedAjuan(item);
                           setIsModalOpen(true);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-[#5D87FF] hover:text-[#5D87FF] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#5A81FA] hover:text-[#5A81FA] transition-colors cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         Tinjau
@@ -326,7 +301,7 @@ export const DashboardPage = () => {
                       <button
                         type="button"
                         onClick={() => setTableFilter('ALL')}
-                        className="mt-2 inline-flex items-center rounded-full bg-[#ECF2FF] px-3 py-1 text-xs font-semibold text-[#5D87FF] hover:bg-blue-100 transition-colors cursor-pointer"
+                        className="mt-2 inline-flex items-center rounded-full bg-[#F2F5FF] px-3 py-1 text-xs font-semibold text-[#5A81FA] hover:bg-[#5A81FA] hover:text-white transition-colors cursor-pointer"
                       >
                         Tampilkan Semua Ajuan
                       </button>

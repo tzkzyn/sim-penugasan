@@ -5,7 +5,6 @@ import { PageLoader } from '@/components/ui/PageLoader';
 // Lazy-loaded pages
 const DashboardPage = lazy(() => import('@/pages/shared/AdminDashboardPage').then(m => ({ default: m.DashboardPage })));
 const AbsensiPage = lazy(() => import('@/pages/shared/AbsensiPage').then(m => ({ default: m.AbsensiPage })));
-const TugasPage = lazy(() => import('@/pages/super-admin/TugasPage').then(m => ({ default: m.TugasPage })));
 const PemetaanPage = lazy(() => import('@/pages/shared/PemetaanPage').then(m => ({ default: m.PemetaanPage })));
 const ProfilePage = lazy(() => import('@/pages/shared/ProfilePage').then(m => ({ default: m.ProfilePage })));
 const NotifikasiPage = lazy(() => import('@/pages/shared/NotifikasiPage').then(m => ({ default: m.NotifikasiPage })));
@@ -26,10 +25,7 @@ const HapusAnggotaPage = lazy(() => import('@/pages/super-admin/HapusAnggotaPage
 // Absensi sub-pages
 const VerifikasiAbsensiPage = lazy(() => import('@/pages/shared/ApprovalCutiPage').then(m => ({ default: m.ApprovalCutiPage })));
 
-// Tugas sub-pages
-const BuatTugasPage = lazy(() => import('@/pages/shared/BuatTugasPage').then(m => ({ default: m.BuatTugasPage })));
-const EditTugasPage = lazy(() => import('@/pages/shared/EditTugasPage').then(m => ({ default: m.EditTugasPage })));
-const UploadSuratPage = lazy(() => import('@/pages/admin/UploadSuratPage').then(m => ({ default: m.UploadSuratPage })));
+// Tugas sub-pages (Super Admin khusus monitoring & arsip)
 const MonitoringTugasPage = lazy(() => import('@/pages/shared/MonitoringTugasPage').then(m => ({ default: m.MonitoringTugasPage })));
 const ArsipSuratLaporanPage = lazy(() => import('@/pages/shared/ArsipSuratLaporanPage').then(m => ({ default: m.ArsipSuratLaporanPage })));
 
@@ -50,11 +46,11 @@ export const SuperAdminRoutes = () => {
         <Route path="absensi" element={<AbsensiPage />} />
         <Route path="absensi/verifikasi" element={<VerifikasiAbsensiPage />} />
 
-        {/* Tugas / Penugasan */}
-        <Route path="tugas" element={<TugasPage />} />
-        <Route path="tugas/buat" element={<BuatTugasPage />} />
-        <Route path="tugas/edit" element={<EditTugasPage />} />
-        <Route path="tugas/upload-surat" element={<UploadSuratPage />} />
+        {/* Tugas / Penugasan (khusus monitoring) */}
+        <Route path="tugas" element={<Navigate to="/super-admin/tugas/monitoring" replace />} />
+        <Route path="tugas/buat" element={<Navigate to="/super-admin/tugas/monitoring" replace />} />
+        <Route path="tugas/edit" element={<Navigate to="/super-admin/tugas/monitoring" replace />} />
+        <Route path="tugas/upload-surat" element={<Navigate to="/super-admin/tugas/monitoring" replace />} />
         <Route path="tugas/monitoring" element={<MonitoringTugasPage />} />
         <Route path="monitoring" element={<Navigate to="/super-admin/tugas/monitoring" replace />} />
 

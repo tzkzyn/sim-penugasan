@@ -37,11 +37,19 @@ export const useWilayahIndonesia = (
 
   useEffect(() => {
     if (!provinsiId) {
-      const clearTimer = window.setTimeout(() => setCities([]), 0);
+      const clearTimer = window.setTimeout(() => {
+        setCities([]);
+        setIsWilayahLoading(false);
+      }, 0);
       return () => window.clearTimeout(clearTimer);
     }
     const controller = new AbortController();
-    const loadTimer = window.setTimeout(() => setIsWilayahLoading(true), 0);
+    let isSettled = false;
+    const loadTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted && !isSettled) {
+        setIsWilayahLoading(true);
+      }
+    }, 0);
     fetch(
       `https://www.emsifa.com/api-wilayah-indonesia/api/regencies/${encodeURIComponent(provinsiId)}.json`,
       { signal: controller.signal },
@@ -52,9 +60,12 @@ export const useWilayahIndonesia = (
         if (!controller.signal.aborted) setCities([]);
       })
       .finally(() => {
+        isSettled = true;
+        window.clearTimeout(loadTimer);
         if (!controller.signal.aborted) setIsWilayahLoading(false);
       });
     return () => {
+      isSettled = true;
       window.clearTimeout(loadTimer);
       controller.abort();
     };

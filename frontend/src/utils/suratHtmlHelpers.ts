@@ -26,7 +26,7 @@ export interface A4DocumentData {
   dasarSuratDari?: string;
   dasarSuratNomor?: string;
   dasarSuratTanggal?: string;
-  sumberBiaya?: 'PENYELENGGARA' | 'DIPA' | 'LAINNYA';
+  sumberBiaya?: 'PENYELENGGARA' | 'DIPA' | 'LAINNYA' | (string & {});
   namaKepala?: string;
   pengaju?: Pegawai;
   pegawaiDitugaskan: Pegawai[];
@@ -136,6 +136,9 @@ export const buildSumberBiayaText = (
   }
   if (sumberBiaya === 'LAINNYA') {
     return 'Seluruh biaya perjalanan dinas yang berkaitan dengan kegiatan tersebut dibebankan pada pihak penyelenggara (akomodasi) dan DIPA BBPPMPV BMTI (perjalanan dinas).';
+  }
+  if (sumberBiaya && sumberBiaya !== 'PENYELENGGARA' && sumberBiaya.trim()) {
+    return `Seluruh biaya perjalanan dinas yang berkaitan dengan kegiatan tersebut dibebankan pada ${sumberBiaya.trim()}.`;
   }
   return 'Seluruh biaya perjalanan dinas yang berkaitan dengan kegiatan tersebut dibebankan pada pihak penyelenggara sesuai dengan ketentuan yang berlaku.';
 };
@@ -296,7 +299,7 @@ export const buildA4DocumentHtml = (
 
   const kopSuratHtml = `
     <div class="spt-kop-kemendikdasmen" style="margin-bottom:18px;">
-      <img src="${import.meta.env.BASE_URL}kop-kemendikdasmen.png" alt="Kementerian Pendidikan Dasar dan Menengah - BBPPMPV BMTI" style="width:100%;height:auto;display:block;" />
+      <img src="${import.meta.env.BASE_URL}images/surat/kop-kemendikdasmen.png" alt="Kementerian Pendidikan Dasar dan Menengah - BBPPMPV BMTI" style="width:100%;height:auto;display:block;" />
     </div>
   `;
 
@@ -354,7 +357,7 @@ export const buildA4DocumentHtml = (
       </table>
 
       <div style="margin-top:40px;">
-        <img src="${import.meta.env.BASE_URL}footer-bsre.jpg" alt="Catatan Kaki BSrE UU ITE" style="width:100%;height:auto;display:block;" />
+        <img src="${import.meta.env.BASE_URL}images/surat/footer-bsre.jpg" alt="Catatan Kaki BSrE UU ITE" style="width:100%;height:auto;display:block;" />
       </div>
     </div>
   `;

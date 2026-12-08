@@ -9,6 +9,7 @@ import { A4WordEditorCanvas } from '@/components/ui/A4WordEditorCanvas';
 import { formatLocalTimestamp } from '@/utils/formatter';
 import {
   downloadFileUrl,
+  isSafeFileUrl,
   readFileAsDataUrl,
   validateDocumentFile,
 } from '@/utils/penugasanHelpers';
@@ -61,6 +62,21 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
   const canEditSurat = ['SUPER_ADMIN', 'ADMIN', 'APPROVAL'].includes(
     (user?.role || '').toUpperCase(),
   );
+
+  const isSindeExternal =
+    !currentSurat.dokumenDraftText &&
+    (Boolean(currentSurat.isExternalSinde) ||
+      currentSurat.nomorSurat.startsWith('MON-ST/'));
+
+  const externalFileUrl = isSafeFileUrl(currentSurat.fileDraftUrl)
+    ? currentSurat.fileDraftUrl
+    : isSafeFileUrl(currentSurat.filePerbaikanUrl)
+      ? currentSurat.filePerbaikanUrl
+      : undefined;
+  const externalFileName =
+    currentSurat.fileDraftNama ||
+    currentSurat.filePerbaikanNama ||
+    `${currentSurat.nomorSurat || 'Surat_Tugas_SINDE'}.pdf`;
 
   const modalAllowedRole: SignatureRole =
     showApprovalActions || user?.role?.toUpperCase() === 'APPROVAL' ? 'approval' : 'user';
@@ -257,17 +273,24 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
             </div>
             <div>
               <h3 className="font-bold text-slate-900 text-sm">
-                Editor &amp; Cetak Surat Perintah Tugas
+                {isSindeExternal
+                  ? 'Informasi Surat Tugas (SINDE)'
+                  : 'Editor & Cetak Surat Perintah Tugas'}
               </h3>
               <p className="text-xs text-slate-500">
-                Nomor: <span className="font-mono font-semibold text-slate-700">{currentSurat.nomorSurat}</span> &bull; Status:{' '}
+                {!isSindeExternal && (
+                  <>
+                    Nomor: <span className="font-mono font-semibold text-slate-700">{currentSurat.nomorSurat}</span> &bull;{' '}
+                  </>
+                )}
+                Status:{' '}
                 <span className="font-semibold text-[#5D87FF]">{currentSurat.status.replace(/_/g, ' ')}</span>
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {canEditSurat && (
+            {!isSindeExternal && canEditSurat && (
               <>
                 <button
                   type="button"
@@ -291,7 +314,7 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
               </>
             )}
 
-            {canEditSurat && showApprovalActions && currentSurat.status !== 'SURAT_TERBIT' && (
+            {!isSindeExternal && canEditSurat && showApprovalActions && currentSurat.status !== 'SURAT_TERBIT' && (
               <button
                 type="button"
                 disabled={isSubmitting}
@@ -315,6 +338,90 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
 
         {/* Modal Scrollable Body */}
         <div className="flex-1 min-h-0 overflow-y-auto print:overflow-visible">
+        {isSindeExternal ? (
+          <div className="p-6 sm:p-8 space-y-5 bg-slate-50/50">
+            <div className="rounded-2xl border border-blue-200 bg-white p-6 space-y-4 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#5D87FF] flex items-center justify-center shrink-0">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm sm:text-base font-extrabold text-slate-900">
+                      Surat Diterbitkan oleh SINDE
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {externalFileUrl
+                        ? 'Surat tugas ini diterbitkan melalui aplikasi SINDE. Anda dapat melihat atau mengunduh berkas surat yang telah diunggah.'
+                        : 'Suratnya diterbitkan oleh SINDE (tidak dibuat melalui sistem ini dan berkas surat belum dilampirkan).'}
+                    </p>
+                  </div>
+                </div>
+
+                {externalFileUrl && (
+                  <button
+                    type="button"
+                    onClick={() => downloadFileUrl(externalFileUrl, externalFileName)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#5D87FF] px-4 py-2 text-xs font-bold text-white hover:bg-[#4A75F2] transition shrink-0 cursor-pointer"
+                  >
+                    <FileDown className="w-4 h-4" />
+                    <span>Unduh Berkas Surat</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 text-xs">
+                <div>
+                  <span className="text-slate-400 font-semibold block">Kegiatan / Perihal</span>
+                  <span className="font-bold text-slate-800">{currentSurat.perihal}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-semibold block">Tanggal Penugasan</span>
+                  <span className="font-semibold text-slate-800">
+                    {currentSurat.tanggalMulai}
+                    {currentSurat.tanggalSelesai &&
+                    currentSurat.tanggalSelesai !== currentSurat.tanggalMulai
+                      ? ` s/d ${currentSurat.tanggalSelesai}`
+                      : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-semibold block">Tempat</span>
+                  <span className="font-semibold text-slate-800">
+                    {currentSurat.lokasiPenugasan}
+                    {currentSurat.lokasiSpesifik &&
+                    currentSurat.lokasiSpesifik !== currentSurat.lokasiPenugasan
+                      ? ` (${currentSurat.lokasiSpesifik})`
+                      : ''}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-semibold block">Pembiayaan</span>
+                  <span className="font-semibold text-slate-800">
+                    {currentSurat.sumberBiaya || '-'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-semibold block">Pegawai Ditugaskan</span>
+                  <span className="font-semibold text-slate-800">
+                    {(currentSurat.pegawaiDitugaskan || []).map((p) => p.nama).join(', ') || '-'}
+                  </span>
+                </div>
+              </div>
+
+              {externalFileUrl && externalFileUrl.startsWith('data:application/pdf') && (
+                <div className="rounded-xl overflow-hidden border border-slate-200 bg-white">
+                  <iframe
+                    src={externalFileUrl}
+                    title={externalFileName}
+                    className="w-full h-[60vh]"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+        <>
         {/* Bilah Ubah Nomor Surat & Upload File Perbaikan (Word/PDF) */}
         <div className="no-print flex flex-wrap items-center justify-between gap-3 px-5 py-2 border-b border-slate-100 bg-slate-50/70 print:hidden">
           <div className="flex flex-wrap items-center gap-2">
@@ -422,6 +529,8 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
           defaultSignatureRole={modalAllowedRole}
           embedded={true}
         />
+        </>
+        )}
         </div>
       </div>
     </div>

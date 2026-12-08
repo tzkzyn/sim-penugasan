@@ -55,6 +55,7 @@ export interface AjuanSuratTugas {
   status: StatusSuratTugas;
   fileDraftUrl?: string;
   fileDraftNama?: string;
+  isExternalSinde?: boolean;
   filePerbaikanUrl?: string;
   filePerbaikanNama?: string;
   fileLaporanUrl?: string;
@@ -66,7 +67,7 @@ export interface AjuanSuratTugas {
   dasarSuratDari?: string;
   dasarSuratNomor?: string;
   dasarSuratTanggal?: string;
-  sumberBiaya?: 'PENYELENGGARA' | 'DIPA' | 'LAINNYA';
+  sumberBiaya?: 'PENYELENGGARA' | 'DIPA' | 'LAINNYA' | (string & {});
   namaKepala?: string;
   ttdDigitalPng?: string;
   ttdSignerName?: string;
@@ -80,6 +81,7 @@ export interface AjuanSuratTugas {
   createdAt?: string;
   updatedAt?: string;
   terbitAt?: string;
+  ditolakAt?: string;
   workflow: WorkflowStep[];
 }
 
@@ -164,7 +166,7 @@ export interface TemplatePrefillData {
   dasarSuratDari?: string;
   dasarSuratNomor?: string;
   dasarSuratTanggal?: string;
-  sumberBiaya?: 'PENYELENGGARA' | 'DIPA' | 'LAINNYA';
+  sumberBiaya?: 'PENYELENGGARA' | 'DIPA' | 'LAINNYA' | (string & {});
   namaKepala?: string;
 }
 
@@ -198,6 +200,7 @@ export interface PengajuanCuti {
   selesai: string;
   alasan: string;
   dokumenLampiran?: string;
+  dokumenLampiranUrl?: string;
   status: StatusPengajuanCuti;
   tanggalPengajuan: string;
   disetujuiOleh?: string;

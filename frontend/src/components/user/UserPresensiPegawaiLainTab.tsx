@@ -49,7 +49,7 @@ export function UserPresensiPegawaiLainTab({
             placeholder="Cari Pegawai, NIP, atau Lokasi..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25"
+            className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25"
           />
         </div>
 
@@ -58,7 +58,7 @@ export function UserPresensiPegawaiLainTab({
             <button
               type="button"
               onClick={() => setIsUnitFilterOpen((open) => !open)}
-              className="flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] hover:text-[#29226D] cursor-pointer"
+              className="flex items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] hover:text-[#5A81FA] cursor-pointer"
             >
               <Filter className="w-3.5 h-3.5 text-slate-400" />
               <span>{selectedUnits.length === 0 ? 'Semua Unit Kerja' : `${selectedUnits.length} unit dipilih`}</span>
@@ -71,7 +71,7 @@ export function UserPresensiPegawaiLainTab({
                 <div className="flex items-center justify-between border-b border-slate-100 px-2 pb-2">
                   <span className="text-xs font-bold text-slate-700">Filter Unit Kerja</span>
                   {selectedUnits.length > 0 && (
-                    <button type="button" onClick={() => setSelectedUnits([])} className="text-[11px] font-semibold text-[#29226D] hover:underline">
+                    <button type="button" onClick={() => setSelectedUnits([])} className="text-[11px] font-semibold text-[#5A81FA] hover:underline">
                       Reset
                     </button>
                   )}
@@ -87,7 +87,7 @@ export function UserPresensiPegawaiLainTab({
                             current.includes(unit) ? current.filter((selected) => selected !== unit) : [...current, unit]
                           )
                         }
-                        className="h-4 w-4 rounded border-slate-300 accent-[#29226D]"
+                        className="h-4 w-4 rounded border-slate-300 accent-[#5A81FA]"
                       />
                       <span>{unit}</span>
                     </label>
@@ -100,7 +100,7 @@ export function UserPresensiPegawaiLainTab({
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
+            className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer"
           >
             <option value="ALL">Semua Status</option>
             <option value="HADIR">Hadir</option>
@@ -112,13 +112,13 @@ export function UserPresensiPegawaiLainTab({
       </div>
 
       {/* Daftar Log Mengambang */}
-      <div className="bg-white rounded-3xl p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-4">
+      <div className="bg-white rounded-3xl p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-bold text-slate-900 text-base">Log Presensi Pegawai Lintas Unit</h3>
             <p className="text-xs text-slate-400">Update Realtime • {formatDate(toIsoDateString())}</p>
           </div>
-          <span className="rounded-full bg-[#F5F7FB] px-3 py-1 text-xs font-semibold text-[#29226D]">
+          <span className="rounded-full bg-[#F5F7FB] px-3 py-1 text-xs font-semibold text-[#5A81FA]">
             {filteredPresensiLain.length} Data
           </span>
         </div>

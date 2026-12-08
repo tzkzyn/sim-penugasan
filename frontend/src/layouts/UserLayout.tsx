@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useSidebarCollapse } from '@/hooks/useSidebarCollapse';
 import { UserSidebarMenu } from '@/components/user/UserSidebarMenu';
 import { UserTopNavbar } from '@/components/user/UserTopNavbar';
+import { SidebarBrandHeader } from '@/components/ui/SidebarBrandHeader';
 import { LogOut, X } from 'lucide-react';
 
 interface UserLayoutProps {
@@ -14,6 +16,7 @@ export const UserLayout = ({ children }: UserLayoutProps) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuPath, setMobileMenuPath] = useState<string | null>(null);
+  const { isSidebarCollapsed, toggleSidebarCollapse } = useSidebarCollapse();
   const isMobileMenuOpen = mobileMenuPath === location.pathname;
   const setIsMobileMenuOpen = (open: boolean) => setMobileMenuPath(open ? location.pathname : null);
 
@@ -26,40 +29,46 @@ export const UserLayout = ({ children }: UserLayoutProps) => {
     <div className="h-screen overflow-hidden bg-[#F5F7FB]">
       <div className="flex h-full">
         {/* Sidebar Desktop (Deep Indigo Melengkung) */}
-        <aside className="relative hidden h-full w-64 shrink-0 flex-col bg-[#F5F7FB] lg:flex">
-          <Link
+        <aside
+          className={`relative hidden h-full shrink-0 flex-col bg-[#F5F7FB] transition-all duration-200 lg:flex ${
+            isSidebarCollapsed ? 'w-20' : 'w-64'
+          }`}
+        >
+          <SidebarBrandHeader
             to="/user/dashboard"
-            className="flex h-20 shrink-0 items-center gap-3 bg-white px-6"
-          >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5F7FB] border border-slate-200/70">
-              <img
-                src={`${import.meta.env.BASE_URL}logo-bmti.png`}
-                alt="Logo BMTI"
-                className="h-7 w-7 object-contain"
-              />
-            </div>
-            <div>
-              <p className="text-sm font-extrabold tracking-tight text-[#29226D]">
-                SIM <span className="text-[#F59E0B]">Tugas</span>
-              </p>
-              <p className="text-[11px] font-medium text-slate-400">Portal Pegawai</p>
-            </div>
-          </Link>
+            isCollapsed={isSidebarCollapsed}
+            onToggleCollapse={toggleSidebarCollapse}
+          />
 
-          <div className="flex flex-1 min-h-0 flex-col justify-between overflow-hidden rounded-tr-[36px] bg-[#29226D] px-4 py-7 text-indigo-100 shadow-[6px_0_28px_-10px_rgba(41,34,109,0.45)]">
-            <nav className="flex-1 min-h-0 space-y-1.5 overflow-y-auto pr-1">
-              <UserSidebarMenu />
-            </nav>
+          <div className="relative flex-1 min-h-0 overflow-hidden rounded-tr-[36px] shadow-[6px_0_28px_-12px_rgba(90,129,250,0.16)]">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#FAF9F5]">
+              <div className="absolute -top-12 -left-10 h-56 w-56 rounded-full bg-[#F2F5FF]/85 blur-2xl" />
+              <div className="absolute top-1/3 -right-12 h-52 w-52 rounded-full bg-[#CDDEFF]/45 blur-2xl" />
+              <div className="absolute -bottom-14 left-6 h-56 w-56 rounded-full bg-[#5A81FA]/25 blur-2xl" />
+            </div>
 
-            <div className="pt-4 border-t border-white/10">
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-indigo-200/80 hover:bg-white/10 hover:text-white transition cursor-pointer"
-              >
-                <LogOut className="h-4 w-4 shrink-0" />
-                <span>Keluar</span>
-              </button>
+            <div
+              className={`relative z-10 flex h-full flex-col justify-between rounded-tr-[36px] border-t border-r border-[#CDDEFF]/40 bg-white/65 py-7 text-[#5A81FA] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all duration-200 ${
+                isSidebarCollapsed ? 'px-2.5' : 'px-4'
+              }`}
+            >
+              <nav className="no-scrollbar flex-1 min-h-0 space-y-1.5 overflow-y-auto">
+                <UserSidebarMenu isSidebarCollapsed={isSidebarCollapsed} />
+              </nav>
+
+              <div className="pt-4 border-t border-[#CDDEFF]/40">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title={isSidebarCollapsed ? 'Keluar' : undefined}
+                  className={`w-full flex items-center gap-3 rounded-xl border border-transparent py-2.5 text-sm font-medium text-[#5A81FA]/80 hover:border-[#CDDEFF]/70 hover:bg-[#F2F5FF]/60 hover:text-[#5A81FA] transition cursor-pointer ${
+                    isSidebarCollapsed ? 'justify-center px-0' : 'px-4'
+                  }`}
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  {!isSidebarCollapsed && <span>Keluar</span>}
+                </button>
+              </div>
             </div>
           </div>
         </aside>
@@ -71,44 +80,42 @@ export const UserLayout = ({ children }: UserLayoutProps) => {
               className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
               onClick={() => setIsMobileMenuOpen(false)}
             />
-            <div className="relative flex w-72 max-w-[85vw] flex-col overflow-hidden bg-[#29226D] p-5 text-indigo-100 shadow-2xl">
-              <div className="relative z-10 flex items-center justify-between pb-4 border-b border-white/15">
+            <div className="relative flex w-72 max-w-[85vw] flex-col overflow-hidden border-r border-white/80 bg-white/85 p-5 text-slate-700 backdrop-blur-xl shadow-2xl">
+              <div className="relative z-10 flex items-center justify-between pb-4 border-b border-slate-200/80">
                 <Link
                   to="/user/dashboard"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center gap-3"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 shadow-xs"
                 >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white shadow-xs">
-                    <img
-                      src={`${import.meta.env.BASE_URL}logo-bmti.png`}
-                      alt="Logo BMTI"
-                      className="h-7 w-7 object-contain"
-                    />
-                  </div>
+                  <img
+                    src={`${import.meta.env.BASE_URL}images/logos/logo-icon.png`}
+                    alt="Logo SIM Penugasan"
+                    className="h-9 w-9 object-contain"
+                  />
                   <div>
-                    <p className="text-sm font-extrabold text-white">SIM Tugas</p>
-                    <p className="text-xs text-indigo-200/80">Portal Pegawai</p>
+                    <p className="text-[17px] font-black leading-[0.95] tracking-tight text-[#0038FF]">SIM</p>
+                    <p className="text-[14px] font-extrabold leading-none tracking-tight text-[#F97316]">Penugasan</p>
                   </div>
                 </Link>
                 <button
                   type="button"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="rounded-lg p-1.5 text-indigo-200 hover:bg-white/10 hover:text-white"
+                  className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/60 hover:text-slate-800"
                   aria-label="Tutup menu"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <nav className="relative z-10 mt-6 flex-1 space-y-1.5 overflow-y-auto">
+              <nav className="no-scrollbar relative z-10 mt-6 flex-1 space-y-1.5 overflow-y-auto">
                 <UserSidebarMenu onNavigate={() => setIsMobileMenuOpen(false)} />
               </nav>
 
-              <div className="relative z-10 pt-4 border-t border-white/15">
+              <div className="relative z-10 pt-4 border-t border-slate-200/80">
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm font-semibold text-white hover:bg-rose-500/80 transition cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" /> Keluar
                 </button>

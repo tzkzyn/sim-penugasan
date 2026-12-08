@@ -9,7 +9,8 @@ import { readFileAsDataUrl, validateDocumentFile } from '@/utils/penugasanHelper
 export const UploadSuratPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { tasks, updateTask } = usePenugasan();
+  const { tasks: allTasks, updateTask } = usePenugasan();
+  const tasks = allTasks.filter((t) => t.status === 'SURAT_TERBIT');
   const [dragActive, setDragActive] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [selectedTask, setSelectedTask] = useState('');
@@ -95,7 +96,7 @@ export const UploadSuratPage = () => {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
-          <div className="rounded-3xl bg-white p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
+          <div className="rounded-3xl bg-white p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
             <h2 className="text-base font-bold text-slate-900 mb-4">Informasi Surat</h2>
 
             <div className="space-y-5">
@@ -104,11 +105,11 @@ export const UploadSuratPage = () => {
                 <select
                   value={selectedTask}
                   onChange={(e) => setSelectedTask(e.target.value)}
-                  className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 transition-colors cursor-pointer"
+                  className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition-colors cursor-pointer"
                 >
-                  <option value="">-- Pilih Penugasan (Tugas Disetujui / Draft) --</option>
+                  <option value="">-- Pilih Penugasan (Sudah Disetujui) --</option>
                   {tasks.length === 0 ? (
-                    <option value="" disabled>Belum ada data penugasan</option>
+                    <option value="" disabled>Belum ada penugasan yang disetujui</option>
                   ) : (
                     tasks.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -125,20 +126,20 @@ export const UploadSuratPage = () => {
                   rows={3}
                   value={catatan}
                   onChange={(e) => setCatatan(e.target.value)}
-                  className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 transition-colors"
+                  className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition-colors"
                   placeholder="Tambahkan catatan atau deskripsi jika diperlukan..."
                 ></textarea>
               </div>
             </div>
           </div>
 
-          <div className="rounded-3xl bg-white p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
+          <div className="rounded-3xl bg-white p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
             <h2 className="text-base font-bold text-slate-900 mb-4">Upload Dokumen</h2>
 
             {!file ? (
               <div
                 className={`relative flex flex-col items-center justify-center rounded-3xl border-2 border-dashed p-12 transition-all duration-200 ease-in-out ${
-                  dragActive ? 'border-[#29226D] bg-[#29226D]/5 scale-[1.01]' : 'border-slate-200 bg-[#F8FAFD] hover:border-[#29226D]'
+                  dragActive ? 'border-[#5A81FA] bg-[#5A81FA]/5 scale-[1.01]' : 'border-slate-200 bg-[#F8FAFD] hover:border-[#5A81FA]'
                 }`}
                 onDragEnter={handleDrag}
                 onDragLeave={handleDrag}
@@ -151,7 +152,7 @@ export const UploadSuratPage = () => {
                   onChange={handleChange}
                   accept=".pdf,.doc,.docx"
                 />
-                <div className={`rounded-2xl bg-[#29226D] p-4 shadow-md shadow-[#29226D]/25 mb-4 text-white transition-transform duration-200 ${dragActive ? 'scale-110' : ''}`}>
+                <div className={`rounded-2xl bg-[#5A81FA] p-4 shadow-md shadow-[#5A81FA]/25 mb-4 text-white transition-transform duration-200 ${dragActive ? 'scale-110' : ''}`}>
                   <UploadCloud className="h-8 w-8" />
                 </div>
                 <p className="text-sm font-bold text-slate-800">Klik atau seret file ke area ini</p>
@@ -184,7 +185,7 @@ export const UploadSuratPage = () => {
         </div>
 
         <div className="lg:col-span-1">
-          <div className="rounded-3xl bg-[#29226D] p-6 text-white shadow-[0_14px_30px_-10px_rgba(41,34,109,0.55)] sticky top-6 space-y-6">
+          <div className="rounded-3xl bg-[#2C3D8F] p-6 text-white shadow-[0_14px_30px_-10px_rgba(44,61,143,0.45)] sticky top-6 space-y-6">
             <h2 className="text-base font-bold">Ringkasan Aksi</h2>
 
             <ul className="space-y-4 text-xs text-indigo-100">
@@ -208,7 +209,7 @@ export const UploadSuratPage = () => {
               onClick={handleSubmitUpload}
               className={`w-full rounded-2xl px-4 py-3.5 text-xs font-bold transition-all duration-200 flex items-center justify-center gap-2 ${
                 file && selectedTask && !isUploading
-                  ? 'bg-[#F59E0B] text-white hover:bg-amber-400 shadow-lg cursor-pointer'
+                  ? 'bg-[#F97316] text-white hover:bg-amber-400 shadow-lg cursor-pointer'
                   : 'bg-white/10 text-white/40 cursor-not-allowed'
               }`}
             >

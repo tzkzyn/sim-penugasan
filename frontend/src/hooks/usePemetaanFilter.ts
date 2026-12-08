@@ -11,9 +11,14 @@ export const usePemetaanFilter = () => {
   const [selectedPegawaiId, setSelectedPegawaiId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Build map locations from real-time ajuan surat tugas
+  // Build map locations from approved ajuan surat tugas (SURAT_TERBIT only)
+  const approvedTasks = useMemo(
+    () => tasks.filter((item) => item.status === 'SURAT_TERBIT'),
+    [tasks],
+  );
+
   const mapLocations: LokasiPenugasanPegawai[] = useMemo(() =>
-    tasks.map((item) => ({
+    approvedTasks.map((item) => ({
       id: `approved-${item.id}`,
       suratTugasId: item.id,
       nomorSurat: item.nomorSurat,
@@ -26,10 +31,10 @@ export const usePemetaanFilter = () => {
       koordinat: item.koordinat || [-6.2088, 106.8456],
       tanggalMulai: item.tanggalMulai,
       tanggalSelesai: item.tanggalSelesai,
-      status: item.status === 'SURAT_TERBIT' ? 'AKTIF' as const : item.status === 'DITOLAK' ? 'SELESAI' as const : 'MENDATANG' as const,
+      status: 'AKTIF' as const,
       markerType: 'approvedAjuan' as const,
     })),
-    [tasks]);
+    [approvedTasks]);
 
   // Get unique pegawai from all ajuan surat tugas
   const allPegawaiInPenugasan = useMemo(() => {

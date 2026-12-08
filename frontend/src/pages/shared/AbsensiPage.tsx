@@ -9,25 +9,21 @@ import {
   Users,
   Clock,
   CheckCircle2,
-  CheckSquare,
   Calendar as CalendarIcon,
   ArrowUpRight,
 } from 'lucide-react';
 import { UserPresensiPegawaiLainTab } from '@/components/user/UserPresensiPegawaiLainTab';
-import { ApprovalCutiPage } from '@/pages/shared/ApprovalCutiPage';
 
 export const AbsensiPage = () => {
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
-  const canVerifyCuti = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+  const canViewOtherPresensi =
+    user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+  const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<'PRIBADI' | 'PEGAWAI_LAIN' | 'VERIFIKASI_CUTI'>(
-    tabParam === 'verifikasi-cuti' && canVerifyCuti
-      ? 'VERIFIKASI_CUTI'
-      : tabParam === 'pegawai-lain'
-        ? 'PEGAWAI_LAIN'
-        : 'PRIBADI',
-  );
+  const activeTab: 'PRIBADI' | 'PEGAWAI_LAIN' =
+    canViewOtherPresensi && tabParam === 'pegawai-lain'
+      ? 'PEGAWAI_LAIN'
+      : 'PRIBADI';
   const [tanggalHariIni, setTanggalHariIni] = useState(() => new Date());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -84,51 +80,43 @@ export const AbsensiPage = () => {
       {/* Header + Tab Pill */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
             <CalendarCheck className="h-5 w-5" />
           </div>
           <div>
             <h1 className="text-lg font-bold text-slate-900 tracking-tight">Manajemen Presensi &amp; Kehadiran</h1>
             <p className="text-xs text-slate-400">
-              Rekap presensi harian, clock-in/out kehadiran, dan log presensi pegawai.
+              {canViewOtherPresensi
+                ? 'Rekap presensi harian, clock-in/out kehadiran, dan log presensi pegawai.'
+                : 'Rekap presensi harian dan clock-in/out kehadiran Anda.'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 rounded-2xl bg-white p-1 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] text-xs font-semibold w-fit">
-          <button
-            type="button"
-            onClick={() => setActiveTab('PRIBADI')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all cursor-pointer ${
-              activeTab === 'PRIBADI' ? 'bg-[#29226D] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>Presensi Saya</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('PEGAWAI_LAIN')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all cursor-pointer ${
-              activeTab === 'PEGAWAI_LAIN' ? 'bg-[#29226D] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Presensi Pegawai Lain</span>
-          </button>
-          {canVerifyCuti && (
+        {canViewOtherPresensi && (
+          <div className="flex items-center gap-1 rounded-2xl bg-white p-1 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] text-xs font-semibold w-fit">
             <button
               type="button"
-              onClick={() => setActiveTab('VERIFIKASI_CUTI')}
+              onClick={() => setSearchParams({}, { replace: true })}
               className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all cursor-pointer ${
-                activeTab === 'VERIFIKASI_CUTI' ? 'bg-[#29226D] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                activeTab === 'PRIBADI' ? 'bg-[#5A81FA] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <CheckSquare className="w-3.5 h-3.5" />
-              <span>Verifikasi Izin &amp; Cuti</span>
+              <User className="w-3.5 h-3.5" />
+              <span>Presensi Saya</span>
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={() => setSearchParams({ tab: 'pegawai-lain' }, { replace: true })}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all cursor-pointer ${
+                activeTab === 'PEGAWAI_LAIN' ? 'bg-[#5A81FA] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>Presensi Pegawai Lain</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {toastMessage && (
@@ -143,9 +131,9 @@ export const AbsensiPage = () => {
         <div className="space-y-6">
           {/* Card Form Action Presensi Hari Ini + 4 Ringkasan */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-            <div className="xl:col-span-5 bg-[#29226D] text-white p-6 rounded-3xl shadow-[0_14px_30px_-10px_rgba(41,34,109,0.55)] space-y-5 flex flex-col justify-between">
+            <div className="xl:col-span-5 bg-[#2C3D8F] text-white p-6 rounded-3xl shadow-[0_14px_30px_-10px_rgba(44,61,143,0.45)] space-y-5 flex flex-col justify-between">
               <div>
-                <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                <span className="inline-flex items-center rounded-full bg-[#5A81FA] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-xs">
                   Status Presensi Hari Ini
                 </span>
                 <h3 className="text-xl font-extrabold mt-3 tracking-tight">
@@ -187,7 +175,7 @@ export const AbsensiPage = () => {
                     sudahAbsenPulang
                       ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40 cursor-not-allowed'
                       : sudahAbsenMasuk
-                      ? 'bg-[#F59E0B] hover:bg-amber-400 text-white shadow-md'
+                      ? 'bg-[#F97316] hover:bg-amber-400 text-white shadow-md'
                       : 'bg-white/15 text-white/50 cursor-not-allowed'
                   }`}
                 >
@@ -199,7 +187,7 @@ export const AbsensiPage = () => {
 
             {/* Statistik Quick Summary 2x2 */}
             <div className="xl:col-span-7 grid grid-cols-2 gap-4">
-              <div className="bg-white p-5 rounded-3xl shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] flex items-center justify-between gap-4">
+              <div className="bg-white p-5 rounded-3xl shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] flex items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold text-slate-400">Hadir Tepat Waktu</p>
                   <span className="text-2xl font-extrabold text-slate-900 mt-1.5 block">{totalHadirCount} Hari</span>
@@ -209,7 +197,7 @@ export const AbsensiPage = () => {
                 </div>
               </div>
 
-              <div className={`p-5 rounded-3xl shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] flex items-center justify-between gap-4 ${
+              <div className={`p-5 rounded-3xl shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] flex items-center justify-between gap-4 ${
                 totalTerlambatCount > 0 ? 'bg-rose-50/70 ring-1 ring-rose-200' : 'bg-white'
               }`}>
                 <div>
@@ -232,7 +220,7 @@ export const AbsensiPage = () => {
                 </div>
               </div>
 
-              <div className="bg-white p-5 rounded-3xl shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] flex items-center justify-between gap-4">
+              <div className="bg-white p-5 rounded-3xl shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] flex items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold text-slate-400">Izin / Sakit Resmi</p>
                   <span className="text-2xl font-extrabold text-slate-900 mt-1.5 block">{totalIzinCount} Hari</span>
@@ -242,12 +230,12 @@ export const AbsensiPage = () => {
                 </div>
               </div>
 
-              <div className="bg-white p-5 rounded-3xl shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] flex items-center justify-between gap-4">
+              <div className="bg-white p-5 rounded-3xl shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] flex items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold text-slate-400">Tingkat Kehadiran</p>
-                  <span className="text-2xl font-extrabold text-[#29226D] mt-1.5 block">{persentaseKehadiranReal}%</span>
+                  <span className="text-2xl font-extrabold text-[#5A81FA] mt-1.5 block">{persentaseKehadiranReal}%</span>
                 </div>
-                <div className="w-11 h-11 rounded-2xl bg-[#29226D]/10 text-[#29226D] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#5A81FA]/10 text-[#5A81FA] flex items-center justify-center shrink-0">
                   <ArrowUpRight className="w-5 h-5" />
                 </div>
               </div>
@@ -255,13 +243,13 @@ export const AbsensiPage = () => {
           </div>
 
           {/* DETAIL RIWAYAT PRESENSI PRIBADI */}
-          <div className="bg-white rounded-3xl p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-4">
+          <div className="bg-white rounded-3xl p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
-                <Clock className="w-4 h-4 text-[#29226D]" />
+                <Clock className="w-4 h-4 text-[#5A81FA]" />
                 <span>Riwayat Presensi Pribadi</span>
               </h3>
-              <span className="rounded-full bg-[#F5F7FB] px-3 py-1 text-xs font-semibold text-[#29226D]">
+              <span className="rounded-full bg-[#F5F7FB] px-3 py-1 text-xs font-semibold text-[#5A81FA]">
                 {myAttendanceList.length} Catatan
               </span>
             </div>
@@ -316,11 +304,6 @@ export const AbsensiPage = () => {
       {/* SUB-MENU 2: PRESENSI PEGAWAI LAIN */}
       {activeTab === 'PEGAWAI_LAIN' && (
         <UserPresensiPegawaiLainTab riwayatPresensi={riwayatPresensi} />
-      )}
-
-      {/* SUB-MENU 3: VERIFIKASI IZIN & CUTI */}
-      {activeTab === 'VERIFIKASI_CUTI' && canVerifyCuti && (
-        <ApprovalCutiPage embedded />
       )}
     </div>
   );

@@ -17,7 +17,7 @@ const JENIS_DINAS_COLORS: Record<string, { bg: string; text: string; border: str
   Luar: { bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-300', dot: '#3b82f6' },
   Dalam: { bg: 'bg-emerald-100', text: 'text-emerald-800', border: 'border-emerald-300', dot: '#10b981' },
   Daring: { bg: 'bg-violet-100', text: 'text-violet-800', border: 'border-violet-300', dot: '#8b5cf6' },
-  Izin: { bg: 'bg-amber-100', text: 'text-amber-800', border: 'border-amber-300', dot: '#f59e0b' },
+  Izin: { bg: 'bg-amber-100', text: 'text-amber-800', border: 'border-amber-300', dot: '#F97316' },
 };
 
 interface CalendarEntry {

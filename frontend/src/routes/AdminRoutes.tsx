@@ -6,6 +6,7 @@ import { PageLoader } from '@/components/ui/PageLoader';
 const DashboardPage = lazy(() => import('@/pages/shared/AdminDashboardPage').then(m => ({ default: m.DashboardPage })));
 const AnggotaPage = lazy(() => import('@/pages/shared/AnggotaPage').then(m => ({ default: m.AnggotaPage })));
 const AbsensiPage = lazy(() => import('@/pages/shared/AbsensiPage').then(m => ({ default: m.AbsensiPage })));
+const ApprovalCutiPage = lazy(() => import('@/pages/shared/ApprovalCutiPage').then(m => ({ default: m.ApprovalCutiPage })));
 const PemetaanPage = lazy(() => import('@/pages/shared/PemetaanPage').then(m => ({ default: m.PemetaanPage })));
 const NotifikasiPage = lazy(() => import('@/pages/shared/NotifikasiPage').then(m => ({ default: m.NotifikasiPage })));
 const ProfilePage = lazy(() => import('@/pages/shared/ProfilePage').then(m => ({ default: m.ProfilePage })));
@@ -17,6 +18,7 @@ const MonitoringTugasPage = lazy(() => import('@/pages/shared/MonitoringTugasPag
 const UploadSuratPage = lazy(() => import('@/pages/admin/UploadSuratPage').then(m => ({ default: m.UploadSuratPage })));
 const TemplateSuratPage = lazy(() => import('@/pages/admin/TemplateSuratPage').then(m => ({ default: m.TemplateSuratPage })));
 const ArsipSuratLaporanPage = lazy(() => import('@/pages/shared/ArsipSuratLaporanPage').then(m => ({ default: m.ArsipSuratLaporanPage })));
+const RekapPenugasanPage = lazy(() => import('@/pages/shared/RekapPenugasanPage').then(m => ({ default: m.RekapPenugasanPage })));
 
 export const AdminRoutes = () => {
   return (
@@ -29,11 +31,11 @@ export const AdminRoutes = () => {
         {/* Pegawai / Template / Rekap */}
         <Route path="pegawai/detail" element={<DetailPegawaiPage />} />
         <Route path="template-surat" element={<TemplateSuratPage />} />
-        <Route path="rekap-penugasan" element={<Navigate to="/admin/arsip?tab=rekap-selesai" replace />} />
+        <Route path="rekap-penugasan" element={<RekapPenugasanPage />} />
         
         {/* Absensi */}
         <Route path="absensi" element={<AbsensiPage />} />
-        <Route path="absensi/verifikasi" element={<Navigate to="/admin/absensi?tab=verifikasi-cuti" replace />} />
+        <Route path="absensi/verifikasi" element={<ApprovalCutiPage />} />
         
         {/* Tugas / Penugasan */}
         <Route path="tugas" element={<Navigate to="/admin/arsip" replace />} />

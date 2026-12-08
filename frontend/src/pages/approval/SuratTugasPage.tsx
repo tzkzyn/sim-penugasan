@@ -68,9 +68,9 @@ export const SuratTugasPage = () => {
     <div className="mx-auto max-w-7xl space-y-5 p-2 sm:p-4">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between px-1 pt-1">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
-            <FileText className="w-4 h-4" />
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
+            <FileText className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-lg font-bold text-slate-900 tracking-tight">Daftar Surat Tugas Unit {user?.unitKerja || ''}</h1>
@@ -80,7 +80,7 @@ export const SuratTugasPage = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_6px_24px_-6px_rgba(30,64,175,0.08)] sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-3xl bg-white p-4 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -121,7 +121,7 @@ export const SuratTugasPage = () => {
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-[0_6px_24px_-6px_rgba(30,64,175,0.08)]">
+      <div className="overflow-hidden rounded-3xl bg-white shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm border-collapse">
             <thead>

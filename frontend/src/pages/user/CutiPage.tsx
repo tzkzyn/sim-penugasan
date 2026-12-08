@@ -17,9 +17,15 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePengajuanCuti } from '@/hooks/usePengajuanCuti';
 import {
   formatDate as formatTanggal,
+  formatLaunchDateTime,
   formatShortDate,
+  parseTimestampWithTime,
   toIsoDateString as tanggalHariIni,
 } from '@/utils/formatter';
+import {
+  MAX_UPLOAD_FILE_BYTES,
+  readFileAsDataUrl,
+} from '@/utils/penugasanHelpers';
 import type { JenisPengajuanCuti, PengajuanCuti } from '@/types';
 
 type JenisPengajuan = JenisPengajuanCuti;
@@ -33,6 +39,7 @@ export const CutiPage = () => {
   const [alasan, setAlasan] = useState('');
   const [lampiranNama, setLampiranNama] = useState<string>('');
   const [lampiranFileUrl, setLampiranFileUrl] = useState<string | null>(null);
+  const [lampiranDataUrl, setLampiranDataUrl] = useState<string>('');
   const [lampiranMime, setLampiranMime] = useState<string>('');
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
@@ -66,15 +73,26 @@ export const CutiPage = () => {
     return { total: myPengajuan.length, menunggu, disetujui };
   }, [myPengajuan]);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      if (lampiranFileUrl) {
-        URL.revokeObjectURL(lampiranFileUrl);
-      }
-      setLampiranNama(file.name);
-      setLampiranMime(file.type || '');
-      setLampiranFileUrl(URL.createObjectURL(file));
+    if (!file) return;
+    if (file.size > MAX_UPLOAD_FILE_BYTES) {
+      setErrorPesan('Ukuran file lampiran maksimal 10MB.');
+      e.target.value = '';
+      return;
+    }
+    setErrorPesan('');
+    if (lampiranFileUrl) {
+      URL.revokeObjectURL(lampiranFileUrl);
+    }
+    setLampiranNama(file.name);
+    setLampiranMime(file.type || '');
+    setLampiranFileUrl(URL.createObjectURL(file));
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setLampiranDataUrl(dataUrl);
+    } catch {
+      setErrorPesan('Gagal membaca file lampiran.');
     }
   };
 
@@ -84,6 +102,7 @@ export const CutiPage = () => {
     }
     setLampiranNama('');
     setLampiranMime('');
+    setLampiranDataUrl('');
     setLampiranFileUrl(null);
     setIsPreviewOpen(false);
   };
@@ -120,6 +139,7 @@ export const CutiPage = () => {
       selesai: tanggalSelesai,
       alasan: alasan.trim(),
       dokumenLampiran: lampiranNama || undefined,
+      dokumenLampiranUrl: lampiranDataUrl || undefined,
       status: 'MENUNGGU',
       tanggalPengajuan: tglSekarang,
     };
@@ -149,7 +169,7 @@ export const CutiPage = () => {
     <div className="max-w-[1400px] mx-auto space-y-6">
       {/* Header Banner */}
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+        <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
           <Calendar className="h-5 w-5" />
         </div>
         <div>
@@ -162,9 +182,9 @@ export const CutiPage = () => {
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Form Pengajuan */}
-        <section className="xl:col-span-7 rounded-3xl bg-white p-6 sm:p-7 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
+        <section className="xl:col-span-7 rounded-3xl bg-white p-6 sm:p-7 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
           <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#29226D]/10 text-[#29226D]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5A81FA]/10 text-[#5A81FA]">
               <FilePlus2 className="h-4 w-4" />
             </span>
             <h2 className="text-base font-bold text-slate-900">Form Permohonan Izin / Cuti</h2>
@@ -178,7 +198,7 @@ export const CutiPage = () => {
               <select
                 value={jenis}
                 onChange={(e) => setJenis(e.target.value as JenisPengajuan)}
-                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm font-medium text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#29226D]/25 transition cursor-pointer"
+                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm font-medium text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#5A81FA]/25 transition cursor-pointer"
               >
                 <option value="CUTI">Cuti Tahunan (Hak 12 Hari Kerja)</option>
                 <option value="IZIN">Izin Keperluan Mendesak / Kepentingan Pribadi</option>
@@ -198,7 +218,7 @@ export const CutiPage = () => {
                   min={hariIni}
                   value={tanggalMulai}
                   onChange={(e) => setTanggalMulai(e.target.value)}
-                  className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#29226D]/25 transition cursor-pointer"
+                  className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#5A81FA]/25 transition cursor-pointer"
                 />
               </div>
 
@@ -212,7 +232,7 @@ export const CutiPage = () => {
                   min={tanggalMulai || hariIni}
                   value={tanggalSelesai}
                   onChange={(e) => setTanggalSelesai(e.target.value)}
-                  className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#29226D]/25 transition cursor-pointer"
+                  className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#5A81FA]/25 transition cursor-pointer"
                 />
               </div>
             </div>
@@ -227,7 +247,7 @@ export const CutiPage = () => {
                 value={alasan}
                 onChange={(e) => setAlasan(e.target.value)}
                 placeholder="Tuliskan secara jelas keperluan izin atau cuti Anda..."
-                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:ring-2 focus:ring-[#29226D]/25 transition"
+                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-3 text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:bg-white focus:ring-2 focus:ring-[#5A81FA]/25 transition"
               />
             </div>
 
@@ -237,8 +257,8 @@ export const CutiPage = () => {
                 Dokumen Pendukung / Surat Keterangan (Opsional)
               </label>
               <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#F5F7FB] rounded-2xl text-xs font-semibold text-slate-700 hover:bg-[#29226D]/10 hover:text-[#29226D] cursor-pointer transition">
-                  <UploadCloud className="w-4 h-4 text-[#29226D]" />
+                <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#F5F7FB] rounded-2xl text-xs font-semibold text-slate-700 hover:bg-[#5A81FA]/10 hover:text-[#5A81FA] cursor-pointer transition">
+                  <UploadCloud className="w-4 h-4 text-[#5A81FA]" />
                   <span>{lampiranNama ? 'Ganti File' : 'Pilih File (PDF/JPG)'}</span>
                   <input
                     type="file"
@@ -248,7 +268,7 @@ export const CutiPage = () => {
                   />
                 </label>
                 {lampiranNama ? (
-                  <div className="inline-flex items-center gap-1.5 rounded-2xl bg-[#29226D]/10 px-3 py-2 text-xs font-semibold text-[#29226D]">
+                  <div className="inline-flex items-center gap-1.5 rounded-2xl bg-[#5A81FA]/10 px-3 py-2 text-xs font-semibold text-[#5A81FA]">
                     <button
                       type="button"
                       onClick={() => setIsPreviewOpen(true)}
@@ -263,7 +283,7 @@ export const CutiPage = () => {
                       type="button"
                       onClick={handleClearFile}
                       aria-label="Hapus lampiran"
-                      className="ml-1 rounded-full p-0.5 text-[#29226D]/60 hover:bg-white hover:text-rose-600 transition cursor-pointer"
+                      className="ml-1 rounded-full p-0.5 text-[#5A81FA]/60 hover:bg-white hover:text-rose-600 transition cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -294,7 +314,7 @@ export const CutiPage = () => {
                 disabled={!isFormComplete || isSubmitting}
                 className={`inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-xs font-bold transition ${
                   isFormComplete && !isSubmitting
-                    ? 'bg-[#29226D] text-white shadow-[0_10px_24px_-8px_rgba(41,34,109,0.5)] hover:bg-[#1f1957] cursor-pointer'
+                    ? 'bg-[#5A81FA] text-white shadow-[0_10px_24px_-8px_rgba(90,129,250,0.5)] hover:bg-[#466BE0] cursor-pointer'
                     : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                 }`}
               >
@@ -306,31 +326,31 @@ export const CutiPage = () => {
 
         {/* Kolom Kanan: Ringkasan Deep Indigo + Riwayat */}
         <div className="xl:col-span-5 space-y-5">
-          <div className="rounded-3xl bg-[#29226D] p-6 text-white shadow-[0_14px_30px_-10px_rgba(41,34,109,0.55)] space-y-4">
+          <div className="rounded-3xl bg-[#2C3D8F] p-6 text-white shadow-[0_14px_30px_-10px_rgba(44,61,143,0.45)] space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              <span className="inline-flex items-center rounded-full bg-[#5A81FA] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-xs">
                 Ringkasan Permohonan
               </span>
-              <span className="text-[11px] font-semibold text-indigo-200">Hak Cuti: 12 Hari/Thn</span>
+              <span className="text-[11px] font-semibold text-[#F2F5FF]">Hak Cuti: 12 Hari/Thn</span>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-2xl bg-white/10 p-3">
-                <p className="text-[10px] text-indigo-200">Total</p>
+              <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
+                <p className="text-[10px] text-[#F2F5FF]">Total</p>
                 <p className="text-xl font-extrabold text-white mt-1">{cutiStats.total}</p>
               </div>
-              <div className="rounded-2xl bg-white/10 p-3">
-                <p className="text-[10px] text-indigo-200">Menunggu</p>
-                <p className="text-xl font-extrabold text-amber-300 mt-1">{cutiStats.menunggu}</p>
+              <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
+                <p className="text-[10px] text-[#F2F5FF]">Menunggu</p>
+                <p className="text-xl font-extrabold text-white mt-1">{cutiStats.menunggu}</p>
               </div>
-              <div className="rounded-2xl bg-white/10 p-3">
-                <p className="text-[10px] text-indigo-200">Disetujui</p>
-                <p className="text-xl font-extrabold text-emerald-300 mt-1">{cutiStats.disetujui}</p>
+              <div className="rounded-2xl bg-white/10 border border-white/15 p-3">
+                <p className="text-[10px] text-[#F2F5FF]">Disetujui</p>
+                <p className="text-xl font-extrabold text-white mt-1">{cutiStats.disetujui}</p>
               </div>
             </div>
           </div>
 
-          <section className="rounded-3xl bg-white p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
+          <section className="rounded-3xl bg-white p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
             <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Status &amp; Riwayat Permohonan</h2>
@@ -338,7 +358,7 @@ export const CutiPage = () => {
                   Daftar permohonan dan status verifikasi pimpinan.
                 </p>
               </div>
-              <span className="rounded-full bg-[#F5F7FB] px-2.5 py-1 text-[11px] font-bold text-[#29226D]">
+              <span className="rounded-full bg-[#F5F7FB] px-2.5 py-1 text-[11px] font-bold text-[#5A81FA]">
                 {myPengajuan.length}
               </span>
             </div>
@@ -376,7 +396,7 @@ export const CutiPage = () => {
                   </div>
 
                   <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                    <Clock className="h-3.5 w-3.5 text-[#29226D]" />
+                    <Clock className="h-3.5 w-3.5 text-[#5A81FA]" />
                     <span>
                       {formatTanggal(item.mulai)} s/d {formatTanggal(item.selesai)}
                     </span>
@@ -387,19 +407,28 @@ export const CutiPage = () => {
                   </p>
 
                   {item.dokumenLampiran && (
-                    <div className="text-[11px] text-[#29226D] font-medium flex items-center gap-1">
+                    <div className="text-[11px] text-[#5A81FA] font-medium flex items-center gap-1">
                       <FileText className="w-3.5 h-3.5" />
                       <span>Lampiran: {item.dokumenLampiran}</span>
                     </div>
                   )}
 
                   {/* Feedback dari Atasan */}
-                  {item.disetujuiOleh && (
-                    <div className="text-[11px] text-slate-500 flex items-center gap-1 pt-1 border-t border-slate-200/60">
-                      <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>
-                        Diverifikasi oleh: <strong>{item.disetujuiOleh}</strong>
+                  {(item.disetujuiOleh || item.disetujuiPada) && (
+                    <div className="text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
+                      <span className="flex items-center gap-1">
+                        <UserCheck className={`w-3.5 h-3.5 ${item.status === 'DITOLAK' ? 'text-rose-500' : 'text-emerald-600'}`} />
+                        <span>
+                          {item.status === 'DITOLAK' ? 'Ditolak oleh:' : 'Diverifikasi oleh:'}{' '}
+                          <strong>{item.disetujuiOleh || 'Verifikator'}</strong>
+                        </span>
                       </span>
+                      {item.disetujuiPada && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                          <Clock className="w-3 h-3 text-[#5A81FA]" />
+                          {formatLaunchDateTime(parseTimestampWithTime(item.disetujuiPada)) || item.disetujuiPada}
+                        </span>
+                      )}
                     </div>
                   )}
 
@@ -429,7 +458,7 @@ export const CutiPage = () => {
           <div className="w-full max-w-3xl rounded-3xl bg-white p-5 sm:p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2 min-w-0">
-                <FileText className="h-5 w-5 text-[#29226D] shrink-0" />
+                <FileText className="h-5 w-5 text-[#5A81FA] shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 truncate">{lampiranNama}</h3>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -437,7 +466,7 @@ export const CutiPage = () => {
                   href={lampiranFileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-xl bg-[#F5F7FB] px-3 py-1.5 text-xs font-semibold text-[#29226D] hover:bg-[#29226D] hover:text-white transition"
+                  className="rounded-xl bg-[#F5F7FB] px-3 py-1.5 text-xs font-semibold text-[#5A81FA] hover:bg-[#5A81FA] hover:text-white transition"
                 >
                   Buka di Tab Baru
                 </a>
@@ -474,7 +503,7 @@ export const CutiPage = () => {
                   <a
                     href={lampiranFileUrl}
                     download={lampiranNama}
-                    className="inline-block rounded-xl bg-[#29226D] px-4 py-2 text-xs font-bold text-white hover:bg-[#1f1957]"
+                    className="inline-block rounded-xl bg-[#5A81FA] px-4 py-2 text-xs font-bold text-white hover:bg-[#466BE0]"
                   >
                     Unduh {lampiranNama}
                   </a>

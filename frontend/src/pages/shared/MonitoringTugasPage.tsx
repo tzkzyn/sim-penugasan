@@ -1,11 +1,17 @@
 import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { usePokja } from '@/hooks/usePokja';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
-import { getAdminBasePath, parseLocalDate } from '@/utils/formatter';
-import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
+import { DashboardAjuanDetailModal } from '@/components/ui/DashboardAjuanDetailModal';
+import type { AjuanSuratTugas } from '@/types';
+import { formatLokasiDisplay, getAdminBasePath, parseLocalDate } from '@/utils/formatter';
+import {
+  buildUnitKerjaOptions,
+  getTaskDecisionTimeInfo,
+  sortTasksNewestFirst,
+} from '@/utils/penugasanHelpers';
 import {
   Activity,
   Search,
@@ -15,13 +21,17 @@ import {
   Clock,
   ArrowRight,
   TrendingUp,
-  ShieldCheck
+  ShieldCheck,
+  AlertTriangle,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { id } from 'date-fns/locale';
 
 export const MonitoringTugasPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const basePrefix = getAdminBasePath(user?.role);
@@ -34,10 +44,18 @@ export const MonitoringTugasPage = () => {
   );
   const [searchTerm, setSearchTerm] = useState('');
   const [unitFilter, setUnitFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sortOrder, setSortOrder] = useState<'NEWEST' | 'OLDEST'>('NEWEST');
+  const [detailTask, setDetailTask] = useState<AjuanSuratTugas | null>(null);
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const initial = searchParams.get('status');
+    if (initial === 'PROSES' || initial === 'PERSETUJUAN_PIMPINAN' || initial === 'VERIFIKASI_SUBBAGIAN') {
+      return 'PROSES';
+    }
+    return initial === 'SURAT_TERBIT' || initial === 'DITOLAK' ? initial : 'ALL';
+  });
 
   const filteredTasks = useMemo(() => {
-    return tasks.filter((task) => {
+    const filtered = tasks.filter((task) => {
       const matchSearch =
         task.perihal.toLowerCase().includes(searchTerm.toLowerCase()) ||
         task.nomorSurat.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -45,11 +63,18 @@ export const MonitoringTugasPage = () => {
         task.pegawaiDitugaskan.some((p) => p.nama.toLowerCase().includes(searchTerm.toLowerCase()));
 
       const matchUnit = unitFilter === 'ALL' || task.unitKerja === unitFilter;
-      const matchStatus = statusFilter === 'ALL' || task.status === statusFilter;
+      const matchStatus =
+        statusFilter === 'ALL'
+          ? true
+          : statusFilter === 'PROSES'
+            ? task.status === 'VERIFIKASI_SUBBAGIAN' || task.status === 'PERSETUJUAN_PIMPINAN'
+            : task.status === statusFilter;
 
       return matchSearch && matchUnit && matchStatus;
     });
-  }, [tasks, searchTerm, unitFilter, statusFilter]);
+    const sorted = sortTasksNewestFirst(filtered);
+    return sortOrder === 'OLDEST' ? [...sorted].reverse() : sorted;
+  }, [tasks, searchTerm, unitFilter, statusFilter, sortOrder]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -84,12 +109,12 @@ export const MonitoringTugasPage = () => {
       {/* Title & Action */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
             {isSuperAdmin ? <ShieldCheck className="h-5 w-5" /> : <Activity className="h-5 w-5" />}
           </div>
           <div>
             <h1 className="text-lg font-bold text-slate-900 tracking-tight">
-              {isSuperAdmin ? 'Monitoring Penugasan Global (Super Admin)' : 'Monitoring Real-Time Penugasan'}
+              {isSuperAdmin ? 'Status Ajuan Penugasan Global' : 'Status Ajuan Penugasan'}
             </h1>
             <p className="text-xs text-slate-400">
               {isSuperAdmin
@@ -98,31 +123,33 @@ export const MonitoringTugasPage = () => {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate(`${basePrefix}/tugas/buat`)}
-          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#29226D] px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(41,34,109,0.45)] hover:bg-[#1f1957] transition cursor-pointer shrink-0"
-        >
-          + Buat Tugas Baru
-        </button>
+        {!isSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => navigate(`${basePrefix}/tugas/buat`)}
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#5A81FA] px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(90,129,250,0.45)] hover:bg-[#466BE0] transition cursor-pointer shrink-0"
+          >
+            + Buat Tugas Baru
+          </button>
+        )}
       </div>
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Penugasan</p>
               <p className="text-2xl font-extrabold text-slate-900 mt-1">{stats.total}</p>
             </div>
-            <div className="rounded-2xl bg-[#29226D]/10 p-3 text-[#29226D]">
+            <div className="rounded-2xl bg-[#5A81FA]/10 p-3 text-[#5A81FA]">
               <TrendingUp className="h-5 w-5" />
             </div>
           </div>
           <p className="text-[11px] text-slate-400 mt-3">Akumulasi seluruh surat tugas tercatat</p>
         </div>
 
-        <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Sedang Bertugas</p>
@@ -135,7 +162,7 @@ export const MonitoringTugasPage = () => {
           <p className="text-[11px] text-slate-400 mt-3">Surat terbit &amp; tim aktif di lokasi</p>
         </div>
 
-        <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
+        <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Proses Persetujuan</p>
@@ -145,7 +172,7 @@ export const MonitoringTugasPage = () => {
               <Clock className="h-5 w-5" />
             </div>
           </div>
-          <p className="text-[11px] text-slate-400 mt-3">Menunggu verifikasi kasubag/pimpinan</p>
+          <p className="text-[11px] text-slate-400 mt-3">Menunggu persetujuan akun Approval</p>
         </div>
       </div>
 
@@ -158,7 +185,7 @@ export const MonitoringTugasPage = () => {
             placeholder="Cari perihal, nomor surat, lokasi, atau nama pegawai..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25"
+            className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25"
           />
         </div>
 
@@ -169,7 +196,7 @@ export const MonitoringTugasPage = () => {
           <select
             value={unitFilter}
             onChange={(e) => setUnitFilter(e.target.value)}
-            className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
+            className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer"
           >
             <option value="ALL">Semua Unit Kerja</option>
             {unitOptions.map((unit) => (
@@ -182,13 +209,37 @@ export const MonitoringTugasPage = () => {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
+            className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer"
           >
             <option value="ALL">Semua Status</option>
+            <option value="PROSES">Menunggu Approval</option>
             <option value="SURAT_TERBIT">Surat Terbit (Aktif)</option>
-            <option value="PERSETUJUAN_PIMPINAN">Persetujuan Pimpinan</option>
-            <option value="VERIFIKASI_SUBBAGIAN">Verifikasi Subbagian</option>
+            <option value="DITOLAK">Ditolak</option>
           </select>
+
+          <button
+            type="button"
+            onClick={() => setSortOrder((prev) => (prev === 'NEWEST' ? 'OLDEST' : 'NEWEST'))}
+            aria-label={sortOrder === 'NEWEST' ? 'Urutkan: Terbaru' : 'Urutkan: Terlama'}
+            title={sortOrder === 'NEWEST' ? 'Urutan saat ini: Terbaru (klik untuk Terlama)' : 'Urutan saat ini: Terlama (klik untuk Terbaru)'}
+            className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] transition cursor-pointer ${
+              sortOrder === 'OLDEST'
+                ? 'bg-[#F2F5FF] text-[#5A81FA]'
+                : 'bg-white text-slate-600 hover:text-[#5A81FA]'
+            }`}
+          >
+            {sortOrder === 'NEWEST' ? (
+              <>
+                <ArrowDownWideNarrow className="h-3.5 w-3.5" />
+                <span>Terbaru</span>
+              </>
+            ) : (
+              <>
+                <ArrowUpNarrowWide className="h-3.5 w-3.5" />
+                <span>Terlama</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
@@ -197,6 +248,7 @@ export const MonitoringTugasPage = () => {
         {filteredTasks.length > 0 ? (
           filteredTasks.map((task) => {
             const progress = calculateProgress(task);
+            const decisionTime = getTaskDecisionTimeInfo(task);
             const startDate = parseLocalDate(task.tanggalMulai);
             const endDate = parseLocalDate(task.tanggalSelesai || task.tanggalMulai);
             const totalDays =
@@ -207,25 +259,31 @@ export const MonitoringTugasPage = () => {
             return (
               <div
                 key={task.id}
-                className="rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] hover:shadow-md transition-shadow flex flex-col justify-between"
+                className="rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] hover:shadow-md transition-shadow flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                    <span className="font-mono text-xs font-bold text-[#29226D] bg-[#F5F7FB] px-3 py-1 rounded-xl">
-                      {task.nomorSurat}
+                    <span className="font-mono text-xs font-bold text-[#5A81FA] bg-[#F5F7FB] px-3 py-1 rounded-xl">
+                      {task.isExternalSinde || task.nomorSurat.startsWith('MON-ST/')
+                        ? 'Surat diterbitkan oleh SINDE'
+                        : task.nomorSurat}
                     </span>
                     <span
                       className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
                         task.status === 'SURAT_TERBIT'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : task.status === 'PERSETUJUAN_PIMPINAN'
-                          ? 'bg-[#29226D]/10 text-[#29226D] border-[#29226D]/20'
-                          : task.status === 'VERIFIKASI_SUBBAGIAN'
+                          : task.status === 'DITOLAK'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : task.status === 'PERSETUJUAN_PIMPINAN' || task.status === 'VERIFIKASI_SUBBAGIAN'
                           ? 'bg-amber-50 text-amber-700 border-amber-200'
                           : 'bg-slate-100 text-slate-600 border-slate-200'
                       }`}
                     >
-                      {task.status.replace(/_/g, ' ')}
+                      {task.status === 'DITOLAK'
+                        ? 'Ditolak'
+                        : task.status === 'PERSETUJUAN_PIMPINAN' || task.status === 'VERIFIKASI_SUBBAGIAN'
+                        ? 'Menunggu Approval'
+                        : task.status.replace(/_/g, ' ')}
                     </span>
                   </div>
 
@@ -241,7 +299,7 @@ export const MonitoringTugasPage = () => {
                     </div>
 
                     <div className="flex items-center gap-2 text-slate-500">
-                      <Calendar className="h-4 w-4 text-[#29226D] shrink-0" />
+                      <Calendar className="h-4 w-4 text-[#5A81FA] shrink-0" />
                       <span>
                         {startDate ? format(startDate, 'dd MMM', { locale: id }) : '-'} -{' '}
                         {endDate ? format(endDate, 'dd MMM yyyy', { locale: id }) : '-'} ({totalDays} Hari)
@@ -277,49 +335,105 @@ export const MonitoringTugasPage = () => {
                     </div>
                   </div>
 
-                  {/* Progress Bar */}
-                  <div className="mt-4">
-                    <div className="flex justify-between items-center text-xs mb-1">
-                      <span className="font-semibold text-slate-600">Progres Penugasan</span>
-                      <span className="font-bold text-[#29226D]">{progress}%</span>
+                  {/* Alasan Penolakan / Progress Bar */}
+                  {task.status === 'DITOLAK' ? (
+                    <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-800 space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-rose-700">
+                        <span className="inline-flex items-center gap-1.5">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          Alasan Penolakan
+                        </span>
+                        {decisionTime && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600">
+                            <Clock className="h-3 w-3" /> {decisionTime.label}: {decisionTime.formatted}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-rose-700 leading-relaxed">
+                        {task.alasanPenolakan || 'Tidak ada catatan alasan penolakan.'}
+                      </p>
                     </div>
-                    <div className="h-2 w-full bg-[#F5F7FB] rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          progress === 100
-                            ? 'bg-emerald-500'
-                            : progress >= 60
-                            ? 'bg-[#29226D]'
-                            : 'bg-[#F59E0B]'
-                        }`}
-                        style={{ width: `${progress}%` }}
-                      />
+                  ) : (
+                    <div className="mt-4 space-y-2">
+                      {decisionTime && (
+                        <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5F7FB] px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                          <Clock className="h-3 w-3 text-[#5A81FA]" />
+                          <span>
+                            {decisionTime.label}: {decisionTime.formatted}
+                          </span>
+                        </div>
+                      )}
+                      <div>
+                        <div className="flex justify-between items-center text-xs mb-1">
+                          <span className="font-semibold text-slate-600">Progres Penugasan</span>
+                          <span className="font-bold text-[#5A81FA]">{progress}%</span>
+                        </div>
+                        <div className="h-2 w-full bg-[#F5F7FB] rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              task.status === 'SURAT_TERBIT'
+                                ? 'bg-emerald-500'
+                                : 'bg-[#F97316]'
+                            }`}
+                            style={{ width: `${progress}%` }}
+                          />
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Footer Action */}
                 <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-[11px] font-medium text-slate-400">Unit: {task.unitKerja}</span>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`${basePrefix}/tugas/edit?id=${task.id}`)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#29226D] hover:underline transition cursor-pointer"
-                  >
-                    Kelola Tugas <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
+                  {task.status === 'SURAT_TERBIT' ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          `${basePrefix}/arsip?id=${encodeURIComponent(task.id)}&q=${encodeURIComponent(task.nomorSurat || task.perihal)}`,
+                        )
+                      }
+                      className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline transition cursor-pointer"
+                    >
+                      Lihat di Arsip <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  ) : isSuperAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() => setDetailTask(task)}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#5A81FA] hover:underline transition cursor-pointer"
+                    >
+                      Lihat Detail <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`${basePrefix}/tugas/edit?id=${task.id}`)}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#5A81FA] hover:underline transition cursor-pointer"
+                    >
+                      Kelola Tugas <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })
         ) : (
-          <div className="col-span-full rounded-3xl bg-white p-12 text-center text-slate-400 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
+          <div className="col-span-full rounded-3xl bg-white p-12 text-center text-slate-400 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
             <Activity className="mx-auto h-10 w-10 text-slate-300 mb-3" />
             <p className="text-base font-semibold text-slate-600">Tidak ada penugasan yang sesuai</p>
             <p className="text-xs text-slate-400 mt-1">Coba sesuaikan kata kunci pencarian atau filter unit kerja.</p>
           </div>
         )}
       </div>
+
+      <DashboardAjuanDetailModal
+        ajuan={detailTask}
+        isOpen={Boolean(detailTask)}
+        onClose={() => setDetailTask(null)}
+        formatLokasiDisplay={formatLokasiDisplay}
+      />
     </div>
   );
 };

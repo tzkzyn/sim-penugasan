@@ -24,6 +24,22 @@ const normalizeStatus = normalizeUpperText;
 const isAdminCaller = (callerRole?: string): boolean =>
   normalizeRole(callerRole) === 'ADMIN';
 
+const BULAN_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+const formatNotifTime = (): string => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+};
+
+const formatReadableDecisionTime = (now: Date = new Date()): string => {
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mmm = BULAN_SHORT_ID[now.getMonth()] || 'Jan';
+  const yyyy = now.getFullYear();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${dd} ${mmm} ${yyyy}, ${hh}:${mm} WIB`;
+};
+
 const VALID_TUGAS_STATUS = new Set([
   'DRAFT',
   'VERIFIKASI_SUBBAGIAN',
@@ -360,7 +376,110 @@ export class TugasService {
     const created = await this.prisma.suratTugas.create({
       data: payloadToCreate,
     });
+
+    await this.emitTaskCreatedNotifications(created, callerRole);
     return sanitizeTaskPegawaiData(created, callerRole);
+  }
+
+  private async emitSafeNotification(
+    targetRole: string,
+    title: string,
+    desc: string,
+    category: string,
+  ): Promise<void> {
+    try {
+      if (!this.prisma.notifikasi?.create) return;
+      await this.prisma.notifikasi.create({
+        data: {
+          targetRole,
+          title,
+          desc,
+          time: formatNotifTime(),
+          unread: true,
+          category,
+        },
+      });
+    } catch {
+      // Jangan gagalkan operasi utama jika pencatatan notifikasi gagal
+    }
+  }
+
+  private async emitTaskCreatedNotifications(
+    task: SuratTugasEntity,
+    callerRole?: string,
+  ): Promise<void> {
+    const status = normalizeStatus(task.status);
+    const nomor = typeof task.nomorSurat === 'string' ? task.nomorSurat : '-';
+    const perihal = typeof task.perihal === 'string' ? task.perihal : 'Penugasan';
+    const waktuLabel = formatReadableDecisionTime();
+
+    if (status === 'VERIFIKASI_SUBBAGIAN' || status === 'PERSETUJUAN_PIMPINAN') {
+      await this.emitSafeNotification(
+        'APPROVAL',
+        'Pengajuan Surat Tugas Baru',
+        `${nomor} — ${perihal} diajukan pada ${waktuLabel} dan menunggu verifikasi.`,
+        'APPROVAL',
+      );
+      if (normalizeRole(callerRole) === 'USER') {
+        await this.emitSafeNotification(
+          'ADMIN',
+          'Ajuan Penugasan dari Pegawai',
+          `${nomor} — ${perihal} diajukan oleh pegawai pada ${waktuLabel}.`,
+          'TUGAS',
+        );
+      }
+    }
+  }
+
+  private async emitTaskStatusNotifications(
+    prevStatus: string,
+    updated: SuratTugasEntity,
+  ): Promise<void> {
+    const nextStatus = normalizeStatus(updated.status);
+    if (!nextStatus || nextStatus === prevStatus) return;
+
+    const nomor = typeof updated.nomorSurat === 'string' ? updated.nomorSurat : '-';
+    const perihal = typeof updated.perihal === 'string' ? updated.perihal : 'Penugasan';
+    const waktuLabel = formatReadableDecisionTime();
+
+    if (
+      nextStatus === 'VERIFIKASI_SUBBAGIAN' ||
+      nextStatus === 'PERSETUJUAN_PIMPINAN'
+    ) {
+      await this.emitSafeNotification(
+        'APPROVAL',
+        prevStatus === 'DITOLAK'
+          ? 'Ajuan Perbaikan Surat Tugas'
+          : 'Surat Tugas Menunggu Persetujuan',
+        `${nomor} — ${perihal} dikirim ulang pada ${waktuLabel} dan siap ditinjau kembali.`,
+        'APPROVAL',
+      );
+    } else if (nextStatus === 'SURAT_TERBIT') {
+      await this.emitSafeNotification(
+        'ADMIN',
+        'Surat Tugas Disetujui & Terbit',
+        `${nomor} — ${perihal} diterima & disahkan pada ${waktuLabel}.`,
+        'APPROVAL',
+      );
+      await this.emitSafeNotification(
+        'USER',
+        'Surat Tugas Resmi Terbit',
+        `${nomor} — ${perihal} disetujui pada ${waktuLabel} dan siap dilaksanakan.`,
+        'TUGAS',
+      );
+    } else if (nextStatus === 'DITOLAK') {
+      const alasan =
+        typeof updated.alasanPenolakan === 'string' &&
+        updated.alasanPenolakan.trim()
+          ? ` Alasan: ${updated.alasanPenolakan.trim()}`
+          : '';
+      await this.emitSafeNotification(
+        'ADMIN',
+        'Surat Tugas Ditolak',
+        `${nomor} — ${perihal} ditolak pada ${waktuLabel}.${alasan}`,
+        'APPROVAL',
+      );
+    }
   }
 
   async update(
@@ -506,10 +625,42 @@ export class TugasService {
       payloadToSave.workflow = [...nonTerbit, terbitStep];
     }
 
+    if (effectiveStatus === 'DITOLAK') {
+      const rejectTimeLocal = formatNotifTime();
+      if (
+        typeof payloadToSave.ditolakAt !== 'string' ||
+        !payloadToSave.ditolakAt.trim()
+      ) {
+        payloadToSave.ditolakAt = new Date().toISOString();
+      }
+      if (!Array.isArray(data.workflow)) {
+        const existingWf = Array.isArray(existing['workflow'])
+          ? (existing['workflow'] as Array<Record<string, unknown>>)
+          : [];
+        payloadToSave.workflow = existingWf.map((step) =>
+          step.stage === 'PERSETUJUAN_PIMPINAN'
+            ? {
+                ...step,
+                status: 'REJECTED',
+                tanggal: rejectTimeLocal,
+                catatan:
+                  typeof payloadToSave.alasanPenolakan === 'string' &&
+                  payloadToSave.alasanPenolakan.trim()
+                    ? payloadToSave.alasanPenolakan
+                    : step.catatan || 'Ditolak oleh Pimpinan.',
+              }
+            : step,
+        );
+      }
+    }
+
     const updated = await this.prisma.suratTugas.update({
       where: { id },
       data: payloadToSave,
     });
+    if (updated) {
+      await this.emitTaskStatusNotifications(currentStatus, updated);
+    }
     return updated
       ? sanitizeTaskPegawaiData(updated, callerRole, viewerId)
       : null;

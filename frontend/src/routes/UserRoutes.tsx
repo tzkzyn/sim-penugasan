@@ -20,7 +20,7 @@ export const UserRoutes = () => {
         {/* Sub-menu Tugas */}
         <Route path="tugas" element={<Navigate to="/user/arsip" replace />} />
         <Route path="tugas/pengajuan" element={<Navigate to="/user/arsip" replace />} />
-        <Route path="tugas/laporan" element={<Navigate to="/user/arsip?tab=rekap-jp" replace />} />
+        <Route path="tugas/laporan" element={<Navigate to="/user/arsip" replace />} />
 
         {/* Sub-menu Absensi */}
         <Route path="absensi" element={<Navigate to="/user/absensi/kehadiran" replace />} />
@@ -31,6 +31,7 @@ export const UserRoutes = () => {
         <Route path="upload-surat" element={<UploadSuratPage />} />
         <Route path="pemetaan" element={<Navigate to="/user/dashboard" replace />} />
         <Route path="arsip" element={<ArsipSuratLaporanPage />} />
+        <Route path="rekap-jp" element={<Navigate to="/user/arsip" replace />} />
         <Route path="notifikasi" element={<NotifikasiPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="*" element={<Navigate to="/user/dashboard" replace />} />

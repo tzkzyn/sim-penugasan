@@ -16,6 +16,7 @@ import {
   History,
   Archive,
   LayoutTemplate,
+  Activity,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -48,11 +49,12 @@ const getSidebarMenuByRole = (role: string, prefix: string): SidebarMenuItemConf
     return [
       { to: `${prefix}/dashboard`, label: 'Dashboard', icon: LayoutDashboard },
       { to: `${prefix}/arsip`, label: 'Arsip Surat & Laporan', icon: Archive, sectionTitle: 'Penugasan' },
+      { to: `${prefix}/tugas/monitoring`, label: 'Status Ajuan', icon: Activity },
       { to: `${prefix}/rekap-penugasan`, label: 'Rekap Penugasan', icon: ChartNoAxesCombined },
       { to: `${prefix}/pemetaan`, label: 'Pemetaan', icon: MapPin },
       { to: `${prefix}/anggota`, label: 'Data Pegawai', icon: Users, sectionTitle: 'Kepegawaian & Akun' },
       { to: `${prefix}/absensi`, label: 'Presensi Kehadiran', icon: CalendarCheck },
-      { to: `${prefix}/absensi/verifikasi`, label: 'Verifikasi Izin & Cuti', icon: CheckSquare },
+      { to: `${prefix}/absensi/verifikasi`, label: 'Monitoring Izin & Cuti', icon: CheckSquare },
       { to: `${prefix}/akun`, label: 'Kelola Akun', icon: KeyRound },
       { to: `${prefix}/pokja`, label: 'Data POKJA', icon: Network },
     ];
@@ -63,8 +65,7 @@ const getSidebarMenuByRole = (role: string, prefix: string): SidebarMenuItemConf
       { to: `${prefix}/dashboard`, label: 'Dashboard', icon: LayoutDashboard },
       { to: `${prefix}/approval-tugas`, label: 'Approval Tugas', icon: CheckSquare, sectionTitle: 'Persetujuan' },
       { to: `${prefix}/approval-cuti`, label: 'Approval Izin & Cuti', icon: CalendarCheck },
-      { to: `${prefix}/surat-tugas`, label: 'Surat Tugas', icon: FileText, sectionTitle: 'Dokumen & Riwayat' },
-      { to: `${prefix}/arsip`, label: 'Arsip Surat & Laporan', icon: Archive },
+      { to: `${prefix}/arsip`, label: 'Arsip Surat & Laporan', icon: Archive, sectionTitle: 'Dokumen & Riwayat' },
       { to: `${prefix}/riwayat-approval`, label: 'Riwayat Approval', icon: History },
     ];
   }
@@ -73,9 +74,12 @@ const getSidebarMenuByRole = (role: string, prefix: string): SidebarMenuItemConf
     { to: `${prefix}/dashboard`, label: 'Dashboard', icon: LayoutDashboard },
     { to: `${prefix}/tugas/buat`, label: 'Buat Surat Tugas', icon: FileText, sectionTitle: 'Penugasan' },
     { to: `${prefix}/template-surat`, label: 'Template Surat', icon: LayoutTemplate },
+    { to: `${prefix}/tugas/monitoring`, label: 'Status Ajuan', icon: Activity },
+    { to: `${prefix}/rekap-penugasan`, label: 'Rekap Penugasan', icon: ChartNoAxesCombined },
     { to: `${prefix}/arsip`, label: 'Arsip & Rekap Tugas', icon: Archive },
     { to: `${prefix}/anggota`, label: 'Data Pegawai', icon: Users, sectionTitle: 'Pegawai & Kehadiran' },
-    { to: `${prefix}/absensi`, label: 'Presensi & Izin Cuti', icon: CalendarCheck },
+    { to: `${prefix}/absensi`, label: 'Presensi Kehadiran', icon: CalendarCheck },
+    { to: `${prefix}/absensi/verifikasi`, label: 'Monitoring Izin & Cuti', icon: CheckSquare },
     { to: `${prefix}/pemetaan`, label: 'Pemetaan', icon: MapPin },
   ];
 };
@@ -117,18 +121,18 @@ const SidebarMenuItem = ({ link, isSidebarCollapsed, onNavigate }: SidebarMenuIt
           onClick={() => setIsOpen((prev) => !prev)}
           title={isSidebarCollapsed ? link.label : undefined}
           aria-expanded={isOpen}
-          className={`flex w-full items-center justify-between py-2.5 text-sm transition-all cursor-pointer rounded-xl ${
+          className={`flex w-full items-center justify-between border py-2.5 text-sm transition-all active:scale-[0.98] cursor-pointer rounded-xl ${
             isSidebarCollapsed ? 'justify-center px-0' : 'px-4'
           } ${
             isSectionVariant
               ? isActiveStyle
-                ? 'bg-white/15 text-white font-semibold'
-                : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
+                ? 'border-[#5A81FA] bg-[#5A81FA] text-white font-semibold shadow-md shadow-[#5A81FA]/25'
+                : 'border-transparent text-slate-600 hover:border-[#CDDEFF]/70 hover:bg-[#F2F5FF]/55 hover:text-[#5A81FA]'
               : isActiveStyle
-                ? 'bg-white/15 text-white font-semibold shadow-xs'
+                ? 'border-[#5A81FA] bg-[#5A81FA] text-white font-semibold shadow-md shadow-[#5A81FA]/25'
                 : isOpen
-                  ? 'bg-white/10 text-white font-semibold'
-                  : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
+                  ? 'border-[#CDDEFF]/70 bg-[#F2F5FF]/55 text-[#5A81FA] font-semibold'
+                  : 'border-transparent text-slate-600 hover:border-[#CDDEFF]/70 hover:bg-[#F2F5FF]/55 hover:text-[#5A81FA]'
           }`}
         >
           <div className="flex items-center gap-3">
@@ -148,7 +152,7 @@ const SidebarMenuItem = ({ link, isSidebarCollapsed, onNavigate }: SidebarMenuIt
         </button>
 
         {!isSidebarCollapsed && isOpen && (
-          <div className="mt-1 ml-4 flex flex-col space-y-1 border-l border-white/15 pl-3">
+          <div className="mt-1 ml-4 flex flex-col space-y-1 border-l border-slate-200/80 pl-3">
             {link.items.map((subItem) => {
               const childActive = isSubItemActive(subItem.to, location.pathname, location.search);
               const SubIcon = subItem.icon;
@@ -157,10 +161,10 @@ const SidebarMenuItem = ({ link, isSidebarCollapsed, onNavigate }: SidebarMenuIt
                   key={subItem.to}
                   to={subItem.to}
                   onClick={onNavigate}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-all ${
+                  className={`flex items-center gap-3 rounded-xl border px-3 py-2 text-sm transition-all active:scale-[0.98] ${
                     childActive
-                      ? 'bg-white/15 text-white font-semibold shadow-xs'
-                      : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
+                      ? 'border-[#5A81FA] bg-[#5A81FA] text-white font-semibold shadow-md shadow-[#5A81FA]/25'
+                      : 'border-transparent text-slate-600 hover:border-[#CDDEFF]/70 hover:bg-[#F2F5FF]/55 hover:text-[#5A81FA]'
                   }`}
                 >
                   {SubIcon && <SubIcon className="h-4 w-4 shrink-0" />}
@@ -175,12 +179,12 @@ const SidebarMenuItem = ({ link, isSidebarCollapsed, onNavigate }: SidebarMenuIt
   }
 
   const getLinkClassName = (isActive: boolean) =>
-    `flex items-center gap-3 py-2.5 text-sm transition-all rounded-xl ${
+    `flex items-center gap-3 border py-2.5 text-sm transition-all active:scale-[0.98] rounded-xl ${
       isSidebarCollapsed ? 'justify-center px-0' : 'px-4'
     } ${
       isActive
-        ? 'bg-white/15 text-white font-semibold shadow-xs'
-        : 'text-indigo-200/75 hover:bg-white/10 hover:text-white'
+        ? 'border-[#5A81FA] bg-[#5A81FA] text-white font-semibold shadow-md shadow-[#5A81FA]/25'
+        : 'border-transparent text-slate-600 hover:border-[#CDDEFF]/70 hover:bg-[#F2F5FF]/55 hover:text-[#5A81FA]'
     }`;
 
   if (link.to.includes('?')) {
@@ -230,14 +234,14 @@ export const AdminSidebarMenu = ({
   return (
     <>
       {!isSidebarCollapsed && (
-        <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-indigo-300/60">
+        <p className="px-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
           Utama
         </p>
       )}
       {menuItems.map((link) => (
         <div key={link.label}>
           {!isSidebarCollapsed && link.sectionTitle && (
-            <p className="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-indigo-300/60">
+            <p className="px-4 pt-4 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               {link.sectionTitle}
             </p>
           )}

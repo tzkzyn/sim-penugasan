@@ -24,7 +24,7 @@ const StatusBadge = ({ status }: { status: string }) => {
   const styles: Record<string, string> = {
     DRAFT: 'bg-slate-100 text-slate-700 ring-slate-600/10',
     VERIFIKASI_SUBBAGIAN: 'bg-amber-50 text-amber-700 ring-amber-600/10',
-    PERSETUJUAN_PIMPINAN: 'bg-blue-50 text-blue-700 ring-blue-600/10',
+    PERSETUJUAN_PIMPINAN: 'bg-amber-50 text-amber-700 ring-amber-600/10',
     SURAT_TERBIT: 'bg-emerald-50 text-emerald-700 ring-emerald-600/10',
     DITOLAK: 'bg-rose-100 text-rose-800 ring-2 ring-rose-400 font-bold',
   };

@@ -131,7 +131,7 @@ export const UnduhRekapJpModal = ({ isOpen, tasks, onClose }: UnduhRekapJpModalP
                   }}
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                     isActive
-                      ? 'bg-[#29226D] text-white shadow-xs'
+                      ? 'bg-[#5A81FA] text-white shadow-xs'
                       : 'bg-[#F5F7FB] text-slate-600 hover:bg-slate-200/70'
                   }`}
                 >
@@ -152,7 +152,7 @@ export const UnduhRekapJpModal = ({ isOpen, tasks, onClose }: UnduhRekapJpModalP
                 setRekapStartDate(e.target.value);
                 setEmptyMsg('');
               }}
-              className="w-full rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-xs text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#29226D]/25"
+              className="w-full rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-xs text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#5A81FA]/25"
             />
           </div>
           <div>
@@ -164,14 +164,14 @@ export const UnduhRekapJpModal = ({ isOpen, tasks, onClose }: UnduhRekapJpModalP
                 setRekapEndDate(e.target.value);
                 setEmptyMsg('');
               }}
-              className="w-full rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-xs text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#29226D]/25"
+              className="w-full rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-xs text-slate-700 outline-none focus:bg-white focus:ring-2 focus:ring-[#5A81FA]/25"
             />
           </div>
         </div>
 
         <div className="rounded-2xl bg-[#F5F7FB] px-4 py-3 text-xs text-slate-600 flex items-center justify-between">
           <span>Data ditemukan pada rentang ini:</span>
-          <strong className="text-[#29226D]">{rekapFilteredTasks.length} penugasan</strong>
+          <strong className="text-[#5A81FA]">{rekapFilteredTasks.length} penugasan</strong>
         </div>
 
         {emptyMsg && (
@@ -192,7 +192,7 @@ export const UnduhRekapJpModal = ({ isOpen, tasks, onClose }: UnduhRekapJpModalP
           <button
             type="button"
             onClick={handleDownloadCsvRekap}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#29226D] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1f1957] cursor-pointer shadow-sm"
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-[#5A81FA] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#466BE0] cursor-pointer shadow-sm"
           >
             <Download className="h-3.5 w-3.5" />
             Unduh CSV (Excel)

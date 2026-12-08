@@ -61,6 +61,7 @@ export interface PengajuanCutiEntity {
   selesai: string;
   alasan: string;
   dokumenLampiran?: string;
+  dokumenLampiranUrl?: string;
   status: 'MENUNGGU' | 'DISETUJUI' | 'DITOLAK';
   tanggalPengajuan: string;
   disetujuiOleh?: string;

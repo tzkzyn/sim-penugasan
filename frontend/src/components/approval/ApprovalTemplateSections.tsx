@@ -123,7 +123,7 @@ export function ApprovalTemplateA4Editor({
             <div className="mb-4 select-none pointer-events-none">
               {!kopImgError ? (
                 <img
-                  src={`${normalizedBaseUrl}kop-kemendikdasmen.png`}
+                  src={`${normalizedBaseUrl}images/surat/kop-kemendikdasmen.png`}
                   alt="Kop Surat Kemendikdasmen"
                   onError={() => setKopImgError(true)}
                   className="w-full h-auto block"
@@ -172,7 +172,7 @@ export function ApprovalTemplateA4Editor({
             <div className="mt-8 select-none pointer-events-none">
               {!footerImgError ? (
                 <img
-                  src={`${normalizedBaseUrl}footer-bsre.jpg`}
+                  src={`${normalizedBaseUrl}images/surat/footer-bsre.jpg`}
                   alt="Catatan Kaki BSrE"
                   onError={() => setFooterImgError(true)}
                   className="w-full h-auto block"

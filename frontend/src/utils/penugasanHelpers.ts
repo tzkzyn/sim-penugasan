@@ -472,5 +472,50 @@ export const buildUnitKerjaOptions = (
   return options;
 };
 
+export interface TaskDecisionTimeInfo {
+  label: string;
+  formatted: string;
+}
+
+/**
+ * Mengambil label dan stempel waktu keputusan/pengajuan surat tugas (Diterima/Ditolak/Diajukan)
+ * untuk ditampilkan secara konsisten di Admin, Approval, dan User.
+ */
+export const getTaskDecisionTimeInfo = (
+  task: AjuanSuratTugas,
+): TaskDecisionTimeInfo | null => {
+  const wf = Array.isArray(task.workflow) ? task.workflow : [];
+
+  if (task.status === 'SURAT_TERBIT') {
+    const raw =
+      task.terbitAt ||
+      wf.find((w) => w.stage === 'SURAT_TERBIT' && w.tanggal)?.tanggal ||
+      wf.find((w) => w.stage === 'PERSETUJUAN_PIMPINAN' && w.tanggal)?.tanggal ||
+      task.updatedAt;
+    const parsed = parseTimestampWithTime(raw);
+    const formatted = formatLaunchDateTime(parsed);
+    return formatted ? { label: 'Diterima', formatted } : null;
+  }
+
+  if (task.status === 'DITOLAK') {
+    const raw =
+      task.ditolakAt ||
+      wf.find((w) => w.status === 'REJECTED' && w.tanggal)?.tanggal ||
+      wf.find((w) => w.stage === 'PERSETUJUAN_PIMPINAN' && w.tanggal)?.tanggal ||
+      task.updatedAt;
+    const parsed = parseTimestampWithTime(raw);
+    const formatted = formatLaunchDateTime(parsed);
+    return formatted ? { label: 'Ditolak', formatted } : null;
+  }
+
+  const raw =
+    wf.find((w) => w.tanggal)?.tanggal ||
+    task.createdAt ||
+    task.updatedAt;
+  const parsed = parseTimestampWithTime(raw);
+  const formatted = formatLaunchDateTime(parsed);
+  return formatted ? { label: 'Diajukan', formatted } : null;
+};
+
 
 

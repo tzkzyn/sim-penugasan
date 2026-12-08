@@ -19,7 +19,7 @@ export const TugasPage = () => {
     <div className="space-y-6 max-w-[1400px] mx-auto">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
             <FileText className="w-5 h-5" />
           </div>
           <div>
@@ -32,13 +32,13 @@ export const TugasPage = () => {
         <button
           type="button"
           onClick={() => navigate('/admin/tugas/buat')}
-          className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#29226D] px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(41,34,109,0.45)] hover:bg-[#1f1957] transition cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[#5A81FA] px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(90,129,250,0.45)] hover:bg-[#466BE0] transition cursor-pointer shrink-0"
         >
           + Buat Tugas Baru
         </button>
       </div>
 
-      <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)]">
+      <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)]">
         <DraftPenugasanTab onPrint={setSuratToPrint} />
       </div>
 

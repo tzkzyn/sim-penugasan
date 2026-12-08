@@ -401,7 +401,7 @@ export interface TemplateSubstitutionData {
   dasarSuratDari?: string;
   dasarSuratNomor?: string;
   dasarSuratTanggal?: string;
-  sumberBiaya?: 'PENYELENGGARA' | 'DIPA' | 'LAINNYA';
+  sumberBiaya?: 'PENYELENGGARA' | 'DIPA' | 'LAINNYA' | (string & {});
   namaKepala?: string;
   pegawaiDitugaskan: Pegawai[];
 }
@@ -528,13 +528,13 @@ export const renderApprovalTemplateHtml = (
 
   const kopHtml = template.sertakanKopResmi
     ? `<div class="spt-kop-kemendikdasmen" style="margin-bottom:18px;">
-         <img src="${normalizedBase}kop-kemendikdasmen.png" alt="Kementerian Pendidikan Dasar dan Menengah - BBPPMPV BMTI" style="width:100%;height:auto;display:block;" />
+         <img src="${normalizedBase}images/surat/kop-kemendikdasmen.png" alt="Kementerian Pendidikan Dasar dan Menengah - BBPPMPV BMTI" style="width:100%;height:auto;display:block;" />
        </div>`
     : '';
 
   const footerHtml = template.sertakanKopResmi
     ? `<div style="margin-top:40px;">
-         <img src="${normalizedBase}footer-bsre.jpg" alt="Catatan Kaki BSrE UU ITE" style="width:100%;height:auto;display:block;" />
+         <img src="${normalizedBase}images/surat/footer-bsre.jpg" alt="Catatan Kaki BSrE UU ITE" style="width:100%;height:auto;display:block;" />
        </div>`
     : '';
 

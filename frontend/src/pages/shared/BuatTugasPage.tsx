@@ -20,12 +20,20 @@ import {
 } from '@/utils/penugasanHelpers';
 import { sendEmailNotification } from '@/utils/emailService';
 import { formatLocalTimestamp, getAdminBasePath } from '@/utils/formatter';
-import { FileText, Send, AlertTriangle, RotateCcw } from 'lucide-react';
+import { FileText, FilePlus2, Send, AlertTriangle, RotateCcw, Calendar, MapPin, ClipboardList } from 'lucide-react';
 import {
   AdminBuatTugasPreviewColumn,
   AdminPegawaiPickerDropdown,
 } from '@/components/admin/AdminBuatTugasSections';
 import { SearchableWilayahDropdown } from '@/components/ui/SearchableWilayahDropdown';
+
+const LABEL_CLASS = 'block text-xs font-semibold text-slate-700 mb-1.5';
+const INPUT_BASE_CLASS =
+  'w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-slate-800 placeholder:text-slate-400 transition-all hover:bg-white hover:border-slate-300 focus:bg-white focus:border-[#5A81FA] focus:ring-2 focus:ring-[#5A81FA]/15 focus:outline-none';
+const SUB_INPUT_CLASS =
+  'w-full rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 transition-all hover:border-slate-300 focus:border-[#5A81FA] focus:ring-2 focus:ring-[#5A81FA]/15 focus:outline-none';
+const SECTION_HEADER_CLASS =
+  'flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400';
 
 export const BuatTugasPage = () => {
   const navigate = useNavigate();
@@ -105,6 +113,10 @@ export const BuatTugasPage = () => {
     e.preventDefault();
     if (isSubmitting) return;
     setFormError('');
+    if (!currentAdmin) {
+      setFormError('Data pengaju belum siap. Silakan tunggu sebentar atau muat ulang halaman.');
+      return;
+    }
     const assignedPegawai = assignablePegawaiList.filter((p) =>
       formData.pegawaiIds.includes(p.id),
     );
@@ -126,6 +138,16 @@ export const BuatTugasPage = () => {
 
     if (formData.tanggalSelesai < formData.tanggalMulai) {
       setFormError('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
+      return;
+    }
+
+    const effectiveJamMulai = formData.jamMulai || DEFAULT_JAM_MULAI;
+    const effectiveJamSelesai = formData.jamSelesai || DEFAULT_JAM_SELESAI;
+    if (
+      formData.tanggalMulai === formData.tanggalSelesai &&
+      effectiveJamSelesai <= effectiveJamMulai
+    ) {
+      setFormError('Jam selesai harus lebih akhir dari jam mulai pada tanggal yang sama.');
       return;
     }
 
@@ -250,7 +272,11 @@ export const BuatTugasPage = () => {
         console.error('Failed to send email notifications', err);
       }
 
-      navigate(`${basePrefix}/tugas`);
+      navigate(
+        submitTargetStatusRef.current === 'DRAFT'
+          ? `${basePrefix}/tugas?tab=draft`
+          : `${basePrefix}/tugas/monitoring?status=PROSES`,
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -258,22 +284,31 @@ export const BuatTugasPage = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto print:max-w-none print:m-0 print:p-0">
-      <div className="no-print pb-2 print:hidden">
-        <h1 className="text-lg font-bold text-slate-900 tracking-tight">Buat Tugas Baru &amp; Dokumen Kertas A4</h1>
-        <p className="text-xs text-slate-400">Isi form di sebelah kiri — lembar kertas A4 di sebelah kanan terisi otomatis &amp; dapat diedit langsung ala MS Word.</p>
+      <div className="no-print flex items-center gap-3 pb-1 print:hidden">
+        <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
+          <FilePlus2 className="w-5 h-5" />
+        </div>
+        <div>
+          <h1 className="text-lg font-bold text-slate-900 tracking-tight">
+            Buat Surat Tugas Baru
+          </h1>
+          <p className="text-xs text-slate-400">
+            Lengkapi formulir di kiri — pratinjau kertas A4 di kanan terisi otomatis dan dapat diedit langsung.
+          </p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start print:block">
         {/* KOLOM KIRI: FORM INPUT */}
-        <div className="no-print lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] print:hidden">
-          <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="no-print lg:col-span-5 rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] print:hidden">
+          <form onSubmit={handleSubmit} className="space-y-5">
             {restoredDraft && (
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-xs text-slate-700">
-                <span>Draft terakhir dipulihkan otomatis.</span>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#5A81FA]/15 bg-[#F5F7FB] px-3.5 py-2.5 text-xs text-slate-700">
+                <span className="font-medium">Draft terakhir dipulihkan otomatis.</span>
                 <button
                   type="button"
                   onClick={handleResetDraft}
-                  className="inline-flex items-center gap-1 font-semibold text-[#29226D] hover:underline cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1 font-semibold text-[#5A81FA] hover:underline cursor-pointer shrink-0"
                 >
                   <RotateCcw className="w-3 h-3" /> Reset Draft
                 </button>
@@ -281,21 +316,33 @@ export const BuatTugasPage = () => {
             )}
 
             {formError && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800">
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800"
+              >
                 <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                 <span>{formError}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* BAGIAN 1: INFORMASI SURAT & PERSONIL */}
+            <div className="space-y-3.5">
+              <div className={SECTION_HEADER_CLASS}>
+                <FileText className="h-3.5 w-3.5 text-[#5A81FA]" />
+                <span>Informasi Surat &amp; Personil</span>
+              </div>
+
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-slate-700">Nomor Surat</label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label htmlFor="buat-nomor-surat" className="block text-xs font-semibold text-slate-700">
+                    Nomor Surat
+                  </label>
                   <button
                     type="button"
                     onClick={() => {
                       const year = new Date().getFullYear();
-                      const prefix = `DRAFT-ST/${formData.unitKerja}/${year}/`;
+                      const unitPrefix = resolvedUnitKerja.toUpperCase().replace(/\s+/g, '');
+                      const prefix = `DRAFT-ST/${unitPrefix}/${year}/`;
                       let seq = allTasks.length + 1;
                       let candidate = `${prefix}${String(seq).padStart(3, '0')}`;
                       while (allTasks.some((t) => t.nomorSurat.trim().toLowerCase() === candidate.toLowerCase())) {
@@ -304,17 +351,18 @@ export const BuatTugasPage = () => {
                       }
                       setFormData({ ...formData, nomorSurat: candidate });
                     }}
-                    className="text-[11px] font-semibold text-[#29226D] hover:underline cursor-pointer"
+                    className="rounded-md bg-[#5A81FA]/8 px-2 py-0.5 text-[11px] font-semibold text-[#5A81FA] hover:bg-[#5A81FA]/15 transition-colors cursor-pointer"
                   >
                     Generate Otomatis
                   </button>
                 </div>
                 <input
+                  id="buat-nomor-surat"
                   type="text"
                   required
                   value={formData.nomorSurat}
                   onChange={(e) => setFormData({ ...formData, nomorSurat: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-2xl font-mono text-xs font-bold focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
+                  className={`${INPUT_BASE_CLASS} font-mono text-xs font-bold`}
                 />
                 {formData.nomorSurat.trim() &&
                   allTasks.some(
@@ -325,9 +373,13 @@ export const BuatTugasPage = () => {
                     </p>
                   )}
               </div>
+
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Kategori Template SPT</label>
+                <label htmlFor="buat-kategori-template" className={LABEL_CLASS}>
+                  Kategori Template SPT
+                </label>
                 <select
+                  id="buat-kategori-template"
                   value={formData.kategoriTemplate}
                   onChange={(e) =>
                     setFormData({
@@ -335,244 +387,285 @@ export const BuatTugasPage = () => {
                       kategoriTemplate: e.target.value as KategoriTemplateSurat,
                     })
                   }
-                  className="w-full px-3.5 py-2.5 rounded-2xl text-xs font-bold focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
+                  className={`${INPUT_BASE_CLASS} text-xs font-semibold`}
                 >
                   <option value="INDIVIDU">Individu (1 Orang)</option>
                   <option value="BERDUA">Berdua (2 Orang)</option>
                   <option value="KELOMPOK">Kelompok (Tim)</option>
                 </select>
               </div>
-            </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Perihal Penugasan</label>
-              <input
-                type="text"
-                required
-                placeholder="Contoh: Pendampingan Monitoring Posko Kesehatan..."
-                value={formData.perihal}
-                onChange={(e) => setFormData({ ...formData, perihal: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-2xl text-sm focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
+              <div>
+                <label htmlFor="buat-perihal" className={LABEL_CLASS}>
+                  Perihal Penugasan
+                </label>
+                <input
+                  id="buat-perihal"
+                  type="text"
+                  required
+                  placeholder="Contoh: Pendampingan Monitoring Posko Kesehatan..."
+                  value={formData.perihal}
+                  onChange={(e) => setFormData({ ...formData, perihal: e.target.value })}
+                  className={`${INPUT_BASE_CLASS} text-sm`}
+                />
+              </div>
+
+              <AdminPegawaiPickerDropdown
+                pegawaiList={assignablePegawaiList}
+                selectedIds={formData.pegawaiIds}
+                allTasks={allTasks}
+                tanggalMulai={formData.tanggalMulai}
+                tanggalSelesai={formData.tanggalSelesai}
+                jamMulai={formData.jamMulai}
+                jamSelesai={formData.jamSelesai}
+                isOpen={isPegawaiDropdownOpen}
+                onToggleOpen={() => setIsPegawaiDropdownOpen((prev) => !prev)}
+                onClose={() => setIsPegawaiDropdownOpen(false)}
+                onSelectAll={() =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    pegawaiIds: assignablePegawaiList.map((p) => p.id),
+                    kategoriTemplate: resolveKategoriTemplate(assignablePegawaiList.length),
+                  }))
+                }
+                onReset={() => setFormData((prev) => ({ ...prev, pegawaiIds: [] }))}
+                onTogglePegawai={toggleFormPegawai}
               />
             </div>
 
-            <AdminPegawaiPickerDropdown
-              pegawaiList={assignablePegawaiList}
-              selectedIds={formData.pegawaiIds}
-              allTasks={allTasks}
-              tanggalMulai={formData.tanggalMulai}
-              tanggalSelesai={formData.tanggalSelesai}
-              jamMulai={formData.jamMulai}
-              jamSelesai={formData.jamSelesai}
-              isOpen={isPegawaiDropdownOpen}
-              onToggleOpen={() => setIsPegawaiDropdownOpen((prev) => !prev)}
-              onClose={() => setIsPegawaiDropdownOpen(false)}
-              onSelectAll={() =>
-                setFormData((prev) => ({
-                  ...prev,
-                  pegawaiIds: assignablePegawaiList.map((p) => p.id),
-                  kategoriTemplate: resolveKategoriTemplate(assignablePegawaiList.length),
-                }))
-              }
-              onReset={() => setFormData((prev) => ({ ...prev, pegawaiIds: [] }))}
-              onTogglePegawai={toggleFormPegawai}
-            />
+            {/* BAGIAN 2: JADWAL & LOKASI */}
+            <div className="space-y-3.5 border-t border-slate-100 pt-4">
+              <div className={SECTION_HEADER_CLASS}>
+                <Calendar className="h-3.5 w-3.5 text-[#5A81FA]" />
+                <span>Jadwal &amp; Lokasi Penugasan</span>
+              </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Tgl Mulai</label>
-                <input
-                  type="date"
-                  required
-                  value={formData.tanggalMulai}
-                  onChange={(e) => {
-                    const nextStart = e.target.value;
-                    setFormData((prev) => ({
-                      ...prev,
-                      tanggalMulai: nextStart,
-                      tanggalSelesai:
-                        nextStart && prev.tanggalSelesai && nextStart > prev.tanggalSelesai
-                          ? nextStart
-                          : prev.tanggalSelesai,
-                    }));
-                  }}
-                  className="w-full px-3 py-2 rounded-2xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Tgl Selesai</label>
-                <input
-                  type="date"
-                  required
-                  min={formData.tanggalMulai}
-                  value={formData.tanggalSelesai}
-                  onChange={(e) => setFormData({ ...formData, tanggalSelesai: e.target.value })}
-                  className="w-full px-3 py-2 rounded-2xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Jam Mulai</label>
-                <input
-                  type="time"
-                  required
-                  value={formData.jamMulai}
-                  onChange={(e) => setFormData({ ...formData, jamMulai: e.target.value })}
-                  className="w-full px-3 py-2 rounded-2xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Jam Selesai</label>
-                <input
-                  type="time"
-                  required
-                  value={formData.jamSelesai}
-                  onChange={(e) => setFormData({ ...formData, jamSelesai: e.target.value })}
-                  className="w-full px-3 py-2 rounded-2xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
-                />
-              </div>
-            </div>
-
-            {formScheduleConflicts.length > 0 && (
-              <div className="rounded-xl border-2 border-rose-300 bg-rose-50 p-3 space-y-1 text-xs text-rose-800">
-                <p className="font-bold flex items-center gap-1.5">
-                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
-                  Bentrok Tanggal &amp; Jam — Harus Ganti Orangnya
-                </p>
-                <ul className="list-disc list-inside text-[11px] space-y-0.5">
-                  {formScheduleConflicts.map((c, idx) => (
-                    <li key={`${c.pegawai.id}-${c.conflictingTask.id}-${idx}`}>
-                      <strong>{c.pegawai.nama}</strong> bentrok dengan{' '}
-                      <span className="font-mono font-bold">{c.conflictingTask.nomorSurat}</span> ({c.overlapStartDate} s/d {c.overlapEndDate}, {c.conflictTimeRange})
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Domisili Lokasi Penugasan</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <SearchableWilayahDropdown
-                  options={provinces}
-                  value={formData.provinsiId}
-                  onChange={(nextProvinsiId) => {
-                    setFormError('');
-                    setFormData({ ...formData, provinsiId: nextProvinsiId, kotaId: '' });
-                  }}
-                  placeholder={provinces.length === 0 ? 'Memuat Provinsi...' : 'Pilih Provinsi'}
-                  searchPlaceholder="Ketik nama provinsi..."
-                  emptyMessage="Provinsi tidak ditemukan."
-                  disabled={provinces.length === 0}
-                />
-                <SearchableWilayahDropdown
-                  options={cities}
-                  value={formData.kotaId}
-                  onChange={(nextKotaId) => {
-                    setFormError('');
-                    setFormData({ ...formData, kotaId: nextKotaId });
-                  }}
-                  placeholder={!formData.provinsiId ? 'Pilih Provinsi dahulu' : 'Pilih Kota/Kabupaten'}
-                  searchPlaceholder="Ketik kota atau kabupaten..."
-                  emptyMessage="Kota/Kabupaten tidak ditemukan."
-                  disabled={!formData.provinsiId}
-                  isLoading={isWilayahLoading}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Lokasi Penugasan Spesifik</label>
-              <input type="text" required placeholder="Contoh: Kantor, lembaga, atau sekolah tujuan" value={formData.lokasiSpesifik} onChange={(e) => setFormData({ ...formData, lokasiSpesifik: e.target.value })} className="w-full px-3.5 py-2.5 rounded-2xl text-sm focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors" />
-            </div>
-
-            <div className="rounded-2xl bg-[#F5F7FB] p-4 space-y-2.5">
-              <p className="text-xs font-bold text-slate-700">Dasar Surat &amp; Pembiayaan (Sesuai Template)</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Dasar Surat Dari</label>
+                  <label htmlFor="buat-tgl-mulai" className={LABEL_CLASS}>Tanggal Mulai</label>
                   <input
-                    type="text"
-                    placeholder="Contoh: Kepala BBPPMPV BMTI"
-                    value={formData.dasarSuratDari}
-                    onChange={(e) => setFormData({ ...formData, dasarSuratDari: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nomor Dasar Surat</label>
-                  <input
-                    type="text"
-                    placeholder="Contoh: 1234/B7.2/KP/2026"
-                    value={formData.dasarSuratNomor}
-                    onChange={(e) => setFormData({ ...formData, dasarSuratNomor: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Dasar Surat</label>
-                  <input
+                    id="buat-tgl-mulai"
                     type="date"
-                    value={formData.dasarSuratTanggal}
-                    onChange={(e) => setFormData({ ...formData, dasarSuratTanggal: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-white"
+                    required
+                    value={formData.tanggalMulai}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setFormData((prev) => ({
+                        ...prev,
+                        tanggalMulai: nextStart,
+                        tanggalSelesai:
+                          nextStart && prev.tanggalSelesai && nextStart > prev.tanggalSelesai
+                            ? nextStart
+                            : prev.tanggalSelesai,
+                      }));
+                    }}
+                    className={`${INPUT_BASE_CLASS} text-xs font-medium`}
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Sumber Biaya</label>
-                  <select
-                    value={formData.sumberBiaya}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        sumberBiaya: e.target.value as 'PENYELENGGARA' | 'DIPA' | 'LAINNYA',
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-xl text-xs focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-white"
-                  >
-                    <option value="PENYELENGGARA">Penyelenggara</option>
-                    <option value="DIPA">DIPA BBPPMPV BMTI</option>
-                    <option value="LAINNYA">Lainnya</option>
-                  </select>
+                  <label htmlFor="buat-tgl-selesai" className={LABEL_CLASS}>Tanggal Selesai</label>
+                  <input
+                    id="buat-tgl-selesai"
+                    type="date"
+                    required
+                    min={formData.tanggalMulai}
+                    value={formData.tanggalSelesai}
+                    onChange={(e) => setFormData({ ...formData, tanggalSelesai: e.target.value })}
+                    className={`${INPUT_BASE_CLASS} text-xs font-medium`}
+                  />
                 </div>
+                <div>
+                  <label htmlFor="buat-jam-mulai" className={LABEL_CLASS}>Jam Mulai</label>
+                  <input
+                    id="buat-jam-mulai"
+                    type="time"
+                    required
+                    value={formData.jamMulai}
+                    onChange={(e) => setFormData({ ...formData, jamMulai: e.target.value })}
+                    className={`${INPUT_BASE_CLASS} text-xs font-medium`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="buat-jam-selesai" className={LABEL_CLASS}>Jam Selesai</label>
+                  <input
+                    id="buat-jam-selesai"
+                    type="time"
+                    required
+                    value={formData.jamSelesai}
+                    onChange={(e) => setFormData({ ...formData, jamSelesai: e.target.value })}
+                    className={`${INPUT_BASE_CLASS} text-xs font-medium`}
+                  />
+                </div>
+              </div>
+
+              {formScheduleConflicts.length > 0 && (
+                <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 space-y-1 text-xs text-rose-800">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                    Bentrok Tanggal &amp; Jam — Harus Ganti Orangnya
+                  </p>
+                  <ul className="list-disc list-inside text-[11px] space-y-0.5">
+                    {formScheduleConflicts.map((c, idx) => (
+                      <li key={`${c.pegawai.id}-${c.conflictingTask.id}-${idx}`}>
+                        <strong>{c.pegawai.nama}</strong> bentrok dengan{' '}
+                        <span className="font-mono font-bold">{c.conflictingTask.nomorSurat}</span> ({c.overlapStartDate} s/d {c.overlapEndDate}, {c.conflictTimeRange})
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div>
+                <label className={LABEL_CLASS}>
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                    Domisili Lokasi Penugasan
+                  </span>
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <SearchableWilayahDropdown
+                    options={provinces}
+                    value={formData.provinsiId}
+                    onChange={(nextProvinsiId) => {
+                      setFormError('');
+                      setFormData({ ...formData, provinsiId: nextProvinsiId, kotaId: '' });
+                    }}
+                    placeholder={provinces.length === 0 ? 'Memuat Provinsi...' : 'Pilih Provinsi'}
+                    searchPlaceholder="Ketik nama provinsi..."
+                    emptyMessage="Provinsi tidak ditemukan."
+                    disabled={provinces.length === 0}
+                  />
+                  <SearchableWilayahDropdown
+                    options={cities}
+                    value={formData.kotaId}
+                    onChange={(nextKotaId) => {
+                      setFormError('');
+                      setFormData({ ...formData, kotaId: nextKotaId });
+                    }}
+                    placeholder={!formData.provinsiId ? 'Pilih Provinsi dahulu' : 'Pilih Kota/Kabupaten'}
+                    searchPlaceholder="Ketik kota atau kabupaten..."
+                    emptyMessage="Kota/Kabupaten tidak ditemukan."
+                    disabled={!formData.provinsiId}
+                    isLoading={isWilayahLoading}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="buat-lokasi-spesifik" className={LABEL_CLASS}>Lokasi Penugasan Spesifik</label>
+                <input
+                  id="buat-lokasi-spesifik"
+                  type="text"
+                  required
+                  placeholder="Contoh: Kantor, lembaga, atau sekolah tujuan"
+                  value={formData.lokasiSpesifik}
+                  onChange={(e) => setFormData({ ...formData, lokasiSpesifik: e.target.value })}
+                  className={`${INPUT_BASE_CLASS} text-sm`}
+                />
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Deskripsi Tugas</label>
-              <textarea
-                rows={3}
-                placeholder="Penjelasan rinci mengenai agenda dan uraian tugas..."
-                value={formData.deskripsi}
-                onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
-                className="w-full px-3.5 py-2.5 rounded-2xl text-sm focus:ring-2 focus:ring-[#29226D]/25 focus:outline-none bg-[#F5F7FB] hover:bg-[#EAEFF9]/60 focus:bg-white transition-colors"
-              />
+            {/* BAGIAN 3: DASAR SURAT, PEMBIAYAAN & URAIAN */}
+            <div className="space-y-3.5 border-t border-slate-100 pt-4">
+              <div className={SECTION_HEADER_CLASS}>
+                <ClipboardList className="h-3.5 w-3.5 text-[#5A81FA]" />
+                <span>Dasar Surat, Pembiayaan &amp; Uraian</span>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-3">
+                <p className="text-xs font-bold text-slate-700">Dasar Surat &amp; Pembiayaan (Sesuai Template)</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label htmlFor="buat-dasar-dari" className="block text-[11px] font-semibold text-slate-600 mb-1">Dasar Surat Dari</label>
+                    <input
+                      id="buat-dasar-dari"
+                      type="text"
+                      placeholder="Contoh: Kepala BBPPMPV BMTI"
+                      value={formData.dasarSuratDari}
+                      onChange={(e) => setFormData({ ...formData, dasarSuratDari: e.target.value })}
+                      className={SUB_INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="buat-dasar-nomor" className="block text-[11px] font-semibold text-slate-600 mb-1">Nomor Dasar Surat</label>
+                    <input
+                      id="buat-dasar-nomor"
+                      type="text"
+                      placeholder="Contoh: 1234/B7.2/KP/2026"
+                      value={formData.dasarSuratNomor}
+                      onChange={(e) => setFormData({ ...formData, dasarSuratNomor: e.target.value })}
+                      className={SUB_INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="buat-dasar-tgl" className="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Dasar Surat</label>
+                    <input
+                      id="buat-dasar-tgl"
+                      type="date"
+                      value={formData.dasarSuratTanggal}
+                      onChange={(e) => setFormData({ ...formData, dasarSuratTanggal: e.target.value })}
+                      className={SUB_INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="buat-sumber-biaya" className="block text-[11px] font-semibold text-slate-600 mb-1">Sumber Biaya</label>
+                    <select
+                      id="buat-sumber-biaya"
+                      value={formData.sumberBiaya}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          sumberBiaya: e.target.value as 'PENYELENGGARA' | 'DIPA' | 'LAINNYA',
+                        })
+                      }
+                      className={SUB_INPUT_CLASS}
+                    >
+                      <option value="PENYELENGGARA">Penyelenggara</option>
+                      <option value="DIPA">DIPA BBPPMPV BMTI</option>
+                      <option value="LAINNYA">Lainnya</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="buat-deskripsi" className={LABEL_CLASS}>Deskripsi Tugas</label>
+                <textarea
+                  id="buat-deskripsi"
+                  rows={3}
+                  placeholder="Penjelasan rinci mengenai agenda dan uraian tugas..."
+                  value={formData.deskripsi}
+                  onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
+                  className={`${INPUT_BASE_CLASS} text-sm leading-relaxed resize-y`}
+                />
+              </div>
             </div>
 
-            {/* Bagian Pilihan Metode Dokumen */}
-            <div className="space-y-2.5 rounded-2xl bg-[#F5F7FB] p-4">
+            {/* BAGIAN 4: PILIHAN METODE DOKUMEN */}
+            <div className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <FileText className="w-4 h-4 text-[#29226D]" />
+                  <FileText className="w-4 h-4 text-[#5A81FA]" />
                   Metode Dokumen Surat
                 </label>
-                <div className="flex bg-white p-0.5 rounded-xl text-[11px] font-semibold">
+                <div className="inline-flex rounded-xl border border-slate-200/80 bg-white p-0.5 text-[11px] font-semibold">
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, docMode: 'editor' })}
                     className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                       formData.docMode === 'editor'
-                        ? 'bg-[#29226D] text-white shadow-xs'
+                        ? 'bg-[#5A81FA] text-white shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Lembar Kertas A4 (Word/Docs)
+                    Lembar Kertas A4
                   </button>
                   <button
                     type="button"
                     onClick={() => setFormData({ ...formData, docMode: 'upload' })}
                     className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                       formData.docMode === 'upload'
-                        ? 'bg-[#29226D] text-white shadow-xs'
+                        ? 'bg-[#5A81FA] text-white shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -586,15 +679,15 @@ export const BuatTugasPage = () => {
                   Gunakan lembar kerja <strong>Kertas A4 di sebelah kanan</strong> untuk menyusun, mengedit teks/format ala Microsoft Word, mengunduh file <code>.doc</code>, atau mencetaknya langsung.
                 </p>
               ) : (
-                <div className="mt-1 flex justify-center px-4 pt-4 pb-5 border-2 border-slate-300 border-dashed rounded-xl bg-white hover:bg-slate-50 transition-colors">
+                <div className="mt-1 flex justify-center px-4 pt-4 pb-5 border-2 border-slate-300 border-dashed rounded-xl bg-white hover:border-[#5A81FA]/40 hover:bg-slate-50/60 transition-colors">
                   <div className="space-y-1.5 text-center">
                     <FileText className="mx-auto h-8 w-8 text-slate-400" />
                     <div className="flex text-xs text-slate-600 justify-center">
-                      <label className="relative cursor-pointer bg-transparent rounded-md font-semibold text-blue-600 hover:text-blue-500">
+                      <label className="relative cursor-pointer bg-transparent rounded-md font-semibold text-[#5A81FA] hover:underline">
                         <span>Pilih file</span>
-                        <input 
-                          type="file" 
-                          className="sr-only" 
+                        <input
+                          type="file"
+                          className="sr-only"
                           accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                           onChange={(e) => setFormData({ ...formData, file: e.target.files?.[0] || null })}
                         />
@@ -612,11 +705,11 @@ export const BuatTugasPage = () => {
               )}
             </div>
 
-            <div className="pt-3 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100">
+            <div className="pt-4 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => navigate(`${basePrefix}/arsip`)}
-                className="px-4 py-2.5 rounded-2xl bg-[#F5F7FB] hover:bg-slate-200/70 text-slate-600 text-xs font-bold transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold transition-colors cursor-pointer"
               >
                 Batal
               </button>
@@ -626,10 +719,10 @@ export const BuatTugasPage = () => {
                 onClick={() => {
                   submitTargetStatusRef.current = 'PERSETUJUAN_PIMPINAN';
                 }}
-                className={`flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-2xl shadow-md transition-all ${
+                className={`flex items-center gap-2 px-5 py-2.5 text-xs font-bold rounded-xl shadow-md transition-all ${
                   formScheduleConflicts.length > 0 || isSubmitting
                     ? 'bg-rose-200 text-rose-700 cursor-not-allowed shadow-none'
-                    : 'bg-[#29226D] hover:bg-[#1f1957] text-white shadow-[#29226D]/25 cursor-pointer'
+                    : 'bg-[#5A81FA] hover:bg-[#466BE0] text-white shadow-[#5A81FA]/25 cursor-pointer'
                 }`}
               >
                 <Send className="w-3.5 h-3.5" />

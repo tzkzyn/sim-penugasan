@@ -55,7 +55,7 @@ export const TaskLaunchTimestampInfo = ({
       )}
       {meta.launchedLabel && (
         <span className="inline-flex items-center gap-1 whitespace-nowrap">
-          <Clock className={`h-3 w-3 shrink-0 ${inverted ? 'text-amber-300' : 'text-[#5D87FF]'}`} />
+          <Clock className={`h-3 w-3 shrink-0 ${inverted ? 'text-white' : 'text-[#5A81FA]'}`} />
           <span>
             Diluncurkan:{' '}
             <strong className={`font-semibold ${inverted ? 'text-white' : 'text-slate-700'}`}>

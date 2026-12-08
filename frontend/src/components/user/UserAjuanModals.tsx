@@ -1,4 +1,5 @@
 import type { AjuanSuratTugas } from '@/types';
+import { getTaskDecisionTimeInfo } from '@/utils/penugasanHelpers';
 import {
   CheckCircle2,
   Clock,
@@ -142,12 +143,26 @@ export const WorkflowDetailModal = ({
         </div>
 
         <div className="bg-blue-50/70 p-4 rounded-xl border border-blue-200 space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-xs font-bold text-blue-700">{ajuan.nomorSurat}</span>
             <AjuanStatusBadge status={ajuan.status} />
           </div>
           <h4 className="font-bold text-slate-900 text-sm">{ajuan.perihal}</h4>
           <p className="text-xs text-slate-600">{ajuan.deskripsi}</p>
+          {(() => {
+            const decisionTime = getTaskDecisionTimeInfo(ajuan);
+            return decisionTime ? (
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 bg-white/80 px-2.5 py-1 rounded-lg border border-blue-100">
+                <Clock className="w-3.5 h-3.5 text-[#5A81FA]" />
+                {decisionTime.label} pada: {decisionTime.formatted}
+              </p>
+            ) : null;
+          })()}
+          {ajuan.status === 'DITOLAK' && ajuan.alasanPenolakan && (
+            <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+              <strong>Alasan Penolakan:</strong> {ajuan.alasanPenolakan}
+            </p>
+          )}
         </div>
 
         <div className="space-y-4">
@@ -157,6 +172,8 @@ export const WorkflowDetailModal = ({
               <div key={idx} className="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50/50">
                 {w.status === 'COMPLETED' ? (
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
+                ) : w.status === 'REJECTED' ? (
+                  <X className="w-5 h-5 text-rose-600 mt-0.5 shrink-0" />
                 ) : w.status === 'IN_PROGRESS' ? (
                   <Clock className="w-5 h-5 text-blue-600 mt-0.5 shrink-0 animate-pulse" />
                 ) : (

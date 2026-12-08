@@ -1,8 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { usePokja } from '@/hooks/usePokja';
 import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
+import { A4WordEditorCanvas } from '@/components/ui/A4WordEditorCanvas';
+import { CetakSuratTugasModal } from '@/components/ui/CetakSuratTugasModal';
+import {
+  extractSignaturesFromHtml,
+  type A4DocumentData,
+} from '@/utils/suratHtmlHelpers';
 import { formatLocalTimestamp, getAdminBasePath } from '@/utils/formatter';
 import type {
   AjuanSuratTugas,
@@ -20,6 +26,8 @@ import {
   downloadFileUrl,
   getAssignablePegawaiList,
   getPegawaiDinasStats,
+  getTaskDecisionTimeInfo,
+  isSafeFileUrl,
   readFileAsDataUrl,
   resolveKategoriTemplate,
   validateDocumentFile,
@@ -36,6 +44,9 @@ import {
   Download,
   Send,
   Clock,
+  Eye,
+  FileText,
+  XCircle,
 } from 'lucide-react';
 
 interface AdminEditTugasFormProps {
@@ -55,11 +66,25 @@ export const AdminEditTugasForm = ({
 }: AdminEditTugasFormProps) => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const tugasListPath = `${getAdminBasePath(user?.role)}/tugas`;
+  const tugasListPath = `${getAdminBasePath(user?.role)}/tugas/monitoring`;
+  const tugasProsesPath = `${tugasListPath}?status=PROSES`;
 
   const canDecideApproval =
     user?.role?.trim().toUpperCase() === 'APPROVAL' ||
     user?.role?.trim().toUpperCase() === 'SUPER_ADMIN';
+  const isSindeExternal =
+    !currentTask.dokumenDraftText &&
+    (Boolean(currentTask.isExternalSinde) ||
+      currentTask.nomorSurat.startsWith('MON-ST/'));
+  const sindeFileUrl = isSafeFileUrl(currentTask.filePerbaikanUrl)
+    ? currentTask.filePerbaikanUrl
+    : isSafeFileUrl(currentTask.fileDraftUrl)
+      ? currentTask.fileDraftUrl
+      : undefined;
+  const sindeFileName =
+    currentTask.filePerbaikanNama ||
+    currentTask.fileDraftNama ||
+    'Surat_Tugas_SINDE.pdf';
   const { pokjas } = usePokja();
   const unitOptions = useMemo(
     () => buildUnitKerjaOptions(pokjas, [currentTask.unitKerja]),
@@ -93,6 +118,7 @@ export const AdminEditTugasForm = ({
     lokasiPenugasan: currentTask.lokasiPenugasan,
     lokasiSpesifik: currentTask.lokasiSpesifik || '',
     deskripsi: currentTask.deskripsi || '',
+    dokumenDraftText: currentTask.dokumenDraftText || '',
     pegawaiIds: initialPegawaiIds,
     filePerbaikan: null as File | null,
   });
@@ -100,6 +126,63 @@ export const AdminEditTugasForm = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const canvasEditorRef = useRef<HTMLDivElement>(null);
+
+  const previewSuratData = useMemo<AjuanSuratTugas>(() => {
+    const selectedPegawai = pegawaiList.filter((p) => formData.pegawaiIds.includes(p.id));
+    return {
+      ...currentTask,
+      nomorSurat: formData.nomorSurat.trim() || currentTask.nomorSurat,
+      perihal: formData.perihal,
+      unitKerja: formData.unitKerja,
+      kategoriTemplate: formData.kategoriTemplate,
+      status: formData.status,
+      tanggalMulai: formData.tanggalMulai,
+      tanggalSelesai: formData.tanggalSelesai,
+      jamMulai: formData.jamMulai || DEFAULT_JAM_MULAI,
+      jamSelesai: formData.jamSelesai || DEFAULT_JAM_SELESAI,
+      lokasiPenugasan: formData.lokasiPenugasan,
+      lokasiSpesifik: formData.lokasiSpesifik,
+      deskripsi: formData.deskripsi,
+      dokumenDraftText: formData.dokumenDraftText,
+      pegawaiDitugaskan: selectedPegawai.length > 0 ? selectedPegawai : currentTask.pegawaiDitugaskan,
+    };
+  }, [currentTask, formData, pegawaiList]);
+
+  const a4CanvasData = useMemo<A4DocumentData>(() => {
+    const extracted = extractSignaturesFromHtml(currentTask.dokumenDraftText);
+    return {
+      id: previewSuratData.id,
+      nomorSurat: previewSuratData.nomorSurat,
+      perihal: previewSuratData.perihal,
+      unitKerja: previewSuratData.unitKerja,
+      kategoriTemplate: previewSuratData.kategoriTemplate,
+      tanggalMulai: previewSuratData.tanggalMulai,
+      tanggalSelesai: previewSuratData.tanggalSelesai,
+      jamMulai: previewSuratData.jamMulai,
+      jamSelesai: previewSuratData.jamSelesai,
+      lokasiPenugasan: previewSuratData.lokasiPenugasan,
+      lokasiSpesifik: previewSuratData.lokasiSpesifik,
+      deskripsi: previewSuratData.deskripsi,
+      dasarSuratDari: previewSuratData.dasarSuratDari,
+      dasarSuratNomor: previewSuratData.dasarSuratNomor,
+      dasarSuratTanggal: previewSuratData.dasarSuratTanggal,
+      sumberBiaya: previewSuratData.sumberBiaya,
+      namaKepala: previewSuratData.namaKepala || 'Baharudin',
+      pengaju: previewSuratData.pengaju,
+      pegawaiDitugaskan: previewSuratData.pegawaiDitugaskan,
+      ttdDigitalPng: previewSuratData.ttdDigitalPng,
+      ttdSignerName: previewSuratData.ttdSignerName,
+      ttdSignedAt: previewSuratData.ttdSignedAt,
+      ttdUserPng: previewSuratData.ttdUserPng ?? extracted.userPng,
+      ttdUserSignerName: previewSuratData.ttdUserSignerName,
+      ttdUserSignedAt: previewSuratData.ttdUserSignedAt ?? extracted.userSignedAt,
+      ttdApprovalPng: previewSuratData.ttdApprovalPng ?? extracted.approvalPng,
+      ttdApprovalSignerName: previewSuratData.ttdApprovalSignerName,
+      ttdApprovalSignedAt: previewSuratData.ttdApprovalSignedAt ?? extracted.approvalSignedAt,
+    };
+  }, [currentTask.dokumenDraftText, previewSuratData]);
 
   const assignedPegawai = useMemo(
     () => assignablePegawaiList.filter((p) => formData.pegawaiIds.includes(p.id)),
@@ -246,6 +329,7 @@ export const AdminEditTugasForm = ({
         lokasiPenugasan: formData.lokasiPenugasan,
         lokasiSpesifik: formData.lokasiSpesifik,
         deskripsi: formData.deskripsi,
+        dokumenDraftText: isSindeExternal ? undefined : formData.dokumenDraftText,
         pegawaiDitugaskan: assignedPegawai,
         filePerbaikanUrl: uploadedUrl,
         filePerbaikanNama: uploadedName,
@@ -256,10 +340,10 @@ export const AdminEditTugasForm = ({
       setSavedNotice(
         resendToQueue
           ? 'Perubahan surat & file perbaikan disimpan dan dikirim kembali ke antrian persetujuan!'
-          : 'Perubahan data surat tugas berhasil disimpan! Mengalihkan ke daftar tugas...',
+          : 'Perubahan data surat tugas berhasil disimpan! Mengalihkan ke Status Ajuan...',
       );
       setTimeout(() => {
-        navigate(tugasListPath);
+        navigate(resendToQueue ? tugasProsesPath : tugasListPath);
       }, 1000);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal menyimpan perubahan surat tugas.');
@@ -287,8 +371,35 @@ export const AdminEditTugasForm = ({
     }
   };
 
+  const decisionTime = getTaskDecisionTimeInfo(currentTask);
+
   return (
     <>
+      {currentTask.status === 'DITOLAK' && (
+        <div className="flex items-start gap-3.5 rounded-3xl bg-rose-50/90 border border-rose-200/80 p-5 text-rose-900 shadow-xs">
+          <div className="w-9 h-9 rounded-2xl bg-rose-100 flex items-center justify-center shrink-0 mt-0.5">
+            <XCircle className="h-5 w-5 text-rose-600" />
+          </div>
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-rose-700">
+                Alasan Penolakan dari Verifikator
+              </p>
+              {decisionTime && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                  <Clock className="h-3 w-3" /> {decisionTime.label}: {decisionTime.formatted}
+                </span>
+              )}
+            </div>
+            <p className="text-sm font-medium text-rose-900 leading-relaxed">
+              {currentTask.alasanPenolakan?.trim()
+                ? currentTask.alasanPenolakan
+                : 'Surat tugas dikembalikan oleh verifikator. Silakan periksa kembali data, isi surat, atau lampiran perbaikan sebelum mengirim ulang.'}
+            </p>
+          </div>
+        </div>
+      )}
+
       {errorMsg && (
         <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800">
           <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
@@ -303,60 +414,101 @@ export const AdminEditTugasForm = ({
         </div>
       )}
 
-      <form onSubmit={(e) => handleSave(e, false)} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-6">
-        <div className="flex justify-end">
+      <form
+        onSubmit={(e) => handleSave(e, false)}
+        className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-8"
+      >
+        {/* Top Toolbar: Pratinjau Surat Sebelumnya & Hapus */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setIsPreviewOpen(true)}
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#F2F5FF] px-4 py-2.5 text-xs font-bold text-[#2C3D8F] hover:bg-[#CDDEFF]/70 transition cursor-pointer"
+            >
+              <Eye className="h-4 w-4 text-[#5A81FA]" />
+              {isSindeExternal ? 'Lihat Info / Berkas SINDE' : 'Lihat Surat Sebelumnya (A4)'}
+            </button>
+            {currentTask.fileDraftUrl && (
+              <button
+                type="button"
+                onClick={() =>
+                  downloadFileUrl(
+                    currentTask.fileDraftUrl,
+                    currentTask.fileDraftNama || `${formData.nomorSurat}-draft.pdf`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200/70 transition cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 text-[#5A81FA]" />
+                Unduh Draft: {currentTask.fileDraftNama || 'Draft Awal'}
+              </button>
+            )}
+          </div>
+
           <button
             type="button"
             disabled={isSubmitting}
             onClick={handleDelete}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-100 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <Trash2 className="h-4 w-4" /> Hapus Surat Tugas
           </button>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Nomor Surat (Bisa Diubah)
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.nomorSurat}
-              onChange={(e) => setFormData({ ...formData, nomorSurat: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 font-mono text-sm font-semibold focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
+        {/* Section 1: Informasi Utama Surat */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-[#5A81FA]" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Informasi Utama Surat Tugas
+            </h2>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Kategori Template SPT
-            </label>
-            <select
-              value={formData.kategoriTemplate}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  kategoriTemplate: e.target.value as KategoriTemplateSurat,
-                })
-              }
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-white"
-            >
-              <option value="INDIVIDU">Individu (1 Orang)</option>
-              <option value="BERDUA">Berdua (2 Orang)</option>
-              <option value="KELOMPOK">Kelompok (Tim)</option>
-            </select>
-          </div>
+          <div className="grid gap-5 md:grid-cols-2">
+            {!isSindeExternal && (
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                  Nomor Surat (Bisa Diubah)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.nomorSurat}
+                  onChange={(e) => setFormData({ ...formData, nomorSurat: e.target.value })}
+                  className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-2.5 font-mono text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition"
+                />
+              </div>
+            )}
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Status Surat Tugas
-            </label>
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                Kategori Template SPT
+              </label>
+              <select
+                value={formData.kategoriTemplate}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    kategoriTemplate: e.target.value as KategoriTemplateSurat,
+                  })
+                }
+                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition cursor-pointer"
+              >
+                <option value="INDIVIDU">Individu (1 Orang)</option>
+                <option value="BERDUA">Berdua (2 Orang)</option>
+                <option value="KELOMPOK">Kelompok (Tim)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                Status Surat Tugas
+              </label>
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as StatusSuratTugas })}
-                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-white"
+                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition cursor-pointer"
               >
                 <option value="VERIFIKASI_SUBBAGIAN">VERIFIKASI SUBBAGIAN</option>
                 <option value="PERSETUJUAN_PIMPINAN">PERSETUJUAN PIMPINAN</option>
@@ -367,160 +519,258 @@ export const AdminEditTugasForm = ({
                   <option value="DITOLAK">DITOLAK</option>
                 )}
               </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Unit Kerja
-            </label>
-            <select
-              value={formData.unitKerja}
-              onChange={(e) => setFormData({ ...formData, unitKerja: e.target.value as UnitKerjaType })}
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 bg-white"
-            >
-              {unitOptions.map((unit) => (
-                <option key={unit.kode} value={unit.kode}>
-                  {unit.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Perihal Penugasan
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.perihal}
-              onChange={(e) => setFormData({ ...formData, perihal: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:col-span-2">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5 text-blue-500" /> Tgl Mulai
-              </label>
-              <input
-                type="date"
-                required
-                value={formData.tanggalMulai}
-                onChange={(e) => {
-                  const nextStart = e.target.value;
-                  setFormData((prev) => ({
-                    ...prev,
-                    tanggalMulai: nextStart,
-                    tanggalSelesai:
-                      nextStart && prev.tanggalSelesai && nextStart > prev.tanggalSelesai
-                        ? nextStart
-                        : prev.tanggalSelesai,
-                  }));
-                }}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
             </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5 text-blue-500" /> Tgl Selesai
-              </label>
-              <input
-                type="date"
-                required
-                min={formData.tanggalMulai}
-                value={formData.tanggalSelesai}
-                onChange={(e) => setFormData({ ...formData, tanggalSelesai: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5 text-blue-500" /> Jam Mulai
-              </label>
-              <input
-                type="time"
-                required
-                value={formData.jamMulai}
-                onChange={(e) => setFormData({ ...formData, jamMulai: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5 text-blue-500" /> Jam Selesai
-              </label>
-              <input
-                type="time"
-                required
-                value={formData.jamSelesai}
-                onChange={(e) => setFormData({ ...formData, jamSelesai: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
-          </div>
 
-          {scheduleConflicts.length > 0 && (
-            <div className="md:col-span-2 rounded-xl border-2 border-rose-300 bg-rose-50 p-4 space-y-1.5 text-xs text-rose-800">
-              <p className="font-bold flex items-center gap-1.5">
-                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
-                Bentrok Tanggal &amp; Jam Terdeteksi — Harus Ganti Orangnya
-              </p>
-              <ul className="list-disc list-inside space-y-0.5 text-[11px]">
-                {scheduleConflicts.map((c, idx) => (
-                  <li key={`${c.pegawai.id}-${c.conflictingTask.id}-${idx}`}>
-                    <strong>{c.pegawai.nama}</strong> bentrok dengan{' '}
-                    <span className="font-mono font-bold">{c.conflictingTask.nomorSurat}</span> ({c.overlapStartDate} s/d {c.overlapEndDate}, {c.conflictTimeRange})
-                  </li>
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                Unit Kerja
+              </label>
+              <select
+                value={formData.unitKerja}
+                onChange={(e) => setFormData({ ...formData, unitKerja: e.target.value as UnitKerjaType })}
+                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-2.5 text-sm font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition cursor-pointer"
+              >
+                {unitOptions.map((unit) => (
+                  <option key={unit.kode} value={unit.kode}>
+                    {unit.label}
+                  </option>
                 ))}
-              </ul>
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                Perihal Penugasan
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.perihal}
+                onChange={(e) => setFormData({ ...formData, perihal: e.target.value })}
+                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Jadwal, Lokasi & Deskripsi */}
+        <div className="space-y-4 pt-6 border-t border-slate-100">
+          <div className="flex items-center gap-2">
+            <Calendar className="h-4 w-4 text-[#5A81FA]" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Jadwal, Lokasi &amp; Ruang Lingkup
+            </h2>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:col-span-2">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5 text-[#5A81FA]" /> Tgl Mulai
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={formData.tanggalMulai}
+                  onChange={(e) => {
+                    const nextStart = e.target.value;
+                    setFormData((prev) => ({
+                      ...prev,
+                      tanggalMulai: nextStart,
+                      tanggalSelesai:
+                        nextStart && prev.tanggalSelesai && nextStart > prev.tanggalSelesai
+                          ? nextStart
+                          : prev.tanggalSelesai,
+                    }));
+                  }}
+                  className="w-full rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1">
+                  <Calendar className="h-3.5 w-3.5 text-[#5A81FA]" /> Tgl Selesai
+                </label>
+                <input
+                  type="date"
+                  required
+                  min={formData.tanggalMulai}
+                  value={formData.tanggalSelesai}
+                  onChange={(e) => setFormData({ ...formData, tanggalSelesai: e.target.value })}
+                  className="w-full rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5 text-[#5A81FA]" /> Jam Mulai
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={formData.jamMulai}
+                  onChange={(e) => setFormData({ ...formData, jamMulai: e.target.value })}
+                  className="w-full rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5 text-[#5A81FA]" /> Jam Selesai
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={formData.jamSelesai}
+                  onChange={(e) => setFormData({ ...formData, jamSelesai: e.target.value })}
+                  className="w-full rounded-2xl bg-[#F5F7FB] px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition"
+                />
+              </div>
+            </div>
+
+            {scheduleConflicts.length > 0 && (
+              <div className="md:col-span-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 space-y-1.5 text-xs text-rose-800">
+                <p className="font-bold flex items-center gap-1.5">
+                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                  Bentrok Tanggal &amp; Jam Terdeteksi — Harus Ganti Orangnya
+                </p>
+                <ul className="list-disc list-inside space-y-0.5 text-[11px]">
+                  {scheduleConflicts.map((c, idx) => (
+                    <li key={`${c.pegawai.id}-${c.conflictingTask.id}-${idx}`}>
+                      <strong>{c.pegawai.nama}</strong> bentrok dengan{' '}
+                      <span className="font-mono font-bold">{c.conflictingTask.nomorSurat}</span> ({c.overlapStartDate} s/d {c.overlapEndDate}, {c.conflictTimeRange})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center gap-1">
+                <MapPin className="h-3.5 w-3.5 text-rose-500" /> Lokasi Penugasan (Kota/Kabupaten)
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.lokasiPenugasan}
+                onChange={(e) => setFormData({ ...formData, lokasiPenugasan: e.target.value })}
+                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                Lokasi Spesifik / Instansi Tujuan
+              </label>
+              <input
+                type="text"
+                value={formData.lokasiSpesifik}
+                onChange={(e) => setFormData({ ...formData, lokasiSpesifik: e.target.value })}
+                placeholder="Contoh: Gedung Disdikbud Prov. Jawa Barat"
+                className="w-full rounded-2xl bg-[#F5F7FB] px-4 py-2.5 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                Deskripsi / Ruang Lingkup Penugasan
+              </label>
+              <textarea
+                rows={3}
+                value={formData.deskripsi}
+                onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
+                className="w-full rounded-2xl bg-[#F5F7FB] p-4 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 transition"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Section 3: Isi Naskah Surat & Upload File Perbaikan */}
+        <div className="space-y-4 pt-6 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-[#5A81FA]" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                {isSindeExternal
+                  ? 'Berkas Surat dari SINDE'
+                  : 'Isi Naskah Surat & Berkas Perbaikan'}
+              </h2>
+            </div>
+            {!isSindeExternal && (
+              <button
+                type="button"
+                onClick={() => setIsPreviewOpen(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5A81FA] hover:text-[#2C3D8F] transition cursor-pointer"
+              >
+                <Eye className="h-3.5 w-3.5" /> Pratinjau Hasil Edit (A4)
+              </button>
+            )}
+          </div>
+
+          {isSindeExternal ? (
+            <div className="rounded-2xl border border-slate-200/80 bg-[#F8FAFD] p-5 space-y-4">
+              {sindeFileUrl ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-slate-800">
+                        Berkas Surat Terunggah: {sindeFileName}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Surat tugas ini diterbitkan oleh pihak SINDE.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => downloadFileUrl(sindeFileUrl, sindeFileName)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#5A81FA] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#466BE0] transition cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Unduh Berkas SINDE
+                    </button>
+                  </div>
+                  {sindeFileUrl.startsWith('data:application/pdf') && (
+                    <div className="rounded-xl overflow-hidden border border-slate-200 bg-white">
+                      <iframe
+                        src={sindeFileUrl}
+                        title={sindeFileName}
+                        className="w-full h-[520px]"
+                      />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs font-semibold text-slate-600">
+                  Surat tugas ini diterbitkan oleh SINDE (tidak ada berkas surat yang diunggah).
+                </p>
+              )}
+            </div>
+          ) : (
+            <div>
+              <p className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                Tinjau &amp; Edit Langsung Naskah Surat Tugas Sebelumnya (Editor Visual A4)
+              </p>
+              <div className="rounded-2xl border border-slate-200/80 overflow-hidden bg-[#F5F7FB]">
+                <A4WordEditorCanvas
+                  key={currentTask.id}
+                  data={a4CanvasData}
+                  initialHtml={currentTask.dokumenDraftText}
+                  onChangeHtml={(html) => setFormData((prev) => ({ ...prev, dokumenDraftText: html }))}
+                  autoSyncFromData={false}
+                  maxHeightClass="max-h-[540px]"
+                  showSyncButton={true}
+                  editorRef={canvasEditorRef}
+                  signerDefaultName={currentTask.pengaju?.nama || user?.nama}
+                  defaultSignatureRole="user"
+                  embedded={true}
+                />
+              </div>
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5 flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5 text-rose-500" /> Lokasi Penugasan (Kota/Kabupaten)
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.lokasiPenugasan}
-              onChange={(e) => setFormData({ ...formData, lokasiPenugasan: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Lokasi Spesifik / Instansi Tujuan
-            </label>
-            <input
-              type="text"
-              value={formData.lokasiSpesifik}
-              onChange={(e) => setFormData({ ...formData, lokasiSpesifik: e.target.value })}
-              placeholder="Contoh: Gedung Disdikbud Prov. Jawa Barat"
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Deskripsi / Ruang Lingkup Penugasan
-            </label>
-            <textarea
-              rows={3}
-              value={formData.deskripsi}
-              onChange={(e) => setFormData({ ...formData, deskripsi: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            />
-          </div>
-
-          <div className="md:col-span-2 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-2.5">
+          <div className="rounded-2xl bg-[#F2F5FF] border border-[#CDDEFF] p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-indigo-800 flex items-center gap-1.5">
-                <Upload className="h-4 w-4 text-indigo-600" />
-                Upload File Perbaikan (Jika Diedit di Microsoft Word / PDF)
+              <label className="text-xs font-bold uppercase tracking-wider text-[#2C3D8F] flex items-center gap-1.5">
+                <Upload className="h-4 w-4 text-[#5A81FA]" />
+                {isSindeExternal
+                  ? 'Upload / Ganti Berkas Surat dari SINDE (PDF / Word)'
+                  : 'Upload File Perbaikan (Jika Diedit di Microsoft Word / PDF)'}
               </label>
               {currentTask.filePerbaikanUrl && (
                 <button
@@ -531,9 +781,9 @@ export const AdminEditTugasForm = ({
                       currentTask.filePerbaikanNama || `${formData.nomorSurat}.docx`,
                     )
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-bold text-[#2C3D8F] shadow-xs hover:bg-[#CDDEFF]/50 transition cursor-pointer"
                 >
-                  <Download className="h-3.5 w-3.5" /> Unduh: {currentTask.filePerbaikanNama || 'File Perbaikan'}
+                  <Download className="h-3.5 w-3.5 text-[#5A81FA]" /> Unduh: {currentTask.filePerbaikanNama || 'File Perbaikan'}
                 </button>
               )}
             </div>
@@ -546,7 +796,7 @@ export const AdminEditTugasForm = ({
                   filePerbaikan: e.target.files?.[0] || null,
                 })
               }
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
+              className="w-full rounded-2xl bg-white px-3.5 py-2.5 text-xs text-slate-700 file:mr-3 file:rounded-full file:border-0 file:bg-[#F2F5FF] file:px-3.5 file:py-1.5 file:text-xs file:font-bold file:text-[#2C3D8F] hover:file:bg-[#CDDEFF] cursor-pointer"
             />
             {formData.filePerbaikan && (
               <p className="text-xs font-semibold text-emerald-700">
@@ -556,12 +806,13 @@ export const AdminEditTugasForm = ({
           </div>
         </div>
 
-        <div className="pt-4 border-t border-slate-100">
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-3 flex items-center gap-1.5">
-            <Users className="h-4 w-4 text-blue-600" />
+        {/* Section 4: Personil Pegawai */}
+        <div className="space-y-3 pt-6 border-t border-slate-100">
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <Users className="h-4 w-4 text-[#5A81FA]" />
             Personil Pegawai Ditugaskan ({formData.pegawaiIds.length} Dipilih)
           </label>
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 max-h-64 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-200">
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 max-h-64 overflow-y-auto p-3 bg-[#F5F7FB] rounded-2xl">
             {assignablePegawaiList.map((p) => {
               const isSelected = formData.pegawaiIds.includes(p.id);
               const pStats = getPegawaiDinasStats(
@@ -586,24 +837,24 @@ export const AdminEditTugasForm = ({
                 <div
                   key={p.id}
                   onClick={() => handlePegawaiToggle(p.id)}
-                  className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition select-none ${
+                  className={`flex items-center gap-3 p-3 rounded-2xl cursor-pointer transition select-none ${
                     hasConflict
-                      ? 'bg-rose-50 border-rose-300 text-rose-900'
+                      ? 'bg-rose-50 ring-1 ring-rose-300 text-rose-900'
                       : isSelected
-                        ? 'bg-blue-50 border-blue-300 text-blue-900 shadow-xs'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                        ? 'bg-[#F2F5FF] ring-1.5 ring-[#5A81FA] text-[#2C3D8F] shadow-xs'
+                        : 'bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   <PegawaiAvatar
                     nama={p.nama}
                     src={p.fotoAvatar}
-                    className="h-8 w-8 border border-slate-300"
+                    className="h-8 w-8"
                     textClassName="text-[11px]"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold truncate">{p.nama}</p>
                     <p className="text-[10px] text-slate-500 truncate">{p.unitKerja} • {p.jabatan}</p>
-                    <p className="text-[10px] font-semibold text-blue-700">
+                    <p className="text-[10px] font-semibold text-[#5A81FA]">
                       Dinas: {pStats.totalDinas}x (Mgg: {pStats.dinasMingguIni}x • Bln: {pStats.dinasBulanIni}x)
                     </p>
                     {hasConflict && (
@@ -616,7 +867,7 @@ export const AdminEditTugasForm = ({
                     type="checkbox"
                     checked={isSelected}
                     onChange={() => {}}
-                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    className="h-4 w-4 rounded border-slate-300 text-[#5A81FA] focus:ring-[#5A81FA]"
                   />
                 </div>
               );
@@ -624,33 +875,40 @@ export const AdminEditTugasForm = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-100">
+        {/* Bottom Action Bar */}
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-5 border-t border-slate-100">
           <button
             type="button"
             onClick={() => navigate(tugasListPath)}
-            className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            className="rounded-2xl bg-[#F5F7FB] px-5 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-200/70 transition cursor-pointer"
           >
             Batal
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="inline-flex items-center gap-2 rounded-2xl bg-[#2C3D8F] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#1f2d6e] transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <Save className="h-4 w-4" /> {isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'}
           </button>
           {currentTask.status !== 'SURAT_TERBIT' && (
             <button
               type="button"
               disabled={isSubmitting}
               onClick={(e) => handleSave(e, true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#5A81FA] px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-[#466BE0] transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <Send className="h-4 w-4" /> Simpan &amp; Kirim Kembali
             </button>
           )}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            <Save className="h-4 w-4" /> {isSubmitting ? 'Menyimpan...' : 'Simpan Perubahan'}
-          </button>
         </div>
       </form>
+
+      <CetakSuratTugasModal
+        isOpen={isPreviewOpen}
+        surat={previewSuratData}
+        onClose={() => setIsPreviewOpen(false)}
+      />
     </>
   );
 };

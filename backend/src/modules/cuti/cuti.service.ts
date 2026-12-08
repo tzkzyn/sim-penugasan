@@ -15,6 +15,22 @@ import { type AuthTokenPayload } from '../auth/crypto.util';
 const VALID_CUTI_STATUS = new Set(['MENUNGGU', 'DISETUJUI', 'DITOLAK']);
 const PRIVILEGED_CUTI_ROLES = new Set(['SUPER_ADMIN', 'ADMIN', 'APPROVAL']);
 
+const BULAN_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+const formatCutiNotifTime = (): string => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+};
+
+const formatReadableCutiTime = (now: Date = new Date()): string => {
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mmm = BULAN_SHORT_ID[now.getMonth()] || 'Jan';
+  const yyyy = now.getFullYear();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${dd} ${mmm} ${yyyy}, ${hh}:${mm} WIB`;
+};
+
 @Injectable()
 export class CutiService {
   constructor(private readonly prisma: PrismaService) {}
@@ -105,7 +121,7 @@ export class CutiService {
       throw new BadRequestException('Alasan pengajuan wajib diisi.');
     }
 
-    return this.prisma.cuti.create({
+    const created = await this.prisma.cuti.create({
       data: {
         ...data,
         status: 'MENUNGGU',
@@ -114,6 +130,49 @@ export class CutiService {
         catatanPenolakan: undefined,
       },
     });
+
+    const jenisLabel =
+      typeof data.jenis === 'string' && data.jenis.trim()
+        ? data.jenis.trim()
+        : 'Izin/Cuti';
+    const waktuLabel = formatReadableCutiTime();
+    await this.emitSafeNotification(
+      'ADMIN',
+      'Pengajuan Izin/Cuti Baru',
+      `${nama} mengajukan ${jenisLabel} (${mulai} s/d ${selesai}) pada ${waktuLabel}.`,
+      'ABSENSI',
+    );
+    await this.emitSafeNotification(
+      'APPROVAL',
+      'Pengajuan Izin/Cuti Menunggu Persetujuan',
+      `${nama} mengajukan ${jenisLabel} (${mulai} s/d ${selesai}) pada ${waktuLabel}.`,
+      'ABSENSI',
+    );
+
+    return created;
+  }
+
+  private async emitSafeNotification(
+    targetRole: string,
+    title: string,
+    desc: string,
+    category: string,
+  ): Promise<void> {
+    try {
+      if (!this.prisma.notifikasi?.create) return;
+      await this.prisma.notifikasi.create({
+        data: {
+          targetRole,
+          title,
+          desc,
+          time: formatCutiNotifTime(),
+          unread: true,
+          category,
+        },
+      });
+    } catch {
+      // Jangan gagalkan operasi utama jika notifikasi gagal dicatat
+    }
   }
 
   async update(
@@ -158,6 +217,19 @@ export class CutiService {
     if (!updated) {
       throw new NotFoundException('Data pengajuan cuti tidak ditemukan.');
     }
+
+    if (nextStatus && nextStatus !== existing.status) {
+      const statusLabel = nextStatus === 'DISETUJUI' ? 'Disetujui' : 'Ditolak';
+      const jenisLabel = existing.jenis || 'Izin/Cuti';
+      const waktuLabel = formatReadableCutiTime();
+      await this.emitSafeNotification(
+        'USER',
+        `Pengajuan ${jenisLabel} ${statusLabel}`,
+        `Pengajuan ${jenisLabel} atas nama ${existing.nama} (${existing.mulai} s/d ${existing.selesai}) telah ${statusLabel.toLowerCase()} pada ${waktuLabel}.`,
+        'ABSENSI',
+      );
+    }
+
     return updated;
   }
 

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePokja } from '@/hooks/usePokja';
 import { usePenugasan } from '@/context/PenugasanContext';
-import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
+import { buildUnitKerjaOptions, getTaskDecisionTimeInfo } from '@/utils/penugasanHelpers';
 import type { AjuanSuratTugas } from '@/types';
 import { CetakSuratTugasModal } from '@/components/ui/CetakSuratTugasModal';
 import {
@@ -13,6 +13,7 @@ import {
   Calendar,
   UserCheck,
   Building,
+  Clock,
 } from 'lucide-react';
 
 export const RiwayatApprovalPage = () => {
@@ -49,9 +50,9 @@ export const RiwayatApprovalPage = () => {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-2 sm:p-4">
-      <div className="flex items-center gap-2.5 px-1 pt-1">
-        <div className="w-8 h-8 rounded-full bg-[#ECF2FF] text-[#5D87FF] flex items-center justify-center shrink-0">
-          <History className="h-4 w-4" />
+      <div className="flex items-center gap-3 px-1 pt-1">
+        <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
+          <History className="h-5 w-5" />
         </div>
         <div>
           <h1 className="text-lg font-bold text-slate-900">Riwayat Keputusan Approval</h1>
@@ -62,7 +63,7 @@ export const RiwayatApprovalPage = () => {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-3xl bg-white p-4 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 items-center gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -125,68 +126,89 @@ export const RiwayatApprovalPage = () => {
       {/* Timeline List */}
       <div className="space-y-4">
         {filteredHistory.length > 0 ? (
-          filteredHistory.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:border-slate-300 md:flex-row md:items-center md:justify-between"
-            >
-              <div className="flex items-start gap-4">
-                <div
-                  className={`mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    item.status === 'SURAT_TERBIT' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
-                  }`}
-                >
-                  {item.status === 'SURAT_TERBIT' ? (
-                    <CheckCircle2 className="h-5 w-5" />
-                  ) : (
-                    <XCircle className="h-5 w-5" />
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-slate-800">{item.nomorSurat}</span>
-                    <span
-                      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                        item.status === 'SURAT_TERBIT'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-rose-50 text-rose-700 border border-rose-200'
-                      }`}
-                    >
-                      {item.status === 'SURAT_TERBIT' ? 'DISETUJUI & TERBIT' : 'DITOLAK'}
-                    </span>
-                    <span className="text-xs text-slate-400">• Unit {item.unitKerja}</span>
+          filteredHistory.map((item) => {
+            const decisionTime = getTaskDecisionTimeInfo(item);
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col gap-4 rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] transition-all hover:bg-[#F2F5FF]/40 md:flex-row md:items-center md:justify-between"
+              >
+                <div className="flex items-start gap-4">
+                  <div
+                    className={`mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      item.status === 'SURAT_TERBIT' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                    }`}
+                  >
+                    {item.status === 'SURAT_TERBIT' ? (
+                      <CheckCircle2 className="h-5 w-5" />
+                    ) : (
+                      <XCircle className="h-5 w-5" />
+                    )}
                   </div>
 
-                  <p className="text-sm font-medium text-slate-700">{item.perihal}</p>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-slate-800">{item.nomorSurat}</span>
+                      <span
+                        className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                          item.status === 'SURAT_TERBIT'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        }`}
+                      >
+                        {item.status === 'SURAT_TERBIT' ? 'DISETUJUI & TERBIT' : 'DITOLAK'}
+                      </span>
+                      {decisionTime && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                            item.status === 'SURAT_TERBIT'
+                              ? 'bg-emerald-50/70 text-emerald-700'
+                              : 'bg-rose-50/70 text-rose-700'
+                          }`}
+                        >
+                          <Clock className="h-3 w-3" />
+                          {decisionTime.label}: {decisionTime.formatted}
+                        </span>
+                      )}
+                      <span className="text-xs text-slate-400">• Unit {item.unitKerja}</span>
+                    </div>
 
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
-                    <span className="flex items-center gap-1">
-                      <UserCheck className="h-3.5 w-3.5 text-slate-400" />
-                      Pengaju: {item.pengaju.nama}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                      Pelaksanaan: {item.tanggalMulai} s.d {item.tanggalSelesai}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Building className="h-3.5 w-3.5 text-slate-400" />
-                      Lokasi: {item.lokasiPenugasan}
-                    </span>
+                    <p className="text-sm font-medium text-slate-700">{item.perihal}</p>
+
+                    {item.status === 'DITOLAK' && item.alasanPenolakan && (
+                      <p className="text-xs text-rose-700 bg-rose-50/80 border border-rose-200/80 rounded-xl px-3 py-1.5">
+                        <strong>Alasan:</strong> {item.alasanPenolakan}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
+                      <span className="flex items-center gap-1">
+                        <UserCheck className="h-3.5 w-3.5 text-slate-400" />
+                        Pengaju: {item.pengaju.nama}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                        Pelaksanaan: {item.tanggalMulai} s.d {item.tanggalSelesai}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Building className="h-3.5 w-3.5 text-slate-400" />
+                        Lokasi: {item.lokasiPenugasan}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="shrink-0 self-end md:self-center">
-                <button
-                  onClick={() => setSelectedSuratForA4(item)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors cursor-pointer"
-                >
-                  Lihat &amp; Cetak Kertas A4
-                </button>
+                <div className="shrink-0 self-end md:self-center">
+                  <button
+                    onClick={() => setSelectedSuratForA4(item)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors cursor-pointer"
+                  >
+                    Lihat &amp; Cetak Kertas A4
+                  </button>
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         ) : (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-500">
             <History className="mx-auto h-8 w-8 text-slate-300 mb-2" />

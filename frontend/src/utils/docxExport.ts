@@ -421,8 +421,8 @@ export const exportEditorToDocx = async ({
   const liveFooter = liveImgs.find((i) => i.src.includes('footer-bsre'));
 
   const [kopBytes, footerBytes] = await Promise.all([
-    fetchAssetBytes(`${normalizedBase}kop-kemendikdasmen.png`, liveKop),
-    fetchAssetBytes(`${normalizedBase}footer-bsre.jpg`, liveFooter),
+    fetchAssetBytes(`${normalizedBase}images/surat/kop-kemendikdasmen.png`, liveKop),
+    fetchAssetBytes(`${normalizedBase}images/surat/footer-bsre.jpg`, liveFooter),
   ]);
 
   const kopExt = kopBytes.length > 0 ? 'png' : 'png';

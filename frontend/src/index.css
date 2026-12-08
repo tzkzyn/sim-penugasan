@@ -3,15 +3,78 @@
 @import "@fontsource-variable/geist";
 @import "leaflet/dist/leaflet.css";
 
+@theme {
+  --color-blue-50: #f2f5ff;
+  --color-blue-100: #e5ecff;
+  --color-blue-200: #cddeff;
+  --color-blue-300: #a5c2ff;
+  --color-blue-400: #7ca2fc;
+  --color-blue-500: #6e92fb;
+  --color-blue-600: #5a81fa;
+  --color-blue-700: #466be0;
+  --color-blue-800: #2c3d8f;
+  --color-blue-900: #233072;
+  --color-blue-950: #17204d;
+  --color-amber-50: #fff7ed;
+  --color-amber-100: #ffedd5;
+  --color-amber-200: #fed7aa;
+  --color-amber-300: #fdba74;
+  --color-amber-400: #fb923c;
+  --color-amber-500: #f97316;
+  --color-amber-600: #ea580c;
+  --color-amber-700: #c2410c;
+  --color-amber-800: #9a3412;
+  --color-amber-900: #7c2d12;
+  --color-amber-950: #431407;
+  --color-yellow-50: #fff7ed;
+  --color-yellow-100: #ffedd5;
+  --color-yellow-200: #fed7aa;
+  --color-yellow-300: #fdba74;
+  --color-yellow-400: #fb923c;
+  --color-yellow-500: #f97316;
+  --color-yellow-600: #ea580c;
+  --color-yellow-700: #c2410c;
+  --color-yellow-800: #9a3412;
+  --color-yellow-900: #7c2d12;
+  --color-yellow-950: #431407;
+}
+
 @layer base {
   * {
     border-color: var(--border, #e2e8f0);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(168, 177, 206, 0.55) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(168, 177, 206, 0.55);
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(90, 129, 250, 0.55);
+  }
+  *::-webkit-scrollbar-button {
+    display: none;
   }
   body {
     background-color: var(--background, #f8fafc);
     color: var(--foreground, #0f172a);
     font-family: 'Geist Variable', sans-serif;
   }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom leaflet marker styling */
@@ -69,7 +132,7 @@
 }
 
 .a4-paper-sheet:focus {
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25), 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 0 0 2px rgba(90, 129, 250, 0.25), 0 20px 25px -5px rgba(0, 0, 0, 0.1);
 }
 
 .a4-paper-sheet table.spt-layout-table {

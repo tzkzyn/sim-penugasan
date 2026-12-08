@@ -42,7 +42,7 @@ export const PemetaanPage = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
             <MapPin className="w-5 h-5" />
           </div>
           <div>
@@ -55,17 +55,17 @@ export const PemetaanPage = () => {
 
         {/* Quick Stats Badges */}
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="bg-white px-4 py-2.5 rounded-2xl text-center shadow-[0_4px_16px_-6px_rgba(41,34,109,0.08)]">
+          <div className="bg-white px-4 py-2.5 rounded-2xl text-center shadow-[0_4px_16px_-6px_rgba(90,129,250,0.08)]">
             <span className="text-[11px] text-emerald-600 font-semibold block">Penugasan Aktif</span>
             <span className="text-base font-extrabold text-slate-900">{totalOrangAktif} Orang</span>
           </div>
-          <div className="bg-white px-4 py-2.5 rounded-2xl text-center shadow-[0_4px_16px_-6px_rgba(41,34,109,0.08)]">
+          <div className="bg-white px-4 py-2.5 rounded-2xl text-center shadow-[0_4px_16px_-6px_rgba(90,129,250,0.08)]">
             <span className="text-[11px] text-amber-600 font-semibold block">Jadwal Mendatang</span>
             <span className="text-base font-extrabold text-slate-900">{totalOrangMendatang} Orang</span>
           </div>
-          <div className="bg-white px-4 py-2.5 rounded-2xl text-center shadow-[0_4px_16px_-6px_rgba(41,34,109,0.08)]">
-            <span className="text-[11px] text-[#29226D] font-semibold block">Total Ditugaskan</span>
-            <span className="text-base font-extrabold text-[#29226D]">{totalOrangDitugaskan} Orang</span>
+          <div className="bg-white px-4 py-2.5 rounded-2xl text-center shadow-[0_4px_16px_-6px_rgba(90,129,250,0.08)]">
+            <span className="text-[11px] text-[#5A81FA] font-semibold block">Total Ditugaskan</span>
+            <span className="text-base font-extrabold text-[#5A81FA]">{totalOrangDitugaskan} Orang</span>
           </div>
         </div>
       </div>
@@ -85,12 +85,12 @@ export const PemetaanPage = () => {
       />
 
       {/* Interactive Visualizer Wrapper */}
-      <div className="bg-white p-5 sm:p-6 rounded-3xl shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-5">
+      <div className="bg-white p-5 sm:p-6 rounded-3xl shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-5">
         {/* Active filter summary pill + View Mode Toggle */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 text-[11px]">
             <span className="text-slate-400">Menampilkan:</span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F7FB] text-[#29226D] font-bold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F7FB] text-[#5A81FA] font-bold">
               <MapPin className="w-3 h-3" />
               {filteredLocations.length} titik penugasan
             </span>
@@ -125,7 +125,7 @@ export const PemetaanPage = () => {
               onClick={() => setViewMode('peta')}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
                 viewMode === 'peta'
-                  ? 'bg-[#29226D] text-white shadow-xs'
+                  ? 'bg-[#5A81FA] text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -137,7 +137,7 @@ export const PemetaanPage = () => {
               onClick={() => setViewMode('kalender')}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
                 viewMode === 'kalender'
-                  ? 'bg-[#29226D] text-white shadow-xs'
+                  ? 'bg-[#5A81FA] text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >

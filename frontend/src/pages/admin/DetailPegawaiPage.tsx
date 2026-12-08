@@ -123,7 +123,7 @@ export const DetailPegawaiPage = () => {
                       <td className="px-6 py-4">
                         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
                           t.status === 'SURAT_TERBIT' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/10' :
-                          t.status === 'PERSETUJUAN_PIMPINAN' ? 'bg-purple-50 text-purple-700 ring-purple-600/10' :
+                          t.status === 'DITOLAK' ? 'bg-rose-50 text-rose-700 ring-rose-600/10' :
                           'bg-amber-50 text-amber-700 ring-amber-600/10'
                         }`}>
                           {t.status.replace(/_/g, ' ')}

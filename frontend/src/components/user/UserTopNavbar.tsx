@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import { Bell, Calendar, ChevronDown, LogOut, Menu, Settings, UserCircle2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Calendar, ChevronDown, LogOut, Menu, Settings, UserCircle2 } from 'lucide-react';
 import type { Pegawai } from '@/types';
 import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
+import { NavbarNotificationBell } from '@/components/ui/NavbarNotificationBell';
 import { formatDate, getDisplayFirstName, toIsoDateString } from '@/utils/formatter';
 
 interface UserTopNavbarProps {
@@ -36,14 +37,14 @@ export const UserTopNavbar = ({ user, onOpenMobileMenu, onLogout }: UserTopNavba
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="rounded-xl bg-white p-2 text-slate-600 shadow-xs hover:text-[#29226D] transition lg:hidden cursor-pointer"
+            className="rounded-xl bg-white p-2 text-slate-600 shadow-xs hover:text-[#5A81FA] transition lg:hidden cursor-pointer"
             aria-label="Buka menu"
           >
             <Menu className="h-5 w-5" />
           </button>
 
-          <div className="hidden sm:inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-xs font-semibold text-slate-600 shadow-[0_4px_14px_-6px_rgba(41,34,109,0.12)]">
-            <Calendar className="h-3.5 w-3.5 text-[#29226D]" />
+          <div className="hidden sm:inline-flex items-center gap-2 rounded-2xl bg-white px-4 py-2 text-xs font-semibold text-slate-600 shadow-[0_4px_14px_-6px_rgba(90,129,250,0.12)]">
+            <Calendar className="h-3.5 w-3.5 text-[#5A81FA]" />
             <span>Hari ini • {todayLabel}</span>
           </div>
         </div>
@@ -54,24 +55,12 @@ export const UserTopNavbar = ({ user, onOpenMobileMenu, onLogout }: UserTopNavba
             to="/user/profile"
             aria-label="Pengaturan Profil"
             title="Pengaturan Profil"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-500 shadow-xs hover:text-[#29226D] transition"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-500 shadow-xs hover:text-[#5A81FA] transition"
           >
             <Settings className="h-[17px] w-[17px]" />
           </Link>
 
-          <NavLink
-            to="/user/notifikasi"
-            aria-label="Notifikasi"
-            title="Notifikasi"
-            className={({ isActive }) =>
-              `relative flex h-9 w-9 items-center justify-center rounded-full bg-white shadow-xs transition ${
-                isActive ? 'text-[#29226D] ring-2 ring-[#29226D]/20' : 'text-slate-500 hover:text-[#29226D]'
-              }`
-            }
-          >
-            <Bell className="h-[17px] w-[17px]" />
-            <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#F59E0B] ring-2 ring-white" />
-          </NavLink>
+          <NavbarNotificationBell role={user?.role || 'USER'} prefix="/user" />
 
           <div ref={profileRef} className="relative">
             <button

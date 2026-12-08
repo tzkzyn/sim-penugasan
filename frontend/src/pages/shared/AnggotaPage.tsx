@@ -45,7 +45,7 @@ export const AnggotaPage = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
@@ -59,7 +59,7 @@ export const AnggotaPage = () => {
           <button
             type="button"
             onClick={() => navigate('/super-admin/anggota/tambah')}
-            className="inline-flex items-center gap-2 rounded-2xl bg-[#29226D] px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(41,34,109,0.45)] hover:bg-[#1f1957] transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 rounded-2xl bg-[#5A81FA] px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_20px_-6px_rgba(90,129,250,0.45)] hover:bg-[#466BE0] transition cursor-pointer shrink-0"
           >
             <UserPlus className="h-4 w-4" /> Tambah Pegawai Baru
           </button>
@@ -75,7 +75,7 @@ export const AnggotaPage = () => {
             placeholder="Cari berdasarkan nama atau NIP..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25"
+            className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25"
           />
         </div>
 
@@ -84,7 +84,7 @@ export const AnggotaPage = () => {
             <select
               value={unitFilter}
               onChange={(e) => setUnitFilter(e.target.value)}
-              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
+              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer"
             >
               <option value="Semua Unit Kerja">Semua Unit Kerja</option>
               {unitOptions.map((unit) => (
@@ -100,7 +100,7 @@ export const AnggotaPage = () => {
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
+              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer"
             >
               <option value="Semua Role">Semua Role</option>
               <option value="SUPER_ADMIN">SUPER_ADMIN</option>
@@ -115,7 +115,7 @@ export const AnggotaPage = () => {
             <select
               value={jabatanFilter}
               onChange={(e) => setJabatanFilter(e.target.value)}
-              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer max-w-[200px]"
+              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer max-w-[200px]"
             >
               <option>Semua Jabatan</option>
               {Array.from(new Set(pegawaiList.map((p) => p.jabatan).filter(Boolean))).map((j) => (
@@ -128,10 +128,10 @@ export const AnggotaPage = () => {
       </div>
 
       {/* Main Card (Floating Rows) */}
-      <div className="bg-white rounded-3xl p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-4">
+      <div className="bg-white rounded-3xl p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-bold text-slate-900">Daftar Pegawai</h2>
-          <span className="rounded-full bg-[#F5F7FB] px-3 py-1 text-xs font-semibold text-[#29226D]">
+          <span className="rounded-full bg-[#F5F7FB] px-3 py-1 text-xs font-semibold text-[#5A81FA]">
             {filteredPegawai.length} Pegawai
           </span>
         </div>
@@ -150,7 +150,7 @@ export const AnggotaPage = () => {
               const colorCode = UNIT_COLORS[pegawai.unitKerja];
               const finalUnitClasses = colorCode
                 ? `${colorCode.bg} ${colorCode.text}`
-                : 'bg-[#29226D]/10 text-[#29226D]';
+                : 'bg-[#5A81FA]/10 text-[#5A81FA]';
               const roleBg = getRoleBadgeClass(pegawai.role);
               const roleLabel =
                 !pegawai.role || pegawai.role === 'USER' ? 'PEGAWAI' : pegawai.role;
@@ -205,7 +205,7 @@ export const AnggotaPage = () => {
                       <button
                         type="button"
                         onClick={() => navigate(`/super-admin/anggota/edit?id=${pegawai.id}`)}
-                        className="p-2 text-slate-400 hover:text-[#29226D] hover:bg-white rounded-xl transition-colors cursor-pointer"
+                        className="p-2 text-slate-400 hover:text-[#5A81FA] hover:bg-white rounded-xl transition-colors cursor-pointer"
                         title="Edit Data Pegawai"
                       >
                         <Edit2 className="w-4 h-4" />

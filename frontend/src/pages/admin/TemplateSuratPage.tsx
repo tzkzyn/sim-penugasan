@@ -230,7 +230,7 @@ export const TemplateSuratPage = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-[#29226D] text-white flex items-center justify-center shadow-sm shadow-[#29226D]/25 shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[#5A81FA] text-white flex items-center justify-center shadow-sm shadow-[#5A81FA]/25 shrink-0">
             <FileText className="w-5 h-5" />
           </div>
           <div>
@@ -246,7 +246,7 @@ export const TemplateSuratPage = () => {
         <button
           type="button"
           onClick={handleResetToNew}
-          className="inline-flex items-center gap-1.5 rounded-2xl bg-[#29226D] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1f1957] shadow-sm shadow-[#29226D]/20 transition cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-2xl bg-[#5A81FA] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#466BE0] shadow-sm shadow-[#5A81FA]/20 transition cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
           Buat Template Baru
@@ -338,18 +338,6 @@ export const TemplateSuratPage = () => {
                 <option value="KELOMPOK">Kelompok (Tim)</option>
               </select>
             </div>
-
-            <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-[#F8FAFD] px-3.5 py-2.5 cursor-pointer">
-              <span className="text-xs font-semibold text-slate-700">
-                Sertakan Kop Resmi Kemendikdasmen &amp; Footer BSrE
-              </span>
-              <input
-                type="checkbox"
-                checked={sertakanKopResmi}
-                onChange={(e) => setSertakanKopResmi(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 accent-blue-600 shrink-0"
-              />
-            </label>
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">

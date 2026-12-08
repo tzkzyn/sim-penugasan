@@ -7,7 +7,6 @@ import {
   Check,
   ChevronRight,
   Clock,
-  FileText,
   MapPin,
   MoreHorizontal,
   Search,
@@ -46,7 +45,7 @@ export const DashboardPage = () => {
 
   const [chartMode, setChartMode] = useState<'mingguan' | 'bulanan'>('bulanan');
   const [taskSearch, setTaskSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'SURAT_TERBIT' | 'PROSES'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'SURAT_TERBIT' | 'PROSES' | 'DITOLAK'>('SURAT_TERBIT');
   const [activeRowId, setActiveRowId] = useState<string | null>(null);
   const navigate = useNavigate();
   const [weekOffset, setWeekOffset] = useState(0);
@@ -68,6 +67,7 @@ export const DashboardPage = () => {
     return sortedTasks
       .filter((item) => {
         if (statusFilter === 'SURAT_TERBIT' && item.status !== 'SURAT_TERBIT') return false;
+        if (statusFilter === 'DITOLAK' && item.status !== 'DITOLAK') return false;
         if (
           statusFilter === 'PROSES' &&
           item.status !== 'VERIFIKASI_SUBBAGIAN' &&
@@ -82,7 +82,7 @@ export const DashboardPage = () => {
           item.lokasiPenugasan.toLowerCase().includes(q)
         );
       })
-      .slice(0, 6);
+      .slice(0, 12);
   }, [sortedTasks, taskSearch, statusFilter]);
 
   const effectiveActiveId =
@@ -91,16 +91,17 @@ export const DashboardPage = () => {
       : (filteredRecentTasks[0]?.id ?? null);
 
   const summaryStats = useMemo(() => {
-    const total = tasks.length;
     const terbit = tasks.filter((t) => t.status === 'SURAT_TERBIT').length;
-    const dilaporkan = tasks.filter(hasLaporan).length;
+    const total = terbit;
+    const dilaporkan = tasks.filter((t) => t.status === 'SURAT_TERBIT' && hasLaporan(t)).length;
     const proses = tasks.filter(
       (t) =>
         t.status === 'VERIFIKASI_SUBBAGIAN' ||
         t.status === 'PERSETUJUAN_PIMPINAN',
     ).length;
+    const ditolak = tasks.filter((t) => t.status === 'DITOLAK').length;
     const belumLaporan = tasks.filter((t) => t.status === 'SURAT_TERBIT' && !hasLaporan(t)).length;
-    return { total, terbit, dilaporkan, proses, belumLaporan };
+    return { total, terbit, dilaporkan, proses, ditolak, belumLaporan };
   }, [tasks]);
 
   const recentPresensi = useMemo(() => {
@@ -139,9 +140,9 @@ export const DashboardPage = () => {
     <div className="max-w-[1400px] mx-auto space-y-5">
       <DashboardDataStatusBar />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         {/* KOLOM KIRI / UTAMA (8 Kolom) */}
-        <div className="xl:col-span-8 space-y-5">
+        <div className="xl:col-span-8 flex flex-col gap-5">
           {/* Bar Pencarian + Filter Cepat */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <div className="relative flex-1">
@@ -151,7 +152,7 @@ export const DashboardPage = () => {
                 value={taskSearch}
                 onChange={(e) => setTaskSearch(e.target.value)}
                 placeholder="Cari perihal, nomor surat, atau lokasi..."
-                className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25"
+                className="w-full rounded-2xl bg-white pl-11 pr-4 py-2.5 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25"
               />
             </div>
 
@@ -159,19 +160,20 @@ export const DashboardPage = () => {
               <select
                 value={statusFilter}
                 onChange={(e) =>
-                  setStatusFilter(e.target.value as 'ALL' | 'SURAT_TERBIT' | 'PROSES')
+                  setStatusFilter(e.target.value as 'ALL' | 'SURAT_TERBIT' | 'PROSES' | 'DITOLAK')
                 }
                 aria-label="Filter status surat tugas"
-                className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] focus:outline-none focus:ring-2 focus:ring-[#29226D]/25 cursor-pointer"
+                className="rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer"
               >
                 <option value="ALL">Semua Status</option>
                 <option value="SURAT_TERBIT">Surat Terbit</option>
                 <option value="PROSES">Dalam Proses</option>
+                <option value="DITOLAK">Ditolak</option>
               </select>
 
               <Link
                 to={`${basePrefix}/pemetaan`}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-[#29226D] shadow-[0_4px_16px_-6px_rgba(41,34,109,0.1)] hover:bg-[#29226D] hover:text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 text-xs font-semibold text-[#5A81FA] shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] hover:bg-[#5A81FA] hover:text-white transition"
               >
                 <MapPin className="w-3.5 h-3.5" />
                 <span>Peta</span>
@@ -180,14 +182,14 @@ export const DashboardPage = () => {
           </div>
 
           {/* Kartu Grafik Statistik Penugasan (Kurva Amber) */}
-          <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-3">
+          <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-800">
                   Statistik Penugasan Instansi
                 </h2>
                 <p className="text-[11px] text-slate-400">
-                  Distribusi seluruh surat tugas ({user?.unitKerja || 'BBPPMPV BMTI'})
+                  Distribusi surat tugas terbit ({user?.unitKerja || 'BBPPMPV BMTI'})
                 </p>
               </div>
 
@@ -197,7 +199,7 @@ export const DashboardPage = () => {
                   onClick={() => setChartMode('mingguan')}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                     chartMode === 'mingguan'
-                      ? 'bg-[#29226D] text-white shadow-xs'
+                      ? 'bg-[#5A81FA] text-white shadow-xs'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
@@ -208,7 +210,7 @@ export const DashboardPage = () => {
                   onClick={() => setChartMode('bulanan')}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                     chartMode === 'bulanan'
-                      ? 'bg-[#29226D] text-white shadow-xs'
+                      ? 'bg-[#5A81FA] text-white shadow-xs'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
@@ -217,30 +219,33 @@ export const DashboardPage = () => {
               </div>
             </div>
 
-            <UserTaskCurveChart tasks={tasks} mode={chartMode} />
+            <UserTaskCurveChart
+              tasks={tasks.filter((t) => t.status === 'SURAT_TERBIT')}
+              mode={chartMode}
+            />
           </div>
 
           {/* 3 Kartu Metrik Ringkas (Pegawai, Presensi Hari Ini, Ringkasan Tugas) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Link
               to={`${basePrefix}/anggota`}
-              className="group rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] hover:shadow-md transition flex flex-col justify-between gap-3"
+              className="group rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] hover:shadow-md transition flex flex-col justify-between gap-3"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#29226D]/10 text-[#29226D]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#5A81FA]/10 text-[#5A81FA]">
                     <Users className="w-4 h-4" />
                   </span>
                   <span className="text-xs font-bold text-slate-700">Total Pegawai</span>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#29226D] transition" />
+                <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#5A81FA] transition" />
               </div>
 
               <div className="flex items-end gap-1.5 h-10 pt-1">
                 {[38, 62, 50, 82, 68, 92, 74, 88].map((h, i) => (
                   <span
                     key={i}
-                    className="flex-1 rounded-full bg-[#29226D]/20 group-hover:bg-[#29226D]/35 transition"
+                    className="flex-1 rounded-full bg-[#5A81FA]/20 group-hover:bg-[#5A81FA]/35 transition"
                     style={{ height: `${h}%` }}
                   />
                 ))}
@@ -258,7 +263,7 @@ export const DashboardPage = () => {
 
             <Link
               to={`${basePrefix}/absensi`}
-              className="group rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] hover:shadow-md transition flex flex-col justify-between gap-3"
+              className="group rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] hover:shadow-md transition flex flex-col justify-between gap-3"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -291,12 +296,12 @@ export const DashboardPage = () => {
               </div>
             </Link>
 
-            <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] flex flex-col justify-between gap-3">
+            <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800">Ringkasan Tugas</span>
                 <Link
                   to={`${basePrefix}/rekap-penugasan`}
-                  className="text-[11px] font-semibold text-[#29226D] hover:underline"
+                  className="text-[11px] font-semibold text-[#5A81FA] hover:underline"
                 >
                   Rekap
                 </Link>
@@ -306,16 +311,17 @@ export const DashboardPage = () => {
                 total={summaryStats.total}
                 items={[
                   { label: 'Terbit', count: summaryStats.terbit, color: '#10B981' },
-                  { label: 'Dilaporkan', count: summaryStats.dilaporkan, color: '#29226D' },
-                  { label: 'Diproses', count: summaryStats.proses, color: '#F59E0B' },
+                  { label: 'Dilaporkan', count: summaryStats.dilaporkan, color: '#5A81FA' },
+                  { label: 'Diproses', count: summaryStats.proses, color: '#F97316' },
                   { label: 'Belum Lapor', count: summaryStats.belumLaporan, color: '#F43F5E' },
+                  { label: 'Ditolak', count: summaryStats.ditolak, color: '#DC2626' },
                 ]}
               />
             </div>
           </div>
 
           {/* Daftar Ajuan Surat Tugas Terbaru (Floating Highlight Baris Aktif) */}
-          <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-4">
+          <div className="flex-1 rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-slate-800">
@@ -327,7 +333,7 @@ export const DashboardPage = () => {
               </div>
               <Link
                 to={`${basePrefix}/arsip`}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5F7FB] px-3 py-1.5 text-xs font-bold text-[#29226D] hover:bg-[#29226D] hover:text-white transition"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5F7FB] px-3 py-1.5 text-xs font-bold text-[#5A81FA] hover:bg-[#5A81FA] hover:text-white transition"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
                 <span>Lihat Arsip</span>
@@ -341,7 +347,7 @@ export const DashboardPage = () => {
               <span className="col-span-2 text-right">Status</span>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 max-h-[236px] overflow-y-auto pr-1">
               {filteredRecentTasks.map((item) => {
                 const isSelected = item.id === effectiveActiveId;
                 const isApproved = item.status === 'SURAT_TERBIT';
@@ -360,7 +366,7 @@ export const DashboardPage = () => {
                     }}
                     className={`grid grid-cols-1 md:grid-cols-12 items-start md:items-center gap-3 rounded-2xl px-4 py-3.5 transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-[#29226D] text-white shadow-[0_14px_30px_-10px_rgba(41,34,109,0.55)]'
+                        ? 'bg-[#2C3D8F] text-white shadow-[0_14px_30px_-10px_rgba(44,61,143,0.45)]'
                         : 'bg-[#F8FAFD] text-slate-700 hover:bg-slate-100/80'
                     }`}
                   >
@@ -458,15 +464,15 @@ export const DashboardPage = () => {
           </div>
         </div>
 
-        {/* PANEL KANAN (4 Kolom — Status Interaktif, Kalender, Prioritas, Presensi, Cuti & Peta) */}
-        <div className="xl:col-span-4 space-y-6">
-          <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-6">
-          {/* 4 Kartu Mini Status Interaktif */}
-          <div className="grid grid-cols-4 gap-2">
+        {/* PANEL KANAN (4 Kolom — Status Interaktif, Kalender, Cuti & Peta) */}
+        <div className="xl:col-span-4 flex flex-col gap-5">
+          <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-6">
+          {/* 5 Kartu Mini Status Interaktif */}
+          <div className="grid grid-cols-6 gap-2">
             <Link
               to={`${basePrefix}/arsip`}
               title="Lihat surat terbit di Arsip"
-              className="group rounded-2xl bg-emerald-50/80 p-2 text-center flex flex-col justify-between gap-1.5 border border-emerald-100 hover:border-emerald-300 hover:-translate-y-0.5 hover:shadow-sm transition cursor-pointer"
+              className="col-span-2 group rounded-2xl bg-emerald-50/80 p-2 text-center flex flex-col justify-between gap-1.5 border border-emerald-100 hover:border-emerald-300 hover:-translate-y-0.5 hover:shadow-sm transition cursor-pointer"
             >
               <span className="text-[10px] font-semibold text-emerald-700 flex items-center justify-center gap-0.5">
                 <span>Terbit</span>
@@ -479,22 +485,22 @@ export const DashboardPage = () => {
 
             <Link
               to={`${basePrefix}/rekap-penugasan`}
-              title="Lihat total penugasan di Rekap"
-              className="group rounded-2xl bg-[#F5F7FB] p-2 text-center flex flex-col justify-between gap-1 border border-transparent hover:border-[#29226D]/25 hover:-translate-y-0.5 hover:shadow-sm transition cursor-pointer"
+              title="Lihat total surat terbit di Rekap"
+              className="col-span-2 group rounded-2xl bg-[#F5F7FB] p-2 text-center flex flex-col justify-between gap-1 border border-transparent hover:border-[#5A81FA]/25 hover:-translate-y-0.5 hover:shadow-sm transition cursor-pointer"
             >
               <span className="text-[10px] font-semibold text-slate-500 flex items-center justify-center gap-0.5">
                 <span>Total</span>
-                <ArrowUpRight className="w-2.5 h-2.5 text-[#29226D]/60 group-hover:text-[#29226D] transition" />
+                <ArrowUpRight className="w-2.5 h-2.5 text-[#5A81FA]/60 group-hover:text-[#5A81FA] transition" />
               </span>
-              <span className="text-sm font-extrabold text-[#29226D]">
+              <span className="text-sm font-extrabold text-[#5A81FA]">
                 {summaryStats.total}
               </span>
             </Link>
 
             <Link
-              to={`${basePrefix}/arsip`}
-              title="Lihat ajuan dalam proses di Arsip"
-              className="group rounded-2xl bg-[#F5F7FB] p-2 text-center flex flex-col justify-between gap-1 border border-transparent hover:border-amber-300 hover:-translate-y-0.5 hover:shadow-sm transition cursor-pointer"
+              to={`${basePrefix}/tugas/monitoring?status=PROSES`}
+              title="Lihat penugasan yang masih dalam proses approval"
+              className="col-span-2 group rounded-2xl bg-[#F5F7FB] p-2 text-center flex flex-col justify-between gap-1 border border-transparent hover:border-amber-300 hover:-translate-y-0.5 hover:shadow-sm transition cursor-pointer"
             >
               <span className="text-[10px] font-semibold text-slate-500 flex items-center justify-center gap-0.5">
                 <span>Proses</span>
@@ -508,14 +514,14 @@ export const DashboardPage = () => {
             <Link
               to={`${basePrefix}/arsip?tab=belum-laporan`}
               title="Lihat penugasan yang belum dilaporkan"
-              className={`group rounded-2xl p-2 text-center flex flex-col justify-between gap-1.5 hover:-translate-y-0.5 hover:shadow-sm transition cursor-pointer ${
+              className={`col-span-3 group rounded-2xl p-2 text-center flex flex-col justify-between gap-1.5 hover:-translate-y-0.5 hover:shadow-sm transition cursor-pointer ${
                 summaryStats.belumLaporan > 0
                   ? 'bg-[#FFF5F5] border border-rose-100 hover:border-rose-300'
                   : 'bg-[#F5F7FB] border border-transparent hover:border-slate-300'
               }`}
             >
               <span className={`text-[10px] font-semibold flex items-center justify-center gap-0.5 ${summaryStats.belumLaporan > 0 ? 'text-rose-500' : 'text-slate-500'}`}>
-                <span>Belum</span>
+                <span>Belum Lapor</span>
                 <ArrowUpRight className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100 transition" />
               </span>
               <span
@@ -526,6 +532,30 @@ export const DashboardPage = () => {
                 }
               >
                 {summaryStats.belumLaporan}
+              </span>
+            </Link>
+
+            <Link
+              to={`${basePrefix}/tugas/monitoring?status=DITOLAK`}
+              title="Lihat penugasan yang ditolak pimpinan"
+              className={`col-span-3 group rounded-2xl p-2 text-center flex flex-col justify-between gap-1.5 hover:-translate-y-0.5 hover:shadow-sm transition cursor-pointer ${
+                summaryStats.ditolak > 0
+                  ? 'bg-rose-50/90 border border-rose-200 hover:border-rose-400'
+                  : 'bg-[#F5F7FB] border border-transparent hover:border-slate-300'
+              }`}
+            >
+              <span className={`text-[10px] font-semibold flex items-center justify-center gap-0.5 ${summaryStats.ditolak > 0 ? 'text-rose-700' : 'text-slate-500'}`}>
+                <span>Ditolak</span>
+                <ArrowUpRight className="w-2.5 h-2.5 opacity-60 group-hover:opacity-100 transition" />
+              </span>
+              <span
+                className={
+                  summaryStats.ditolak > 0
+                    ? 'rounded-xl bg-rose-600 py-1 text-xs font-extrabold text-white shadow-xs'
+                    : 'text-sm font-extrabold text-slate-700'
+                }
+              >
+                {summaryStats.ditolak}
               </span>
             </Link>
           </div>
@@ -549,122 +579,21 @@ export const DashboardPage = () => {
             </p>
           </div>
 
-          {/* Kartu Agenda Prioritas */}
-          {summaryStats.belumLaporan > 0 ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F43F5E] p-4 text-white shadow-[0_14px_30px_-10px_rgba(244,63,94,0.45)]">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/20 text-white shrink-0">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold truncate">
-                    {summaryStats.belumLaporan} Belum Dilaporkan
-                  </p>
-                  <p className="text-[11px] text-rose-100 truncate">
-                    Surat terbit menunggu laporan pegawai
-                  </p>
-                </div>
-              </div>
-              <Link
-                to={`${basePrefix}/arsip?tab=belum-laporan`}
-                aria-label="Lihat laporan belum diunggah"
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#F43F5E] hover:bg-rose-50 transition shrink-0"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Link>
-            </div>
-          ) : summaryStats.proses > 0 ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F59E0B] p-4 text-white shadow-[0_14px_30px_-10px_rgba(245,158,11,0.45)]">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/20 text-white shrink-0">
-                  <Clock className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold truncate">
-                    {summaryStats.proses} Ajuan Diproses
-                  </p>
-                  <p className="text-[11px] text-amber-50 truncate">
-                    Menunggu verifikasi &amp; persetujuan
-                  </p>
-                </div>
-              </div>
-              <Link
-                to={`${basePrefix}/arsip`}
-                aria-label="Lihat ajuan dalam proses di Arsip"
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-amber-600 hover:bg-amber-50 transition shrink-0"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Link>
-            </div>
-          ) : (
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#10B981] p-4 text-white shadow-[0_14px_30px_-10px_rgba(16,185,129,0.4)]">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/20 text-white shrink-0">
-                  <Check className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold truncate">Semua Penugasan Lengkap</p>
-                  <p className="text-[11px] text-emerald-50 truncate">
-                    Tidak ada laporan atau ajuan tertunda
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          </div>
-
-          {/* Presensi Pegawai Hari Ini */}
-          <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-2.5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold text-slate-700">Presensi Hari Ini</p>
-              <Link
-                to={`${basePrefix}/absensi`}
-                className="text-[11px] font-semibold text-[#29226D] hover:underline"
-              >
-                Lihat Semua
-              </Link>
-            </div>
-            {recentPresensi.length > 0 ? (
-              <div className="space-y-2">
-                {recentPresensi.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#F8FAFD] px-3.5 py-2.5"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <PegawaiAvatar nama={p.nama} className="w-8 h-8 shrink-0" textClassName="text-[10px]" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-800 truncate">{p.nama}</p>
-                        <p className="text-[10px] text-slate-400">{p.unitKerja}</p>
-                      </div>
-                    </div>
-                    <span className="font-mono text-[11px] font-bold text-emerald-600 shrink-0">
-                      {p.jamMasuk}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-2xl bg-[#F8FAFD] px-4 py-4 text-center text-xs text-slate-400">
-                Belum ada presensi tercatat hari ini.
-              </div>
-            )}
           </div>
 
           {/* Ringkasan Izin & Cuti Pegawai */}
-          <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-2.5">
+          <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-2.5">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold text-slate-700">Izin &amp; Cuti Pegawai</p>
               <Link
-                to={`${basePrefix}/absensi?tab=pegawai-lain`}
-                className="text-[11px] font-semibold text-[#29226D] hover:underline"
+                to={`${basePrefix}/absensi/verifikasi`}
+                className="text-[11px] font-semibold text-[#5A81FA] hover:underline"
               >
                 Detail
               </Link>
             </div>
             <Link
-              to={`${basePrefix}/absensi?tab=pegawai-lain`}
+              to={`${basePrefix}/absensi/verifikasi`}
               className="block rounded-2xl bg-[#F8FAFD] p-4 hover:bg-slate-100/80 transition space-y-3"
             >
               <div className="flex items-baseline justify-between gap-2">
@@ -687,7 +616,7 @@ export const DashboardPage = () => {
                 )}
                 {cutiGlobalStats.menunggu > 0 && (
                   <div
-                    className="h-full bg-[#F59E0B]"
+                    className="h-full bg-[#F97316]"
                     style={{
                       width: `${Math.min((cutiGlobalStats.menunggu / Math.max(cutiGlobalStats.total, 1)) * 100, 100)}%`,
                     }}
@@ -701,7 +630,7 @@ export const DashboardPage = () => {
                   Disetujui <strong className="text-slate-800">{cutiGlobalStats.disetujui}</strong>
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-[#F59E0B]" />
+                  <span className="h-2 w-2 rounded-full bg-[#F97316]" />
                   Menunggu <strong className="text-slate-800">{cutiGlobalStats.menunggu}</strong>
                 </span>
               </div>
@@ -709,26 +638,26 @@ export const DashboardPage = () => {
           </div>
 
           {/* Peta Sebaran Penugasan */}
-          <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(41,34,109,0.08)] space-y-2.5">
+          <div className="flex-1 flex flex-col rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] gap-2.5">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold text-slate-700">Peta Sebaran Tugas</p>
               <Link
                 to={`${basePrefix}/pemetaan`}
-                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#29226D] hover:underline"
+                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#5A81FA] hover:underline"
               >
                 Buka Peta <ArrowUpRight className="h-3 w-3" />
               </Link>
             </div>
-            <div className="overflow-hidden rounded-2xl bg-[#F8FAFD] shadow-[0_4px_16px_-8px_rgba(41,34,109,0.08)]">
-              <PenugasanMap locations={mapLocations} height="h-[250px]" defaultZoom={5} />
+            <div className="flex-1 flex flex-col overflow-hidden rounded-2xl bg-[#F8FAFD] shadow-[0_4px_16px_-8px_rgba(90,129,250,0.08)]">
+              <PenugasanMap locations={mapLocations} height="flex-1 min-h-[200px]" defaultZoom={5} />
               <div className="flex items-center justify-between px-3.5 py-2.5 text-[11px] text-slate-500">
                 <span className="inline-flex items-center gap-1.5 font-medium text-slate-600">
-                  <MapPin className="h-3.5 w-3.5 text-[#29226D]" />
+                  <MapPin className="h-3.5 w-3.5 text-[#5A81FA]" />
                   {mapLocations.length} titik lokasi penugasan
                 </span>
                 <Link
                   to={`${basePrefix}/pemetaan`}
-                  className="font-semibold text-[#29226D] hover:underline"
+                  className="font-semibold text-[#5A81FA] hover:underline"
                 >
                   Detail
                 </Link>
@@ -736,6 +665,49 @@ export const DashboardPage = () => {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Presensi Pegawai Hari Ini (Full-Width di Bagian Bawah agar Tidak Menumpuk di Kolom Kanan) */}
+      <div className="rounded-3xl bg-white p-5 sm:p-6 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-bold text-slate-800">Presensi Hari Ini</p>
+            <p className="text-[11px] text-slate-400">
+              Daftar pegawai yang sudah mencatat kehadiran hari ini
+            </p>
+          </div>
+          <Link
+            to={`${basePrefix}/absensi`}
+            className="text-xs font-semibold text-[#5A81FA] hover:underline"
+          >
+            Lihat Semua
+          </Link>
+        </div>
+        {recentPresensi.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
+            {recentPresensi.map((p) => (
+              <div
+                key={p.id}
+                className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#F8FAFD] px-3.5 py-2.5"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <PegawaiAvatar nama={p.nama} className="w-8 h-8 shrink-0" textClassName="text-[10px]" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-800 truncate">{p.nama}</p>
+                    <p className="text-[10px] text-slate-400">{p.unitKerja}</p>
+                  </div>
+                </div>
+                <span className="font-mono text-[11px] font-bold text-emerald-600 shrink-0">
+                  {p.jamMasuk}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-[#F8FAFD] px-4 py-5 text-center text-xs text-slate-400">
+            Belum ada presensi tercatat hari ini.
+          </div>
+        )}
       </div>
 
       <DashboardAjuanDetailModal

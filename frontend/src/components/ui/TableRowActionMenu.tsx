@@ -78,8 +78,8 @@ export const TableRowActionMenu = ({
         aria-expanded={isOpen}
         className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
           isOpen
-            ? 'border-[#29226D]/30 bg-[#EEF2FF] text-[#29226D]'
-            : 'border-slate-200 bg-white text-slate-700 hover:border-[#29226D]/30 hover:bg-[#F5F7FB] hover:text-[#29226D]'
+            ? 'border-[#5A81FA]/30 bg-[#EEF2FF] text-[#5A81FA]'
+            : 'border-slate-200 bg-white text-slate-700 hover:border-[#5A81FA]/30 hover:bg-[#F5F7FB] hover:text-[#5A81FA]'
         }`}
       >
         <span>{buttonLabel}</span>
