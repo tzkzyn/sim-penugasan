@@ -9,13 +9,14 @@ import {
   buildPegawaiTableHtml,
   buildSumberBiayaText,
   escapeHtml,
+  formatNomorSuratDisplay,
   formatTanggalIndo,
   sanitizeSafeHtml,
 } from '@/utils/suratHtmlHelpers';
 
 export const DEFAULT_STARTER_TEMPLATE_HTML = `<div style="text-align:center;margin:18px 0 22px 0;">
-  <div style="font-size:14pt;font-weight:700;letter-spacing:1px;text-transform:uppercase;">SURAT TUGAS</div>
-  <div style="font-size:11pt;margin-top:4px;">Nomor {{NOMOR_SURAT}}</div>
+  <div style="font-size:14pt;font-weight:400;letter-spacing:1px;text-transform:uppercase;">SURAT TUGAS</div>
+  <div style="font-size:11pt;margin-top:4px;">Nomor: {{NOMOR_SURAT}}</div>
 </div>
 <div style="text-align:justify;line-height:1.65;margin-bottom:10px;">
   Kepala Balai Besar Pengembangan Penjaminan Mutu Pendidikan Vokasi Bidang Mesin dan Teknik Industri (BBPPMPV BMTI) menugasi
@@ -37,7 +38,7 @@ export const DEFAULT_STARTER_TEMPLATE_HTML = `<div style="text-align:center;marg
       <div>{{TANGGAL}}</div>
       <div style="margin-top:2px;">Kepala,</div>
       <div style="height:55px;">&nbsp;</div>
-      <div style="font-weight:700;">{{NAMA_KEPALA}}</div>
+      <div style="font-weight:400;">{{NAMA_KEPALA}}</div>
     </td>
   </tr>
 </table>`;
@@ -147,7 +148,6 @@ const getAttrLocal = (el: Element | null, attrLocalName: string): string => {
 
 const extractRunHtml = (rEl: Element): string => {
   const rPr = getFirstChildByLocalName(rEl, 'rPr');
-  const isBold = Boolean(getFirstChildByLocalName(rPr, 'b'));
   const isItalic = Boolean(getFirstChildByLocalName(rPr, 'i'));
   const uEl = getFirstChildByLocalName(rPr, 'u');
   const isUnderline = Boolean(uEl && getAttrLocal(uEl, 'val') !== 'none');
@@ -164,7 +164,6 @@ const extractRunHtml = (rEl: Element): string => {
   });
 
   if (!content) return '';
-  if (isBold) content = `<strong>${content}</strong>`;
   if (isItalic) content = `<em>${content}</em>`;
   if (isUnderline) content = `<u>${content}</u>`;
   return content;
@@ -204,7 +203,7 @@ const extractParagraphHtml = (pEl: Element): { html: string; text: string } => {
   }
 
   const isTitle = trimmedText.toUpperCase() === 'SURAT TUGAS';
-  const fontSizeStyle = isTitle ? 'font-size:14pt;font-weight:700;letter-spacing:1px;' : 'font-size:11pt;';
+  const fontSizeStyle = isTitle ? 'font-size:14pt;font-weight:400;letter-spacing:1px;' : 'font-size:11pt;';
   const marginStyle = isTitle ? 'margin:14px 0 4px 0;' : 'margin:0 0 10px 0;';
 
   return {
@@ -248,7 +247,7 @@ const extractTableHtml = (tblEl: Element): { html: string; text: string } => {
           if (hasBorder) {
             const isHeader = rowIdx === 0;
             const tag = isHeader ? 'th' : 'td';
-            const bg = isHeader ? 'background:#f8fafc;font-weight:700;' : '';
+            const bg = isHeader ? 'background:#f8fafc;font-weight:400;' : '';
             return `<${tag} style="border:1px solid #334155;padding:6px;${bg}">${cellInner}</${tag}>`;
           }
           return `<td style="padding:2px 6px 2px 0;vertical-align:top;">${cellInner}</td>`;
@@ -378,7 +377,7 @@ export const parseDocxFileToTemplate = async (file: File): Promise<ParsedDocxTem
 
   if (htmlBlocks.length === 0) {
     htmlBlocks.push(
-      '<div style="text-align:center;margin:14px 0 20px 0;"><div style="font-size:14pt;font-weight:700;">SURAT TUGAS</div><div>Nomor {{NOMOR_SURAT}}</div></div>',
+      '<div style="text-align:center;margin:14px 0 20px 0;"><div style="font-size:14pt;font-weight:400;">SURAT TUGAS</div><div>Nomor: {{NOMOR_SURAT}}</div></div>',
     );
   }
 
@@ -460,11 +459,18 @@ export const renderApprovalTemplateHtml = (
     data.tanggalMulai,
   );
 
-  let bodyHtml = sanitizeSafeHtml(template.kontenHtml);
+  let bodyHtml = sanitizeSafeHtml(
+    template.kontenHtml
+      .replace(/\bNomor\s*:?\s*(\{\{NOMOR_SURAT\}\})/gi, 'Nomor: $1')
+      .replace(/\bNomor\s*:?\s*(DRAFT-ST\/[^<\s]+)/gi, 'Nomor: $1'),
+  );
 
   // 1. Substitusi variabel {{...}}
+  const nomorSuratDisplay = formatNomorSuratDisplay(
+    data.nomorSurat || template.prefillData?.nomorSurat,
+  );
   const tokens: Record<string, string> = {
-    '{{NOMOR_SURAT}}': escapeHtml(data.nomorSurat || template.prefillData?.nomorSurat || '...........................'),
+    '{{NOMOR_SURAT}}': escapeHtml(nomorSuratDisplay),
     '{{NAMA_PEGAWAI}}': escapeHtml(primaryPegawai?.nama || template.prefillData?.namaPegawai || '...........................'),
     '{{NIP}}': escapeHtml(primaryPegawai?.nip || template.prefillData?.nip || '...........................'),
     '{{PANGKAT}}': escapeHtml(primaryPegawai?.pangkatGolongan || template.prefillData?.pangkatGolongan || '...........................'),
@@ -489,7 +495,7 @@ export const renderApprovalTemplateHtml = (
   const prefill = template.prefillData;
   if (prefill) {
     if (prefill.nomorSurat && data.nomorSurat) {
-      bodyHtml = replacePlainTextInHtmlNodes(bodyHtml, prefill.nomorSurat, data.nomorSurat);
+      bodyHtml = replacePlainTextInHtmlNodes(bodyHtml, prefill.nomorSurat, nomorSuratDisplay);
     }
     if (primaryPegawai) {
       if (prefill.namaPegawai) {

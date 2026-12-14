@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, CalendarCheck, CheckCheck, Clock, FileText, ShieldCheck, UserCog } from 'lucide-react';
 import type { AppNotificationItem } from '@/types';
+import { useAuth } from '@/hooks/useAuth';
 import {
+  getRoleNotificationStorageKey,
   normalizeNotificationRole,
-  ROLE_NOTIF_STORAGE_KEYS,
   useRoleNotifications,
 } from '@/hooks/useRoleNotifications';
 
@@ -48,19 +49,19 @@ const resolveNotificationTarget = (
     if (category === 'TUGAS') return '/user/arsip';
     return '/user/notifikasi';
   }
-  if (category === 'ABSENSI') return `${prefix}/absensi/verifikasi`;
-  if (isRejected) return `${prefix}/tugas/monitoring?status=DITOLAK`;
-  if (category === 'TUGAS' || category === 'APPROVAL') return `${prefix}/tugas/monitoring`;
+  if (isRejected) return `${prefix}/arsip`;
+  if (category === 'TUGAS' || category === 'APPROVAL') return `${prefix}/arsip`;
   return `${prefix}/notifikasi`;
 };
 
 export const NavbarNotificationBell = ({ role, prefix }: NavbarNotificationBellProps) => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const normalizedRole = normalizeNotificationRole(role);
-  const storageKey = ROLE_NOTIF_STORAGE_KEYS[normalizedRole] || 'sim_user_notifications';
+  const storageKey = getRoleNotificationStorageKey(normalizedRole, user?.id);
 
   const { notifications, unreadCount, refresh, markAllRead, toggleRead } =
     useRoleNotifications<AppNotificationItem>(normalizedRole, storageKey);

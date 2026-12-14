@@ -120,6 +120,26 @@ export const formatTanggalIndo = (
   fallback = '....................',
 ): string => formatDate(tglStr, fallback);
 
+const DRAFT_NOMOR_SURAT_RE = /^draft-st\b/i;
+
+/**
+ * Nomor surat internal (mis. `DRAFT-ST/RBI/2026/001`) tidak ditampilkan pada
+ * dokumen resmi. Bagian nomor cukup diisi titik-titik agar dapat ditulis tangan
+ * atau diisi saat penomoran resmi diterbitkan.
+ */
+export const formatNomorSuratDisplay = (nomorSurat?: string): string => {
+  const trimmed = (nomorSurat || '').trim();
+  if (!trimmed || DRAFT_NOMOR_SURAT_RE.test(trimmed)) return '.....';
+  return trimmed;
+};
+
+/**
+ * Normalisasi teks nomor surat draft yang sudah tersimpan di HTML lama menjadi
+ * `Nomor: .....`, termasuk saat memulihkan autosave atau template kustom.
+ */
+export const normalizeNomorSuratHtml = (html: string): string =>
+  html.replace(/\bNomor\s*:?\s*DRAFT-ST\b[^<\s]*/gi, 'Nomor: .....');
+
 export const looksLikeHtmlDocument = (content: string): boolean => {
   const trimmed = content.trim();
   return trimmed.includes('<table') || trimmed.includes('<div') || trimmed.includes('<p');
@@ -170,7 +190,7 @@ export const buildPegawaiTableHtml = (
           <td width="28" style="width:28px;padding:2px 0;">&nbsp;</td>
           <td width="185" style="width:185px;padding:2px 0;">nama</td>
           <td width="14" style="width:14px;padding:2px 0;">:</td>
-          <td style="font-weight:700;padding:2px 0;">${escapeHtml(peg.nama)}</td>
+          <td style="font-weight:400;padding:2px 0;">${escapeHtml(peg.nama)}</td>
         </tr>
         <tr>
           <td width="28" style="width:28px;padding:2px 0;">&nbsp;</td>
@@ -202,10 +222,10 @@ export const buildPegawaiTableHtml = (
         <table class="spt-layout-table" width="100%" style="font-size:11pt;line-height:1.5;margin:0 0 10px 0;border-collapse:collapse;width:100%;">
           <tr>
             <td width="28" style="width:28px;padding:2px 0;">&nbsp;</td>
-            <td width="22" style="width:22px;font-weight:700;padding:2px 0;">${idx + 1}.</td>
+            <td width="22" style="width:22px;font-weight:400;padding:2px 0;">${idx + 1}.</td>
             <td width="170" style="width:170px;padding:2px 0;">nama</td>
             <td width="14" style="width:14px;padding:2px 0;">:</td>
-            <td style="font-weight:700;padding:2px 0;">${escapeHtml(peg.nama)}</td>
+            <td style="font-weight:400;padding:2px 0;">${escapeHtml(peg.nama)}</td>
           </tr>
           <tr>
             <td width="28" style="width:28px;padding:2px 0;">&nbsp;</td>
@@ -240,8 +260,8 @@ export const buildPegawaiTableHtml = (
     .map(
       (peg, idx) => `
       <tr>
-        <td style="text-align:center;font-weight:700;border:1px solid #334155;padding:6px;">${idx + 1}</td>
-        <td style="font-weight:700;border:1px solid #334155;padding:6px;">${escapeHtml(peg.nama)}</td>
+        <td style="text-align:center;font-weight:400;border:1px solid #334155;padding:6px;">${idx + 1}</td>
+        <td style="font-weight:400;border:1px solid #334155;padding:6px;">${escapeHtml(peg.nama)}</td>
         <td style="text-align:center;border:1px solid #334155;padding:6px;">${escapeHtml(peg.nip || '-')}</td>
         <td style="text-align:center;border:1px solid #334155;padding:6px;">${escapeHtml(peg.pangkatGolongan || 'Penata Tingkat I, III/d')}</td>
         <td style="border:1px solid #334155;padding:6px;">${escapeHtml(peg.jabatan || 'Pelaksana Teknis')}</td>
@@ -272,7 +292,7 @@ export const buildA4DocumentHtml = (
   kategoriTemplate?: KategoriTemplateSurat,
   customBodyHtml?: string,
 ): string => {
-  const nomorSurat = escapeHtml(data.nomorSurat || '...........................');
+  const nomorSurat = escapeHtml(formatNomorSuratDisplay(data.nomorSurat));
   const perihal = escapeHtml(data.perihal || '...........................');
   const lokasi = escapeHtml(
     [data.lokasiSpesifik, data.lokasiPenugasan].filter(Boolean).join(', ') ||
@@ -322,8 +342,10 @@ export const buildA4DocumentHtml = (
       ${kopSuratHtml}
 
       <div style="text-align:center;margin:18px 0 22px 0;">
-        <div style="font-size:14pt;font-weight:700;letter-spacing:1px;text-transform:uppercase;">SURAT TUGAS</div>
-        <div id="a4-doc-nomor-surat" style="font-size:11pt;margin-top:4px;">Nomor ${nomorSurat}</div>
+        <div style="display:inline-block;text-align:left;">
+          <div style="font-size:14pt;font-weight:400;letter-spacing:1px;text-transform:uppercase;">SURAT TUGAS</div>
+          <div id="a4-doc-nomor-surat" style="font-size:11pt;margin-top:4px;">Nomor: ${nomorSurat}</div>
+        </div>
       </div>
 
       <div style="text-align:justify;line-height:1.65;margin-bottom:10px;">
@@ -351,7 +373,7 @@ export const buildA4DocumentHtml = (
             <div>${tglMulai}</div>
             <div style="margin-top:2px;">Kepala,</div>
             <div style="height:55px;">&nbsp;</div>
-            <div style="font-weight:700;">${namaKepala}</div>
+            <div style="font-weight:400;">${namaKepala}</div>
           </td>
         </tr>
       </table>

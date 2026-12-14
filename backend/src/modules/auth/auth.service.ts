@@ -140,6 +140,13 @@ export class AuthService {
       );
     }
 
+    const normalizedRole = String(pegawai.role || '').trim().toUpperCase();
+    if (normalizedRole !== 'ADMIN' && normalizedRole !== 'SUPER_ADMIN') {
+      throw new UnauthorizedException(
+        'Hanya akun Admin dan Super Admin yang dapat masuk ke sistem.',
+      );
+    }
+
     this.loginAttempts.delete(accountBucketKey);
 
     const token = signJwt({

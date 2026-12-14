@@ -22,8 +22,7 @@ lerna-debug.log*
 .idea
 .DS_Store
 
-# Private and Local Rule Files
-aturan/
+# Private and Local Rule File
 backend/*_storage.json
 Hasil_analisis.txt
 Hasil_perbaikan.txt

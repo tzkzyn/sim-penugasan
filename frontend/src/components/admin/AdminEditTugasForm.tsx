@@ -66,7 +66,7 @@ export const AdminEditTugasForm = ({
 }: AdminEditTugasFormProps) => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const tugasListPath = `${getAdminBasePath(user?.role)}/tugas/monitoring`;
+  const tugasListPath = `${getAdminBasePath(user?.role)}/arsip`;
   const tugasProsesPath = `${tugasListPath}?status=PROSES`;
 
   const canDecideApproval =
@@ -340,7 +340,7 @@ export const AdminEditTugasForm = ({
       setSavedNotice(
         resendToQueue
           ? 'Perubahan surat & file perbaikan disimpan dan dikirim kembali ke antrian persetujuan!'
-          : 'Perubahan data surat tugas berhasil disimpan! Mengalihkan ke Status Ajuan...',
+          : 'Perubahan data surat tugas berhasil disimpan! Mengalihkan ke Arsip...',
       );
       setTimeout(() => {
         navigate(resendToQueue ? tugasProsesPath : tugasListPath);

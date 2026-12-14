@@ -4,24 +4,19 @@ import * as fs from 'fs';
 import * as path from 'path';
 import postgres from 'postgres';
 import {
-  DEFAULT_PEGAWAI_SEED,
   NotifikasiEntity,
   PegawaiEntity,
-  PengajuanCutiEntity,
   PokjaEntity,
   RoleBackend,
   SuratTugasEntity,
-  TemplateSuratEntity,
   UnitKerjaBackend,
 } from './common/db-entities';
 import {
   buildPegawaiRepository,
   buildSuratTugasRepository,
-  buildTemplateSuratRepository,
 } from './common/db-primary.repos';
 import { ensureDatabaseSchemaAndSeed } from './common/db-schema.util';
 import {
-  buildCutiRepository,
   buildNotifikasiRepository,
   buildPokjaRepository,
 } from './common/db-secondary.repos';
@@ -33,11 +28,9 @@ import {
 export type {
   NotifikasiEntity,
   PegawaiEntity,
-  PengajuanCutiEntity,
   PokjaEntity,
   RoleBackend,
   SuratTugasEntity,
-  TemplateSuratEntity,
   UnitKerjaBackend,
 };
 
@@ -61,13 +54,11 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   private pgReady = false;
   private initPromise: Promise<void> | null = null;
   private inMemoryTasks: SuratTugasEntity[] = [];
-  private inMemoryPegawai: PegawaiEntity[] = [...DEFAULT_PEGAWAI_SEED];
+  private inMemoryPegawai: PegawaiEntity[] = [];
   private readonly backendRoot: string;
 
   readonly pegawai: ReturnType<typeof buildPegawaiRepository>;
   readonly suratTugas: ReturnType<typeof buildSuratTugasRepository>;
-  readonly templateSurat: ReturnType<typeof buildTemplateSuratRepository>;
-  readonly cuti: ReturnType<typeof buildCutiRepository>;
   readonly pokja: ReturnType<typeof buildPokjaRepository>;
   readonly notifikasi: ReturnType<typeof buildNotifikasiRepository>;
 
@@ -95,8 +86,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
       () => this.loadTaskStorage(),
       () => this.saveTaskStorage(),
     );
-    this.templateSurat = buildTemplateSuratRepository(ctx);
-    this.cuti = buildCutiRepository(ctx);
     this.pokja = buildPokjaRepository(ctx);
     this.notifikasi = buildNotifikasiRepository(ctx);
   }
@@ -120,8 +109,6 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     this.inMemoryPegawai = readJsonArrayFile<PegawaiEntity>(
       this.backendRoot,
       'pegawai_storage.json',
-      DEFAULT_PEGAWAI_SEED,
-      true,
     );
   }
 

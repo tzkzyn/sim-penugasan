@@ -29,7 +29,7 @@ const SESSION_EXPIRES_AT_KEY = 'sim_penugasan_session_expires_at';
 export const SESSION_EXPIRED_NOTICE_KEY = 'sim_session_expired_notice';
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8 jam
 
-const VALID_ROLES = ['SUPER_ADMIN', 'ADMIN', 'APPROVAL', 'USER', 'PEGAWAI'] as const;
+const VALID_ROLES = ['SUPER_ADMIN', 'ADMIN'] as const;
 type ValidRole = (typeof VALID_ROLES)[number];
 
 const VALID_UNITS: UnitKerjaType[] = ['RBI', 'Fastingkom', 'Kepeg', 'PM'];
@@ -50,7 +50,7 @@ const sanitizeUserSession = (parsed: unknown): Pegawai | null => {
     return null;
   }
 
-  const normalizedRole = candidate.role === 'PEGAWAI' ? 'USER' : candidate.role;
+  const normalizedRole = candidate.role;
   const unitKerja: UnitKerjaType = VALID_UNITS.includes(candidate.unitKerja as UnitKerjaType)
     ? (candidate.unitKerja as UnitKerjaType)
     : 'RBI';

@@ -149,7 +149,8 @@ export const detectScheduleConflicts = (
 
   for (const other of allTasks) {
     if (candidate.id && other.id === candidate.id) continue;
-    if (other.status === 'DITOLAK') continue;
+    // Selaraskan dengan backend: DRAFT & DITOLAK belum dianggap penugasan aktif.
+    if (other.status === 'DITOLAK' || other.status === 'DRAFT') continue;
     if (!other.tanggalMulai) continue;
 
     const otherStartDate = other.tanggalMulai.slice(0, 10);
@@ -396,6 +397,27 @@ export const isPegawaiLockedFromTask = (pegawai?: { role?: string | null } | nul
 
 export const getAssignablePegawaiList = <T extends { role?: string | null }>(list: T[]): T[] =>
   list.filter((pegawai) => !isPegawaiLockedFromTask(pegawai));
+
+// Membuat nomor surat berikutnya yang belum dipakai, sehingga penghapusan tugas
+// di tengah daftar tidak menghasilkan nomor duplikat seperti saat memakai jumlah data.
+export const buildUniqueNomorSurat = (
+  allTasks: Array<Pick<AjuanSuratTugas, 'nomorSurat'>>,
+  buildCandidate: (sequence: number) => string,
+): string => {
+  const usedNumbers = new Set(
+    allTasks
+      .map((task) => (task.nomorSurat || '').trim().toLowerCase())
+      .filter((nomor) => Boolean(nomor)),
+  );
+
+  let sequence = 1;
+  let candidate = buildCandidate(sequence);
+  while (usedNumbers.has(candidate.trim().toLowerCase())) {
+    sequence += 1;
+    candidate = buildCandidate(sequence);
+  }
+  return candidate;
+};
 
 export const isAdminRole = (role?: string | null): boolean =>
   Boolean(role && role.trim().toUpperCase() === 'ADMIN');

@@ -15,7 +15,10 @@ import {
   formatLocalTimestamp,
   toIsoDateString,
 } from '@/utils/formatter';
-import { downloadFileUrl } from '@/utils/penugasanHelpers';
+import {
+  buildUniqueNomorSurat,
+  downloadFileUrl,
+} from '@/utils/penugasanHelpers';
 import {
   isPegawaiMatch,
   normalizeTaskList,
@@ -127,14 +130,25 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  const syncTasks = useCallback((taskList: AjuanSuratTugas[]) => {
-    setTasks(taskList);
+  const tasksRef = useRef(tasks);
+  const pendingTaskMutationsRef = useRef(0);
+
+  const persistTasks = useCallback((taskList: AjuanSuratTugas[]) => {
+    tasksRef.current = taskList;
     try {
       localStorage.setItem('sim_penugasan_live_tasks', JSON.stringify(taskList));
     } catch {
       // ignore storage errors
     }
   }, []);
+
+  const syncTasks = useCallback(
+    (taskList: AjuanSuratTugas[]) => {
+      setTasks(taskList);
+      persistTasks(taskList);
+    },
+    [persistTasks],
+  );
 
   const syncPegawai = useCallback((nextList: Pegawai[]) => {
     setPegawaiList(nextList);
@@ -144,6 +158,8 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const refreshTasks = useCallback(async () => {
     try {
       const res = await apiService.getTugas();
+      // Jangan menimpa perubahan optimistis yang masih menunggu respons server.
+      if (pendingTaskMutationsRef.current > 0) return;
       if (res.success && Array.isArray(res.data)) {
         syncTasks(normalizeTaskList(res.data));
         setLoadError(null);
@@ -174,48 +190,16 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [syncPegawai]);
 
-  const refreshTemplates = useCallback(async () => {
-    try {
-      const res = await apiService.getTemplates();
-      if (res.success && Array.isArray(res.data)) {
-        const normalized = normalizeTemplateList(res.data);
-        setTemplates((prev) => {
-          const merged = normalized.map((item) => {
-            const existing = prev.find((p) => p.id === item.id);
-            return {
-              ...item,
-              fileDocxDataUrl: item.fileDocxDataUrl || existing?.fileDocxDataUrl,
-              hasFileDocx: Boolean(
-                item.hasFileDocx || item.fileDocxDataUrl || existing?.fileDocxDataUrl || item.fileNamaAsli,
-              ),
-            };
-          });
-          try {
-            const lightweight = merged.map((tpl) => {
-              const copy = { ...tpl };
-              delete copy.fileDocxDataUrl;
-              return copy;
-            });
-            localStorage.setItem(TEMPLATE_STORAGE_KEY, JSON.stringify(lightweight));
-          } catch {
-            // ignore storage errors
-          }
-          return merged;
-        });
-      }
-    } catch {
-      // fallback to current templates
-    }
-  }, []);
+  const refreshTemplates = useCallback(async () => {}, []);
 
   const refreshAll = useCallback(async () => {
     setIsSyncing(true);
     try {
-      await Promise.all([refreshTasks(), refreshPegawai(), refreshTemplates()]);
+      await Promise.all([refreshTasks(), refreshPegawai()]);
     } finally {
       setIsSyncing(false);
     }
-  }, [refreshTasks, refreshPegawai, refreshTemplates]);
+  }, [refreshTasks, refreshPegawai]);
 
   const isBackgroundSyncingRef = useRef(false);
 
@@ -228,7 +212,7 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       isBackgroundSyncingRef.current = true;
       try {
-        await Promise.all([refreshTasks(), refreshPegawai(), refreshTemplates()]);
+        await Promise.all([refreshTasks(), refreshPegawai()]);
       } finally {
         isBackgroundSyncingRef.current = false;
       }
@@ -258,7 +242,12 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nowIso = new Date().toISOString();
     const newTask: AjuanSuratTugas = {
       id: newTaskData.id || `st-${Date.now()}`,
-      nomorSurat: newTaskData.nomorSurat || `ST/00${tasks.length + 1}/2026`,
+      nomorSurat:
+        newTaskData.nomorSurat ||
+        buildUniqueNomorSurat(tasksRef.current, (sequence) => {
+          const year = new Date().getFullYear();
+          return `ST/${String(sequence).padStart(3, '0')}/${year}`;
+        }),
       perihal: newTaskData.perihal || 'Penugasan Baru',
       pengaju: (newTaskData.pengaju || dummyPegawaiList[0]) as Pegawai,
       pegawaiDitugaskan: newTaskData.pegawaiDitugaskan || [],
@@ -327,8 +316,8 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ],
     };
 
-    const previousTasks = tasks;
-    const nextTasks = [newTask, ...tasks];
+    const previousTasks = tasksRef.current;
+    const nextTasks = [newTask, ...tasksRef.current];
     syncTasks(nextTasks);
 
     const res = await apiService.createTugas(newTask);
@@ -343,7 +332,9 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     if (!res.fallback) {
-      syncTasks(previousTasks);
+      if (tasksRef.current === nextTasks) {
+        syncTasks(previousTasks);
+      }
       const errMsg = res.message || 'Pengajuan ditolak oleh server.';
       setLoadError(errMsg);
       setIsLoading(false);
@@ -357,10 +348,10 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateTaskStatus = async (id: string, status: string): Promise<void> => {
-    const previousTasks = tasks;
+    const previousTasks = tasksRef.current;
     const nowIso = new Date().toISOString();
     const nowLocalTs = formatLocalTimestamp();
-    const nextTasks: AjuanSuratTugas[] = tasks.map((t) => {
+    const nextTasks: AjuanSuratTugas[] = tasksRef.current.map((t) => {
       if (t.id === id) {
         return {
           ...t,
@@ -391,7 +382,9 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     if (!res.fallback) {
-      syncTasks(previousTasks);
+      if (tasksRef.current === nextTasks) {
+        syncTasks(previousTasks);
+      }
       const errMsg = res.message || 'Perubahan status ditolak oleh server.';
       setLoadError(errMsg);
       throw new Error(errMsg);
@@ -402,9 +395,9 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateTask = async (id: string, updatedData: Partial<AjuanSuratTugas>): Promise<void> => {
-    const previousTasks = tasks;
+    const previousTasks = tasksRef.current;
     const nowIso = new Date().toISOString();
-    const nextTasks: AjuanSuratTugas[] = tasks.map((t) => {
+    const nextTasks: AjuanSuratTugas[] = tasksRef.current.map((t) => {
       if (t.id === id) {
         return {
           ...t,
@@ -428,7 +421,9 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     if (!res.fallback) {
-      syncTasks(previousTasks);
+      if (tasksRef.current === nextTasks) {
+        syncTasks(previousTasks);
+      }
       const errMsg = res.message || 'Pembaruan data ditolak oleh server.';
       setLoadError(errMsg);
       throw new Error(errMsg);
@@ -439,8 +434,8 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deleteTask = async (id: string): Promise<void> => {
-    const previousTasks = tasks;
-    const nextTasks = tasks.filter((t) => t.id !== id);
+    const previousTasks = tasksRef.current;
+    const nextTasks = tasksRef.current.filter((t) => t.id !== id);
     syncTasks(nextTasks);
 
     const res = await apiService.deleteTugas(id);
@@ -451,7 +446,9 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
 
     if (!res.fallback) {
-      syncTasks(previousTasks);
+      if (tasksRef.current === nextTasks) {
+        syncTasks(previousTasks);
+      }
       const errMsg = res.message || 'Penghapusan data ditolak oleh server.';
       setLoadError(errMsg);
       throw new Error(errMsg);
@@ -476,12 +473,21 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       .replace(/^\.+|\.+$/g, '');
     const username = rawUsername || derivedFromEmail || derivedFromNama || nip.toLowerCase();
     const rawPassword = newPegawaiData.password?.trim() || '';
+    const resolvedRole = newPegawaiData.role || 'PEGAWAI';
+    const requiresAccountPassword =
+      resolvedRole === 'ADMIN' || resolvedRole === 'SUPER_ADMIN';
 
     if (!nama || !nip) {
       return { success: false, message: 'Nama dan NIP pegawai wajib diisi.' };
     }
     if (!jabatan) {
       return { success: false, message: 'Jabatan pegawai wajib diisi.' };
+    }
+    if (requiresAccountPassword && !rawPassword) {
+      return {
+        success: false,
+        message: 'Password akun wajib diisi (minimal 6 karakter).',
+      };
     }
     if (rawPassword && rawPassword.length < 6) {
       return { success: false, message: 'Password akun minimal 6 karakter.' };
@@ -510,8 +516,8 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       email,
       fotoAvatar: newPegawaiData.fotoAvatar?.trim() || undefined,
       username,
-      password: rawPassword || 'password123',
-      role: newPegawaiData.role || 'USER',
+      password: rawPassword || undefined,
+      role: resolvedRole,
     };
 
     const res = await apiService.createPegawai(candidate);
@@ -589,7 +595,7 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ? updatedData.jabatan.trim() || existing.jabatan
           : existing.jabatan,
       username: nextUsername,
-      password: trimmedPassword || existing.password || 'password123',
+      password: trimmedPassword || existing.password,
     };
 
     const res = await apiService.updatePegawai(id, merged);
@@ -613,10 +619,12 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deletePegawai = async (id: string): Promise<PenugasanActionResult> => {
-    if (id === 'peg-01') {
+    const target = pegawaiList.find((p) => p.id === id);
+    const superAdminCount = pegawaiList.filter((p) => p.role === 'SUPER_ADMIN').length;
+    if (target?.role === 'SUPER_ADMIN' && superAdminCount <= 1) {
       return {
         success: false,
-        message: 'Akun utama Super Admin tidak dapat dihapus.',
+        message: 'Minimal harus ada 1 akun Super Admin aktif. Tambahkan Super Admin lain terlebih dahulu sebelum menghapus akun ini.',
       };
     }
 

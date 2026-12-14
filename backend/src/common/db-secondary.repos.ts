@@ -3,160 +3,16 @@ import postgres from 'postgres';
 import {
   DEFAULT_POKJA_SEED,
   NotifikasiEntity,
-  PengajuanCutiEntity,
   PokjaEntity,
   asText,
   capSqlText,
-  normalizeUnitKerja,
-  parseJsonPayload,
 } from './db-entities';
-import { createJsonbPayloadBaseOps } from './db-jsonb.helper';
 import { readJsonArrayFile, writeJsonArrayFile } from './json-file.store';
 
 export interface DbContextAccessor {
   ensureInitialized: () => Promise<void>;
   getSql: () => postgres.Sql | null;
   backendRoot: string;
-}
-
-export function buildCutiRepository(ctx: DbContextAccessor) {
-  let cache = readJsonArrayFile<PengajuanCutiEntity>(
-    ctx.backendRoot,
-    'cuti_storage.json',
-  );
-  const reload = () => {
-    cache = readJsonArrayFile<PengajuanCutiEntity>(
-      ctx.backendRoot,
-      'cuti_storage.json',
-    );
-  };
-  const save = () => {
-    writeJsonArrayFile(ctx.backendRoot, 'cuti_storage.json', cache);
-  };
-
-  const baseOps = createJsonbPayloadBaseOps<PengajuanCutiEntity>(ctx, {
-    tableName: 'pengajuan_cuti',
-    getList: () => cache,
-    reload,
-    save,
-  });
-
-  return {
-    ...baseOps,
-
-    create: async (args: {
-      data: Record<string, unknown>;
-    }): Promise<PengajuanCutiEntity> => {
-      await ctx.ensureInitialized();
-      const nowIso = new Date().toISOString();
-      const jenisRaw = asText(args.data.jenis, 'CUTI').toUpperCase();
-      const jenis: PengajuanCutiEntity['jenis'] =
-        jenisRaw === 'IZIN' || jenisRaw === 'SAKIT' || jenisRaw === 'DINAS_LUAR'
-          ? jenisRaw
-          : 'CUTI';
-      const statusRaw = asText(args.data.status, 'MENUNGGU').toUpperCase();
-      const status: PengajuanCutiEntity['status'] =
-        statusRaw === 'DISETUJUI' || statusRaw === 'DITOLAK'
-          ? statusRaw
-          : 'MENUNGGU';
-
-      const newCuti: PengajuanCutiEntity = {
-        ...(args.data as Partial<PengajuanCutiEntity>),
-        id:
-          typeof args.data.id === 'string' && args.data.id.trim()
-            ? args.data.id.trim()
-            : `cuti-${Date.now()}`,
-        nama: asText(args.data.nama, 'Pegawai'),
-        nip: asText(args.data.nip),
-        unitKerja: normalizeUnitKerja(args.data.unitKerja),
-        jenis,
-        mulai: asText(args.data.mulai),
-        selesai: asText(args.data.selesai),
-        alasan: asText(args.data.alasan),
-        status,
-        tanggalPengajuan: asText(
-          args.data.tanggalPengajuan,
-          nowIso.slice(0, 10),
-        ),
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-
-      const sql = ctx.getSql();
-      if (sql) {
-        const rows = await sql<{ payload: unknown }[]>`
-          INSERT INTO pengajuan_cuti (
-            id, nip, nama, unit_kerja, jenis, mulai, selesai, status, payload
-          ) VALUES (
-            ${capSqlText(newCuti.id, 40)},
-            ${capSqlText(newCuti.nip, 25)},
-            ${capSqlText(newCuti.nama, 120, 'Pegawai')},
-            ${capSqlText(newCuti.unitKerja, 20, 'RBI')},
-            ${capSqlText(newCuti.jenis, 20, 'CUTI')},
-            ${capSqlText(newCuti.mulai, 15)},
-            ${capSqlText(newCuti.selesai, 15)},
-            ${capSqlText(newCuti.status, 20, 'MENUNGGU')},
-            ${sql.json(newCuti as postgres.JSONValue)}
-          )
-          RETURNING payload
-        `;
-        return parseJsonPayload<PengajuanCutiEntity>(rows[0].payload);
-      }
-
-      reload();
-      cache.unshift(newCuti);
-      save();
-      return newCuti;
-    },
-
-    update: async (args: {
-      where: { id: string };
-      data: Record<string, unknown>;
-    }): Promise<PengajuanCutiEntity | null> => {
-      await ctx.ensureInitialized();
-      const sql = ctx.getSql();
-      if (sql) {
-        const existing = await baseOps.findUnique({
-          where: { id: args.where.id },
-        });
-        if (!existing) return null;
-
-        const updatedCuti: PengajuanCutiEntity = {
-          ...existing,
-          ...(args.data as Partial<PengajuanCutiEntity>),
-          id: existing.id,
-          updatedAt: new Date().toISOString(),
-        };
-
-        const rows = await sql<{ payload: unknown }[]>`
-          UPDATE pengajuan_cuti
-          SET
-            status = ${capSqlText(updatedCuti.status, 20, 'MENUNGGU')},
-            payload = ${sql.json(updatedCuti as postgres.JSONValue)},
-            updated_at = NOW()
-          WHERE id = ${args.where.id}
-          RETURNING payload
-        `;
-        return rows[0]
-          ? parseJsonPayload<PengajuanCutiEntity>(rows[0].payload)
-          : null;
-      }
-
-      reload();
-      const index = cache.findIndex((item) => item.id === args.where.id);
-      if (index !== -1) {
-        cache[index] = {
-          ...cache[index],
-          ...(args.data as Partial<PengajuanCutiEntity>),
-          id: cache[index].id,
-          updatedAt: new Date().toISOString(),
-        };
-        save();
-        return cache[index];
-      }
-      return null;
-    },
-  };
 }
 
 export function buildPokjaRepository(ctx: DbContextAccessor) {
@@ -360,6 +216,8 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
           {
             id: string;
             target_role: string;
+            target_user_id: string | null;
+            target_nip: string | null;
             title: string;
             description: string;
             time_label: string;
@@ -367,7 +225,7 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
             category: string;
           }[]
         >`
-          SELECT id, target_role, title, description, time_label, unread, category
+          SELECT id, target_role, target_user_id, target_nip, title, description, time_label, unread, category
           FROM notifikasi
           WHERE id = ${args.where.id}
           LIMIT 1
@@ -377,6 +235,8 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
           ? {
               id: r.id,
               targetRole: r.target_role,
+              targetUserId: r.target_user_id ?? undefined,
+              targetNip: r.target_nip ?? undefined,
               title: r.title,
               desc: r.description,
               time: r.time_label,
@@ -389,46 +249,62 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
       return cache.find((n) => n.id === args.where.id) ?? null;
     },
 
-    findMany: async (targetRole?: string): Promise<NotifikasiEntity[]> => {
+    findMany: async (
+      targetRole?: string,
+      viewer?: { id?: string; nip?: string },
+    ): Promise<NotifikasiEntity[]> => {
       await ctx.ensureInitialized();
       const roleFilter = targetRole?.trim().toUpperCase();
+      const viewerId = viewer?.id?.trim();
+      const viewerNip = viewer?.nip?.trim();
       const sql = ctx.getSql();
       if (sql) {
-        const rows = roleFilter
-          ? await sql<
-              {
-                id: string;
-                target_role: string;
-                title: string;
-                description: string;
-                time_label: string;
-                unread: boolean;
-                category: string;
-              }[]
-            >`
-              SELECT id, target_role, title, description, time_label, unread, category
+        type NotifRow = {
+          id: string;
+          target_role: string;
+          target_user_id: string | null;
+          target_nip: string | null;
+          title: string;
+          description: string;
+          time_label: string;
+          unread: boolean;
+          category: string;
+        };
+        let rows: NotifRow[];
+        if (roleFilter === 'USER') {
+          if (!viewerId && !viewerNip) {
+            rows = [];
+          } else {
+            rows = await sql<NotifRow[]>`
+              SELECT id, target_role, target_user_id, target_nip, title, description, time_label, unread, category
               FROM notifikasi
-              WHERE UPPER(target_role) = ${roleFilter}
-              ORDER BY created_at DESC
-            `
-          : await sql<
-              {
-                id: string;
-                target_role: string;
-                title: string;
-                description: string;
-                time_label: string;
-                unread: boolean;
-                category: string;
-              }[]
-            >`
-              SELECT id, target_role, title, description, time_label, unread, category
-              FROM notifikasi
+              WHERE UPPER(target_role) = 'USER'
+                AND (
+                  (${viewerId || null}::text IS NOT NULL AND target_user_id = ${viewerId || null})
+                  OR (${viewerNip || null}::text IS NOT NULL AND target_nip = ${viewerNip || null})
+                )
               ORDER BY created_at DESC
             `;
+          }
+        } else if (roleFilter) {
+          rows = await sql<NotifRow[]>`
+            SELECT id, target_role, target_user_id, target_nip, title, description, time_label, unread, category
+            FROM notifikasi
+            WHERE UPPER(target_role) = ${roleFilter}
+            ORDER BY created_at DESC
+          `;
+        } else {
+          rows = await sql<NotifRow[]>`
+            SELECT id, target_role, target_user_id, target_nip, title, description, time_label, unread, category
+            FROM notifikasi
+            ORDER BY created_at DESC
+          `;
+        }
         return rows.map((r) => ({
           id: r.id,
           targetRole: r.target_role,
+          targetUserId: r.target_user_id ?? undefined,
+          targetNip: r.target_nip ?? undefined,
           title: r.title,
           desc: r.description,
           time: r.time_label,
@@ -437,6 +313,15 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
         }));
       }
       reload();
+      if (roleFilter === 'USER') {
+        if (!viewerId && !viewerNip) return [];
+        return cache.filter(
+          (n) =>
+            n.targetRole.toUpperCase() === 'USER' &&
+            ((viewerId && n.targetUserId === viewerId) ||
+              (viewerNip && n.targetNip === viewerNip)),
+        );
+      }
       return roleFilter
         ? cache.filter((n) => n.targetRole.toUpperCase() === roleFilter)
         : [...cache];
@@ -447,8 +332,10 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
     }): Promise<NotifikasiEntity> => {
       await ctx.ensureInitialized();
       const created: NotifikasiEntity = {
-        id: args.data.id?.trim() || `notif-${Date.now()}`,
+        id: args.data.id?.trim() || `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         targetRole: (args.data.targetRole || 'USER').toUpperCase(),
+        targetUserId: args.data.targetUserId?.trim() || undefined,
+        targetNip: args.data.targetNip?.trim() || undefined,
         title: asText(args.data.title, 'Notifikasi'),
         desc: asText(args.data.desc),
         time: asText(args.data.time, 'Baru saja'),
@@ -461,10 +348,12 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
       if (sql) {
         await sql`
           INSERT INTO notifikasi (
-            id, target_role, title, description, time_label, unread, category
+            id, target_role, target_user_id, target_nip, title, description, time_label, unread, category
           ) VALUES (
             ${capSqlText(created.id, 40)},
             ${capSqlText(created.targetRole, 20, 'USER')},
+            ${created.targetUserId ? capSqlText(created.targetUserId, 80) : null},
+            ${created.targetNip ? capSqlText(created.targetNip, 40) : null},
             ${capSqlText(created.title, 150, 'Notifikasi')},
             ${created.desc},
             ${capSqlText(created.time, 40, 'Baru saja')},
@@ -492,6 +381,8 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
           {
             id: string;
             target_role: string;
+            target_user_id: string | null;
+            target_nip: string | null;
             title: string;
             description: string;
             time_label: string;
@@ -502,13 +393,15 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
           UPDATE notifikasi
           SET unread = ${Boolean(args.data.unread)}, updated_at = NOW()
           WHERE id = ${args.where.id}
-          RETURNING id, target_role, title, description, time_label, unread, category
+          RETURNING id, target_role, target_user_id, target_nip, title, description, time_label, unread, category
         `;
         const r = rows[0];
         return r
           ? {
               id: r.id,
               targetRole: r.target_role,
+              targetUserId: r.target_user_id ?? undefined,
+              targetNip: r.target_nip ?? undefined,
               title: r.title,
               desc: r.description,
               time: r.time_label,
@@ -529,12 +422,27 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
       return cache[idx];
     },
 
-    markAllRead: async (targetRole?: string): Promise<void> => {
+    markAllRead: async (
+      targetRole?: string,
+      viewer?: { id?: string; nip?: string },
+    ): Promise<void> => {
       await ctx.ensureInitialized();
       const roleFilter = targetRole?.trim().toUpperCase();
+      const viewerId = viewer?.id?.trim();
+      const viewerNip = viewer?.nip?.trim();
       const sql = ctx.getSql();
       if (sql) {
-        if (roleFilter) {
+        if (roleFilter === 'USER') {
+          if (!viewerId && !viewerNip) return;
+          await sql`
+            UPDATE notifikasi SET unread = FALSE, updated_at = NOW()
+            WHERE UPPER(target_role) = 'USER'
+              AND (
+                (${viewerId || null}::text IS NOT NULL AND target_user_id = ${viewerId || null})
+                OR (${viewerNip || null}::text IS NOT NULL AND target_nip = ${viewerNip || null})
+              )
+          `;
+        } else if (roleFilter) {
           await sql`
             UPDATE notifikasi SET unread = FALSE, updated_at = NOW()
             WHERE UPPER(target_role) = ${roleFilter}
@@ -545,11 +453,18 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
         return;
       }
       reload();
-      cache = cache.map((n) =>
-        !roleFilter || n.targetRole.toUpperCase() === roleFilter
+      cache = cache.map((n) => {
+        if (roleFilter === 'USER') {
+          const matchesUser =
+            n.targetRole.toUpperCase() === 'USER' &&
+            ((viewerId && n.targetUserId === viewerId) ||
+              (viewerNip && n.targetNip === viewerNip));
+          return matchesUser ? { ...n, unread: false } : n;
+        }
+        return !roleFilter || n.targetRole.toUpperCase() === roleFilter
           ? { ...n, unread: false }
-          : n,
-      );
+          : n;
+      });
       save();
     },
 
@@ -569,12 +484,27 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
       return cache.length < before;
     },
 
-    clearAll: async (targetRole?: string): Promise<void> => {
+    clearAll: async (
+      targetRole?: string,
+      viewer?: { id?: string; nip?: string },
+    ): Promise<void> => {
       await ctx.ensureInitialized();
       const roleFilter = targetRole?.trim().toUpperCase();
+      const viewerId = viewer?.id?.trim();
+      const viewerNip = viewer?.nip?.trim();
       const sql = ctx.getSql();
       if (sql) {
-        if (roleFilter) {
+        if (roleFilter === 'USER') {
+          if (!viewerId && !viewerNip) return;
+          await sql`
+            DELETE FROM notifikasi
+            WHERE UPPER(target_role) = 'USER'
+              AND (
+                (${viewerId || null}::text IS NOT NULL AND target_user_id = ${viewerId || null})
+                OR (${viewerNip || null}::text IS NOT NULL AND target_nip = ${viewerNip || null})
+              )
+          `;
+        } else if (roleFilter) {
           await sql`
             DELETE FROM notifikasi WHERE UPPER(target_role) = ${roleFilter}
           `;
@@ -584,9 +514,21 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
         return;
       }
       reload();
-      cache = roleFilter
-        ? cache.filter((n) => n.targetRole.toUpperCase() !== roleFilter)
-        : [];
+      if (roleFilter === 'USER') {
+        if (!viewerId && !viewerNip) return;
+        cache = cache.filter(
+          (n) =>
+            !(
+              n.targetRole.toUpperCase() === 'USER' &&
+              ((viewerId && n.targetUserId === viewerId) ||
+                (viewerNip && n.targetNip === viewerNip))
+            ),
+        );
+      } else {
+        cache = roleFilter
+          ? cache.filter((n) => n.targetRole.toUpperCase() !== roleFilter)
+          : [];
+      }
       save();
     },
   };

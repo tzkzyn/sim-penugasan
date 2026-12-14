@@ -5,18 +5,13 @@ import { PageLoader } from '@/components/ui/PageLoader';
 // Lazy-loaded pages
 const DashboardPage = lazy(() => import('@/pages/shared/AdminDashboardPage').then(m => ({ default: m.DashboardPage })));
 const AnggotaPage = lazy(() => import('@/pages/shared/AnggotaPage').then(m => ({ default: m.AnggotaPage })));
-const AbsensiPage = lazy(() => import('@/pages/shared/AbsensiPage').then(m => ({ default: m.AbsensiPage })));
-const ApprovalCutiPage = lazy(() => import('@/pages/shared/ApprovalCutiPage').then(m => ({ default: m.ApprovalCutiPage })));
 const PemetaanPage = lazy(() => import('@/pages/shared/PemetaanPage').then(m => ({ default: m.PemetaanPage })));
 const NotifikasiPage = lazy(() => import('@/pages/shared/NotifikasiPage').then(m => ({ default: m.NotifikasiPage })));
 const ProfilePage = lazy(() => import('@/pages/shared/ProfilePage').then(m => ({ default: m.ProfilePage })));
 
 const DetailPegawaiPage = lazy(() => import('@/pages/admin/DetailPegawaiPage').then(m => ({ default: m.DetailPegawaiPage })));
-const BuatTugasPage = lazy(() => import('@/pages/shared/BuatTugasPage').then(m => ({ default: m.BuatTugasPage })));
 const EditTugasPage = lazy(() => import('@/pages/shared/EditTugasPage').then(m => ({ default: m.EditTugasPage })));
-const MonitoringTugasPage = lazy(() => import('@/pages/shared/MonitoringTugasPage').then(m => ({ default: m.MonitoringTugasPage })));
 const UploadSuratPage = lazy(() => import('@/pages/admin/UploadSuratPage').then(m => ({ default: m.UploadSuratPage })));
-const TemplateSuratPage = lazy(() => import('@/pages/admin/TemplateSuratPage').then(m => ({ default: m.TemplateSuratPage })));
 const ArsipSuratLaporanPage = lazy(() => import('@/pages/shared/ArsipSuratLaporanPage').then(m => ({ default: m.ArsipSuratLaporanPage })));
 const RekapPenugasanPage = lazy(() => import('@/pages/shared/RekapPenugasanPage').then(m => ({ default: m.RekapPenugasanPage })));
 
@@ -30,19 +25,19 @@ export const AdminRoutes = () => {
         
         {/* Pegawai / Template / Rekap */}
         <Route path="pegawai/detail" element={<DetailPegawaiPage />} />
-        <Route path="template-surat" element={<TemplateSuratPage />} />
+        <Route path="template-surat" element={<Navigate to="/admin/rekap-penugasan" replace />} />
         <Route path="rekap-penugasan" element={<RekapPenugasanPage />} />
         
-        {/* Absensi */}
-        <Route path="absensi" element={<AbsensiPage />} />
-        <Route path="absensi/verifikasi" element={<ApprovalCutiPage />} />
+        {/* Redirect rute absensi/cuti lama ke dashboard */}
+        <Route path="absensi" element={<Navigate to="/admin/dashboard" replace />} />
+        <Route path="absensi/verifikasi" element={<Navigate to="/admin/dashboard" replace />} />
         
         {/* Tugas / Penugasan */}
         <Route path="tugas" element={<Navigate to="/admin/arsip" replace />} />
-        <Route path="tugas/buat" element={<BuatTugasPage />} />
+        <Route path="tugas/buat" element={<Navigate to="/admin/rekap-penugasan" replace />} />
         <Route path="tugas/edit" element={<EditTugasPage />} />
-        <Route path="tugas/monitoring" element={<MonitoringTugasPage />} />
-        <Route path="monitoring" element={<Navigate to="/admin/tugas/monitoring" replace />} />
+        <Route path="tugas/monitoring" element={<Navigate to="/admin/arsip" replace />} />
+        <Route path="monitoring" element={<Navigate to="/admin/arsip" replace />} />
         <Route path="tugas/upload-surat" element={<UploadSuratPage />} />
 
         {/* Other Pages */}

@@ -2,8 +2,6 @@ import { useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
-  CalendarCheck,
-  FileText,
   MapPin,
   ChevronDown,
   ChevronUp,
@@ -12,11 +10,7 @@ import {
   KeyRound,
   Network,
   Users,
-  CheckSquare,
-  History,
   Archive,
-  LayoutTemplate,
-  Activity,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -48,38 +42,20 @@ const getSidebarMenuByRole = (role: string, prefix: string): SidebarMenuItemConf
   if (normalized === 'SUPER_ADMIN') {
     return [
       { to: `${prefix}/dashboard`, label: 'Dashboard', icon: LayoutDashboard },
-      { to: `${prefix}/arsip`, label: 'Arsip Surat & Laporan', icon: Archive, sectionTitle: 'Penugasan' },
-      { to: `${prefix}/tugas/monitoring`, label: 'Status Ajuan', icon: Activity },
-      { to: `${prefix}/rekap-penugasan`, label: 'Rekap Penugasan', icon: ChartNoAxesCombined },
+      { to: `${prefix}/rekap-penugasan`, label: 'Rekap Penugasan', icon: ChartNoAxesCombined, sectionTitle: 'Penugasan' },
+      { to: `${prefix}/arsip`, label: 'Arsip Surat & Laporan', icon: Archive },
       { to: `${prefix}/pemetaan`, label: 'Pemetaan', icon: MapPin },
       { to: `${prefix}/anggota`, label: 'Data Pegawai', icon: Users, sectionTitle: 'Kepegawaian & Akun' },
-      { to: `${prefix}/absensi`, label: 'Presensi Kehadiran', icon: CalendarCheck },
-      { to: `${prefix}/absensi/verifikasi`, label: 'Monitoring Izin & Cuti', icon: CheckSquare },
       { to: `${prefix}/akun`, label: 'Kelola Akun', icon: KeyRound },
       { to: `${prefix}/pokja`, label: 'Data POKJA', icon: Network },
     ];
   }
 
-  if (normalized === 'APPROVAL') {
-    return [
-      { to: `${prefix}/dashboard`, label: 'Dashboard', icon: LayoutDashboard },
-      { to: `${prefix}/approval-tugas`, label: 'Approval Tugas', icon: CheckSquare, sectionTitle: 'Persetujuan' },
-      { to: `${prefix}/approval-cuti`, label: 'Approval Izin & Cuti', icon: CalendarCheck },
-      { to: `${prefix}/arsip`, label: 'Arsip Surat & Laporan', icon: Archive, sectionTitle: 'Dokumen & Riwayat' },
-      { to: `${prefix}/riwayat-approval`, label: 'Riwayat Approval', icon: History },
-    ];
-  }
-
   return [
     { to: `${prefix}/dashboard`, label: 'Dashboard', icon: LayoutDashboard },
-    { to: `${prefix}/tugas/buat`, label: 'Buat Surat Tugas', icon: FileText, sectionTitle: 'Penugasan' },
-    { to: `${prefix}/template-surat`, label: 'Template Surat', icon: LayoutTemplate },
-    { to: `${prefix}/tugas/monitoring`, label: 'Status Ajuan', icon: Activity },
-    { to: `${prefix}/rekap-penugasan`, label: 'Rekap Penugasan', icon: ChartNoAxesCombined },
+    { to: `${prefix}/rekap-penugasan`, label: 'Rekap Penugasan', icon: ChartNoAxesCombined, sectionTitle: 'Penugasan' },
     { to: `${prefix}/arsip`, label: 'Arsip & Rekap Tugas', icon: Archive },
-    { to: `${prefix}/anggota`, label: 'Data Pegawai', icon: Users, sectionTitle: 'Pegawai & Kehadiran' },
-    { to: `${prefix}/absensi`, label: 'Presensi Kehadiran', icon: CalendarCheck },
-    { to: `${prefix}/absensi/verifikasi`, label: 'Monitoring Izin & Cuti', icon: CheckSquare },
+    { to: `${prefix}/anggota`, label: 'Data Pegawai', icon: Users, sectionTitle: 'Kepegawaian' },
     { to: `${prefix}/pemetaan`, label: 'Pemetaan', icon: MapPin },
   ];
 };

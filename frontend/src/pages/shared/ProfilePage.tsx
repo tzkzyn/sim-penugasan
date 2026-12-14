@@ -187,7 +187,7 @@ export const ProfilePage = () => {
           <div>
             <p className="text-xs font-semibold text-slate-400">Level Akses</p>
             <p className="font-semibold text-slate-700 mt-0.5">
-              {user.role === 'USER' ? 'PEGAWAI' : user.role}
+              {user.role || 'ADMIN'}
             </p>
           </div>
         </div>

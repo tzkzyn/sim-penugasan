@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UNIT_COLORS } from '@/data/dummyData';
 import { useAuth } from '@/hooks/useAuth';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { usePokja } from '@/hooks/usePokja';
 import type { AjuanSuratTugas } from '@/types';
+import { getAdminBasePath } from '@/utils/formatter';
 import {
   buildUnitKerjaOptions,
   downloadFileUrl,
@@ -19,10 +20,7 @@ import { InputPenugasanManualModal } from '@/components/penugasan/InputPenugasan
 import { CekKetersediaanPegawaiPanel } from '@/components/penugasan/CekKetersediaanPegawaiPanel';
 import { TopPegawaiChart } from '@/components/penugasan/TopPegawaiChart';
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowUp,
-  ArrowUpDown,
   BarChart3,
   Briefcase,
   Building2,
@@ -181,7 +179,7 @@ const SortableHeader = ({
   label,
   sortKey,
   activeKey,
-  direction,
+  direction: _direction,
   onSort,
 }: SortableHeaderProps) => {
   const isActive = activeKey === sortKey;
@@ -194,15 +192,6 @@ const SortableHeader = ({
       }`}
     >
       <span>{label}</span>
-      {isActive ? (
-        direction === 'asc' ? (
-          <ArrowUp className="h-3 w-3 shrink-0" />
-        ) : (
-          <ArrowDown className="h-3 w-3 shrink-0" />
-        )
-      ) : (
-        <ArrowUpDown className="h-3 w-3 shrink-0 opacity-50" />
-      )}
     </button>
   );
 };
@@ -213,8 +202,7 @@ export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean })
   const { tasks, pegawaiList } = usePenugasan();
   const { pokjas } = usePokja();
 
-  const canInputManual =
-    !embedded && (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN');
+  const canInputManual = !embedded && user?.role === 'ADMIN';
 
   const [tahun, setTahun] = useState(() => new Date().getFullYear());
   const [bulan, setBulan] = useState<number | 'Semua'>('Semua');
@@ -230,6 +218,7 @@ export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean })
   const [sortKey, setSortKey] = useState<SortKey>('tanggal');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [isRekapModalOpen, setIsRekapModalOpen] = useState(false);
+  const rincianCardRef = useRef<HTMLDivElement>(null);
   const [isInputManualOpen, setIsInputManualOpen] = useState(false);
   const [manualPrefill, setManualPrefill] = useState<{
     pegawaiIds?: string[];
@@ -455,57 +444,59 @@ export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean })
           </div>
         )}
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative">
-            <select
-              aria-label="Filter bulan"
-              value={bulan}
-              onChange={(e) =>
-                setBulan(e.target.value === 'Semua' ? 'Semua' : Number(e.target.value))
-              }
-              className="appearance-none bg-white rounded-2xl px-4 py-2 pr-8 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:ring-2 focus:ring-[#5A81FA]/25 focus:outline-none cursor-pointer"
-            >
-              <option value="Semua">Semua Bulan</option>
-              <option value="1">Januari</option>
-              <option value="2">Februari</option>
-              <option value="3">Maret</option>
-              <option value="4">April</option>
-              <option value="5">Mei</option>
-              <option value="6">Juni</option>
-              <option value="7">Juli</option>
-              <option value="8">Agustus</option>
-              <option value="9">September</option>
-              <option value="10">Oktober</option>
-              <option value="11">November</option>
-              <option value="12">Desember</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </div>
+        <div className="flex flex-col items-stretch gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative">
+              <select
+                aria-label="Filter bulan"
+                value={bulan}
+                onChange={(e) =>
+                  setBulan(e.target.value === 'Semua' ? 'Semua' : Number(e.target.value))
+                }
+                className="appearance-none bg-white rounded-2xl px-4 py-2 pr-8 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:ring-2 focus:ring-[#5A81FA]/25 focus:outline-none cursor-pointer"
+              >
+                <option value="Semua">Semua Bulan</option>
+                <option value="1">Januari</option>
+                <option value="2">Februari</option>
+                <option value="3">Maret</option>
+                <option value="4">April</option>
+                <option value="5">Mei</option>
+                <option value="6">Juni</option>
+                <option value="7">Juli</option>
+                <option value="8">Agustus</option>
+                <option value="9">September</option>
+                <option value="10">Oktober</option>
+                <option value="11">November</option>
+                <option value="12">Desember</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
 
-          <div className="relative">
-            <select
-              aria-label="Filter tahun"
-              value={tahun}
-              onChange={(e) => setTahun(Number(e.target.value))}
-              className="appearance-none bg-white rounded-2xl px-4 py-2 pr-8 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:ring-2 focus:ring-[#5A81FA]/25 focus:outline-none cursor-pointer"
-            >
-              {[2024, 2025, 2026, 2027].map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          </div>
+            <div className="relative">
+              <select
+                aria-label="Filter tahun"
+                value={tahun}
+                onChange={(e) => setTahun(Number(e.target.value))}
+                className="appearance-none bg-white rounded-2xl px-4 py-2 pr-8 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:ring-2 focus:ring-[#5A81FA]/25 focus:outline-none cursor-pointer"
+              >
+                {[2024, 2025, 2026, 2027].map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setIsRekapModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] hover:bg-slate-50 transition cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5 text-[#5A81FA]" />
-            <span>Unduh</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setIsRekapModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] hover:bg-slate-50 transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-[#5A81FA]" />
+              <span>Unduh</span>
+            </button>
+          </div>
 
           {canInputManual && (
             <button
@@ -514,10 +505,10 @@ export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean })
                 setManualPrefill({});
                 setIsInputManualOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#5A81FA] px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-[#5A81FA]/25 hover:bg-[#466BE0] transition cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#5A81FA] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-[0_8px_20px_-6px_rgba(90,129,250,0.45)] hover:bg-[#466BE0] active:scale-[0.99] transition-all cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Input Manual</span>
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Input Penugasan Manual</span>
             </button>
           )}
         </div>
@@ -538,11 +529,27 @@ export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean })
             });
             setIsInputManualOpen(true);
           }}
+          onSelectSchedule={(pegawai, task) => {
+            setSubTab('tabelrekap');
+            setStatusScope('AKTIF');
+            const taskYear = Number(task.tanggalMulai?.slice(0, 4));
+            if (taskYear && taskYear !== tahun) {
+              setTahun(taskYear);
+            }
+            setBulan('Semua');
+            openPegawaiDetail(pegawai.nama);
+            requestAnimationFrame(() => {
+              rincianCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+          }}
         />
       )}
 
       {/* Kartu Utama */}
-      <div className="bg-white rounded-3xl shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] p-5 sm:p-6 space-y-4">
+      <div
+        ref={rincianCardRef}
+        className="bg-white rounded-3xl shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] p-5 sm:p-6 space-y-4"
+      >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap bg-[#F5F7FB] p-1 rounded-2xl w-full lg:w-fit">
             {SUB_TABS.map((tab) => (
@@ -765,7 +772,20 @@ export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean })
                         return (
                           <tr
                             key={`${row.suratTugas.id}-${row.pegawai.id || row.pegawai.nip}-${idx}`}
-                            className="hover:bg-[#F8FAFD] transition-colors align-top"
+                            onClick={() => {
+                              const prefix = getAdminBasePath(user?.role);
+                              if (row.suratTugas.status === 'SURAT_TERBIT') {
+                                const folderKey =
+                                  row.pegawai.id || row.pegawai.nip || row.pegawai.nama;
+                                navigate(
+                                  `${prefix}/arsip?folder=${encodeURIComponent(folderKey)}&id=${encodeURIComponent(row.suratTugas.id)}`,
+                                );
+                              } else {
+                                navigate(`${prefix}/arsip`);
+                              }
+                            }}
+                            title="Klik untuk membuka arsip penugasan ini"
+                            className="hover:bg-[#F8FAFD] transition-colors align-top cursor-pointer"
                           >
                             <td className="py-3.5 px-3.5 font-mono text-slate-400 font-bold">
                               {idx + 1}
@@ -804,13 +824,14 @@ export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean })
                                 {hasDraftFile ? (
                                   <button
                                     type="button"
-                                    onClick={() =>
+                                    onClick={(e) => {
+                                      e.stopPropagation();
                                       downloadFileUrl(
                                         row.suratTugas.fileDraftUrl,
                                         row.suratTugas.fileDraftNama ||
                                           `${row.suratTugas.nomorSurat}.pdf`,
-                                      )
-                                    }
+                                      );
+                                    }}
                                     className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#5A81FA] hover:bg-blue-100 transition cursor-pointer"
                                   >
                                     <FileDown className="h-3 w-3" />
@@ -950,7 +971,19 @@ export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean })
 
       <UnduhRekapJpModal
         isOpen={isRekapModalOpen}
-        tasks={completedTasks}
+        tasks={scopedTasks.filter((st) => {
+          const matchTahun = st.tanggalMulai.startsWith(String(tahun));
+          if (!matchTahun) return false;
+          if (bulan === 'Semua') return true;
+          const monthStr = st.tanggalMulai.split('-')[1];
+          return Number(monthStr) === bulan;
+        })}
+        pegawaiList={pegawaiList}
+        periodeLabel={
+          bulan === 'Semua'
+            ? `Tahun ${tahun}`
+            : `Bulan ${bulan} Tahun ${tahun}`
+        }
         onClose={() => setIsRekapModalOpen(false)}
       />
 
@@ -959,7 +992,7 @@ export const RekapPenugasanPage = ({ embedded = false }: { embedded?: boolean })
         onClose={() => setIsInputManualOpen(false)}
         onSuccess={() => {
           const basePrefix = user?.role === 'SUPER_ADMIN' ? '/super-admin' : '/admin';
-          navigate(`${basePrefix}/tugas/monitoring`);
+          navigate(`${basePrefix}/arsip`);
         }}
         initialPegawaiIds={manualPrefill.pegawaiIds}
         initialTanggalMulai={manualPrefill.tanggalMulai}

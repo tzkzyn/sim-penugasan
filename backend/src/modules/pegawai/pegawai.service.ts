@@ -35,26 +35,40 @@ export class PegawaiService {
     data: Partial<PegawaiEntity>,
   ): Promise<PegawaiEntity> {
     if (
-      id === 'peg-01' &&
       data.role !== undefined &&
       data.role.trim().toUpperCase() !== 'SUPER_ADMIN'
     ) {
-      throw new BadRequestException(
-        'Role akun utama Super Admin tidak dapat diubah.',
-      );
+      const existing = await this.prisma.pegawai.findUnique({ where: { id } });
+      if (existing?.role === 'SUPER_ADMIN') {
+        const allPegawai = await this.prisma.pegawai.findMany();
+        const superAdminCount = allPegawai.filter(
+          (p) => p.role === 'SUPER_ADMIN',
+        ).length;
+        if (superAdminCount <= 1) {
+          throw new BadRequestException(
+            'Minimal harus ada 1 akun Super Admin aktif. Tambahkan Super Admin lain terlebih dahulu sebelum mengubah role ini.',
+          );
+        }
+      }
     }
     return this.prisma.pegawai.update({ where: { id }, data });
   }
 
   async delete(id: string): Promise<PegawaiEntity> {
-    if (id === 'peg-01') {
-      throw new BadRequestException(
-        'Akun utama Super Admin tidak dapat dihapus.',
-      );
-    }
     const existing = await this.prisma.pegawai.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Data pegawai tidak ditemukan.');
+    }
+    if (existing.role === 'SUPER_ADMIN') {
+      const allPegawai = await this.prisma.pegawai.findMany();
+      const superAdminCount = allPegawai.filter(
+        (p) => p.role === 'SUPER_ADMIN',
+      ).length;
+      if (superAdminCount <= 1) {
+        throw new BadRequestException(
+          'Minimal harus ada 1 akun Super Admin aktif. Tambahkan Super Admin lain terlebih dahulu sebelum menghapus akun ini.',
+        );
+      }
     }
     const allTasks = await this.prisma.suratTugas.findMany();
     const activeCount = allTasks.filter(

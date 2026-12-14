@@ -242,15 +242,13 @@ export const getRoleBadgeClass = (role?: string): string => {
   return 'bg-emerald-50 text-emerald-700 border-emerald-200';
 };
 
-// Menentukan base path URL berdasarkan role user
+// Menentukan base path URL berdasarkan role user (hanya SUPER_ADMIN dan ADMIN)
 export const getRoleBasePath = (
   role?: string,
-): '/super-admin' | '/admin' | '/approval' | '/user' => {
+): '/super-admin' | '/admin' => {
   const normalized = role?.trim().toUpperCase();
   if (normalized === 'SUPER_ADMIN') return '/super-admin';
-  if (normalized === 'ADMIN') return '/admin';
-  if (normalized === 'APPROVAL') return '/approval';
-  return '/user';
+  return '/admin';
 };
 
 // Menentukan base path panel admin (/super-admin atau /admin)

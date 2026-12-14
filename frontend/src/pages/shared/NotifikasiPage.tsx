@@ -12,15 +12,11 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { useRoleNotifications } from '@/hooks/useRoleNotifications';
+import {
+  getRoleNotificationStorageKey,
+  useRoleNotifications,
+} from '@/hooks/useRoleNotifications';
 import type { AppNotificationItem } from '@/types';
-
-const ROLE_STORAGE_KEYS: Record<string, string> = {
-  SUPER_ADMIN: 'sim_superadmin_notifications',
-  ADMIN: 'sim_admin_notifications',
-  APPROVAL: 'sim_approval_notifications',
-  USER: 'sim_user_notifications',
-};
 
 const ROLE_CATEGORIES: Record<string, string[]> = {
   SUPER_ADMIN: ['ALL', 'TUGAS', 'ABSENSI', 'AKUN', 'SISTEM'],
@@ -47,10 +43,10 @@ const getCategoryIcon = (category: string) => {
 export const NotifikasiPage = () => {
   const { user } = useAuth();
   const normalizedRole =
-    user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN' || user?.role === 'APPROVAL'
+    user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'
       ? user.role
-      : 'USER';
-  const storageKey = ROLE_STORAGE_KEYS[normalizedRole] || 'sim_user_notifications';
+      : 'ADMIN';
+  const storageKey = getRoleNotificationStorageKey(normalizedRole, user?.id);
   const categories = ROLE_CATEGORIES[normalizedRole] || ROLE_CATEGORIES.USER;
 
   const {

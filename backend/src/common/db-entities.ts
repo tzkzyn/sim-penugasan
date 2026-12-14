@@ -1,6 +1,5 @@
 export type UnitKerjaBackend = string;
-export type RoleBackend =
-  'SUPER_ADMIN' | 'ADMIN' | 'PEGAWAI' | 'APPROVAL' | 'USER';
+export type RoleBackend = 'SUPER_ADMIN' | 'ADMIN' | 'PEGAWAI';
 
 export interface PegawaiEntity {
   id: string;
@@ -31,47 +30,6 @@ export interface SuratTugasEntity {
   [key: string]: unknown;
 }
 
-export interface TemplateSuratEntity {
-  id: string;
-  namaTemplate: string;
-  deskripsi?: string;
-  kategoriTemplate: string;
-  fileNamaAsli?: string;
-  fileDocxDataUrl?: string;
-  hasFileDocx?: boolean;
-  kontenHtml: string;
-  sertakanKopResmi: boolean;
-  prefillData?: Record<string, unknown>;
-  dibuatOleh: string;
-  diperbaruiPada: string;
-  aktif: boolean;
-  createdAt?: string;
-  updatedAt?: string;
-  [key: string]: unknown;
-}
-
-export interface PengajuanCutiEntity {
-  id: string;
-  nama: string;
-  nip: string;
-  unitKerja: string;
-  jabatan?: string;
-  jenis: 'CUTI' | 'IZIN' | 'SAKIT' | 'DINAS_LUAR';
-  mulai: string;
-  selesai: string;
-  alasan: string;
-  dokumenLampiran?: string;
-  dokumenLampiranUrl?: string;
-  status: 'MENUNGGU' | 'DISETUJUI' | 'DITOLAK';
-  tanggalPengajuan: string;
-  disetujuiOleh?: string;
-  disetujuiPada?: string;
-  catatanPenolakan?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  [key: string]: unknown;
-}
-
 export interface PokjaEntity {
   id: string;
   kode: string;
@@ -83,6 +41,8 @@ export interface PokjaEntity {
 export interface NotifikasiEntity {
   id: string;
   targetRole: string;
+  targetUserId?: string;
+  targetNip?: string;
   title: string;
   desc: string;
   time: string;
@@ -118,116 +78,7 @@ const VALID_ROLES = new Set<RoleBackend>([
   'SUPER_ADMIN',
   'ADMIN',
   'PEGAWAI',
-  'APPROVAL',
-  'USER',
 ]);
-
-export const DEFAULT_PEGAWAI_SEED: PegawaiEntity[] = [
-  {
-    id: 'peg-01',
-    nama: 'Taryadi',
-    nip: '2350081041',
-    unitKerja: 'RBI',
-    jabatan: 'Super Admin',
-    pangkatGolongan: 'Penata Muda / III/a',
-    telepon: '081234567890',
-    email: 'taryadi@pemda.go.id',
-    username: 'taryadi',
-    password: 'password123',
-    role: 'SUPER_ADMIN',
-  },
-  {
-    id: 'peg-02',
-    nama: 'Admin Operasional',
-    nip: '198503122010011002',
-    unitKerja: 'RBI',
-    jabatan: 'Administrator Sistem',
-    pangkatGolongan: 'Penata / III/c',
-    telepon: '081234567891',
-    email: 'admin@pemda.go.id',
-    username: 'admin',
-    password: 'password123',
-    role: 'ADMIN',
-  },
-  {
-    id: 'peg-03',
-    nama: 'Hj. Anita Purnamasari, S.Kom., M.T.',
-    nip: '198106142006042011',
-    unitKerja: 'Fastingkom',
-    jabatan: 'Koordinator Bidang & Pembimbing Teknis',
-    pangkatGolongan: 'Pembina / IV/a',
-    telepon: '081322334455',
-    email: 'anita.purnamasari@pemda.go.id',
-    username: 'anita.purnamasari',
-    password: 'password123',
-    role: 'APPROVAL',
-  },
-  {
-    id: 'peg-04',
-    nama: 'Drs. H. Mulyadi, M.Si.',
-    nip: '197805122002121003',
-    unitKerja: 'RBI',
-    jabatan: 'Kepala Subbagian Umum & Kepegawaian',
-    pangkatGolongan: 'Penata Tingkat I / III/d',
-    telepon: '081298765432',
-    email: 'mulyadi@pemda.go.id',
-    username: 'mulyadi',
-    password: 'password123',
-    role: 'USER',
-  },
-  {
-    id: 'peg-05',
-    nama: 'Rahmat Hidayat, S.STP.',
-    nip: '199008202014031002',
-    unitKerja: 'Kepeg',
-    jabatan: 'Analis Kepegawaian Ahli Muda',
-    pangkatGolongan: 'Penata / III/c',
-    telepon: '081211223344',
-    email: 'rahmat.hidayat@pemda.go.id',
-    username: 'rahmat.hidayat',
-    password: 'password123',
-    role: 'USER',
-  },
-  {
-    id: 'peg-06',
-    nama: 'Siti Nurhaliza, S.E.',
-    nip: '199312052019032008',
-    unitKerja: 'PM',
-    jabatan: 'Pengelola Penugasan & Program',
-    pangkatGolongan: 'Penata Muda Tingkat I / III/b',
-    telepon: '081399887766',
-    email: 'siti.nurhaliza@pemda.go.id',
-    username: 'siti.nurhaliza',
-    password: 'password123',
-    role: 'USER',
-  },
-  {
-    id: 'peg-07',
-    nama: 'Budi Santoso, S.Kom.',
-    nip: '199507102020121004',
-    unitKerja: 'Fastingkom',
-    jabatan: 'Pranata Komputer Ahli Pertama',
-    pangkatGolongan: 'Penata Muda / III/a',
-    telepon: '081244556677',
-    email: 'budi.santoso@pemda.go.id',
-    username: 'budi.santoso',
-    password: 'password123',
-    role: 'USER',
-  },
-  {
-    id: 'peg-08',
-    nama: 'Pegawai Pelaksana',
-    nip: '199204152015032001',
-    unitKerja: 'RBI',
-    jabatan: 'Pelaksana Teknis Lapangan',
-    pangkatGolongan: 'Pengatur / II/c',
-    telepon: '081355667788',
-    email: 'pegawai@pemda.go.id',
-    username: 'pegawai',
-    password: 'password123',
-    role: 'USER',
-  },
-];
 
 export const asText = (value: unknown, fallback = ''): string =>
   typeof value === 'string' ? value : fallback;
@@ -252,7 +103,7 @@ export const normalizeRole = (value: unknown): RoleBackend => {
       return upper as RoleBackend;
     }
   }
-  return 'USER';
+  return 'PEGAWAI';
 };
 
 const SAFE_AVATAR_URL_RE =
@@ -341,11 +192,10 @@ export const sanitizePegawai = (entity: PegawaiEntity): PegawaiEntity => {
 const PRIVILEGED_PEGAWAI_READ_ROLES = new Set([
   'SUPER_ADMIN',
   'ADMIN',
-  'APPROVAL',
 ]);
 
 export const isPrivilegedPegawaiReader = (role?: string): boolean =>
-  PRIVILEGED_PEGAWAI_READ_ROLES.has((role || 'USER').trim().toUpperCase());
+  PRIVILEGED_PEGAWAI_READ_ROLES.has((role || 'ADMIN').trim().toUpperCase());
 
 type DirectoryPegawaiSource = {
   id?: unknown;

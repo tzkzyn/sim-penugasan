@@ -18,7 +18,7 @@ model Pegawai {
   fotoAvatar      String?  @map("foto_avatar") @db.Text
   username        String?  @db.VarChar(50)
   password        String   @default("password123") @db.VarChar(180)
-  role            String   @default("USER") @db.VarChar(20)
+  role            String   @default("ADMIN") @db.VarChar(20)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
@@ -39,34 +39,6 @@ model SuratTugas {
   updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   @@map("surat_tugas")
-}
-
-model TemplateSurat {
-  id               String   @id @db.VarChar(40)
-  namaTemplate     String   @map("nama_template") @db.VarChar(150)
-  kategoriTemplate String   @default("INDIVIDU") @map("kategori_template") @db.VarChar(30)
-  aktif            Boolean  @default(true)
-  payload          Json
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  @@map("template_surat")
-}
-
-model PengajuanCuti {
-  id        String   @id @db.VarChar(40)
-  nip       String   @db.VarChar(25)
-  nama      String   @db.VarChar(120)
-  unitKerja String   @map("unit_kerja") @db.VarChar(20)
-  jenis     String   @db.VarChar(20)
-  mulai     String   @db.VarChar(15)
-  selesai   String   @db.VarChar(15)
-  status    String   @default("MENUNGGU") @db.VarChar(20)
-  payload   Json
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  @@map("pengajuan_cuti")
 }
 
 model Pokja {

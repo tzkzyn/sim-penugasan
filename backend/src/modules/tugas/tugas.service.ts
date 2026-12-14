@@ -24,7 +24,20 @@ const normalizeStatus = normalizeUpperText;
 const isAdminCaller = (callerRole?: string): boolean =>
   normalizeRole(callerRole) === 'ADMIN';
 
-const BULAN_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const BULAN_SHORT_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
 
 const formatNotifTime = (): string => {
   const now = new Date();
@@ -386,12 +399,15 @@ export class TugasService {
     title: string,
     desc: string,
     category: string,
+    targetUser?: { targetUserId?: string; targetNip?: string },
   ): Promise<void> {
     try {
       if (!this.prisma.notifikasi?.create) return;
       await this.prisma.notifikasi.create({
         data: {
           targetRole,
+          targetUserId: targetUser?.targetUserId,
+          targetNip: targetUser?.targetNip,
           title,
           desc,
           time: formatNotifTime(),
@@ -410,10 +426,14 @@ export class TugasService {
   ): Promise<void> {
     const status = normalizeStatus(task.status);
     const nomor = typeof task.nomorSurat === 'string' ? task.nomorSurat : '-';
-    const perihal = typeof task.perihal === 'string' ? task.perihal : 'Penugasan';
+    const perihal =
+      typeof task.perihal === 'string' ? task.perihal : 'Penugasan';
     const waktuLabel = formatReadableDecisionTime();
 
-    if (status === 'VERIFIKASI_SUBBAGIAN' || status === 'PERSETUJUAN_PIMPINAN') {
+    if (
+      status === 'VERIFIKASI_SUBBAGIAN' ||
+      status === 'PERSETUJUAN_PIMPINAN'
+    ) {
       await this.emitSafeNotification(
         'APPROVAL',
         'Pengajuan Surat Tugas Baru',
@@ -438,8 +458,10 @@ export class TugasService {
     const nextStatus = normalizeStatus(updated.status);
     if (!nextStatus || nextStatus === prevStatus) return;
 
-    const nomor = typeof updated.nomorSurat === 'string' ? updated.nomorSurat : '-';
-    const perihal = typeof updated.perihal === 'string' ? updated.perihal : 'Penugasan';
+    const nomor =
+      typeof updated.nomorSurat === 'string' ? updated.nomorSurat : '-';
+    const perihal =
+      typeof updated.perihal === 'string' ? updated.perihal : 'Penugasan';
     const waktuLabel = formatReadableDecisionTime();
 
     if (
@@ -461,12 +483,20 @@ export class TugasService {
         `${nomor} — ${perihal} diterima & disahkan pada ${waktuLabel}.`,
         'APPROVAL',
       );
-      await this.emitSafeNotification(
-        'USER',
-        'Surat Tugas Resmi Terbit',
-        `${nomor} — ${perihal} disetujui pada ${waktuLabel} dan siap dilaksanakan.`,
-        'TUGAS',
-      );
+      const assignees = Array.isArray(updated.pegawaiDitugaskan)
+        ? updated.pegawaiDitugaskan
+        : [];
+      for (const peg of assignees) {
+        const pegRef = peg as { id?: string; nip?: string };
+        if (!pegRef?.id && !pegRef?.nip) continue;
+        await this.emitSafeNotification(
+          'USER',
+          'Surat Tugas Resmi Terbit',
+          `${nomor} — ${perihal} disetujui pada ${waktuLabel} dan siap dilaksanakan.`,
+          'TUGAS',
+          { targetUserId: pegRef.id, targetNip: pegRef.nip },
+        );
+      }
     } else if (nextStatus === 'DITOLAK') {
       const alasan =
         typeof updated.alasanPenolakan === 'string' &&
@@ -597,25 +627,31 @@ export class TugasService {
       const existingWf = Array.isArray(existing['workflow'])
         ? (existing['workflow'] as Array<Record<string, unknown>>)
         : [];
-      const normalizedWf: Array<Record<string, unknown>> = existingWf.map((step) => ({
-        ...step,
-        label:
-          step.label === 'Pengajuan Draft ST'
-            ? 'Pengajuan Surat Tugas'
-            : step.label,
-        status: 'COMPLETED',
-        tanggal:
-          typeof step.tanggal === 'string' && step.tanggal.trim()
-            ? step.tanggal
-            : terbitLocal,
-        catatan:
-          typeof step.catatan === 'string' &&
-          /menunggu (persetujuan|peninjauan ulang) pimpinan/i.test(step.catatan)
-            ? 'Disetujui oleh Pimpinan.'
-            : step.catatan,
-      }));
+      const normalizedWf: Array<Record<string, unknown>> = existingWf.map(
+        (step) => ({
+          ...step,
+          label:
+            step.label === 'Pengajuan Draft ST'
+              ? 'Pengajuan Surat Tugas'
+              : step.label,
+          status: 'COMPLETED',
+          tanggal:
+            typeof step.tanggal === 'string' && step.tanggal.trim()
+              ? step.tanggal
+              : terbitLocal,
+          catatan:
+            typeof step.catatan === 'string' &&
+            /menunggu (persetujuan|peninjauan ulang) pimpinan/i.test(
+              step.catatan,
+            )
+              ? 'Disetujui oleh Pimpinan.'
+              : step.catatan,
+        }),
+      );
       const nonTerbit = normalizedWf.filter((s) => s.stage !== 'SURAT_TERBIT');
-      const terbitStep = normalizedWf.find((s) => s.stage === 'SURAT_TERBIT') ?? {
+      const terbitStep = normalizedWf.find(
+        (s) => s.stage === 'SURAT_TERBIT',
+      ) ?? {
         stage: 'SURAT_TERBIT',
         label: 'Penerbitan Surat Resmi',
         actor: 'Tata Usaha',

@@ -6,7 +6,6 @@ import { usePokja } from '@/hooks/usePokja';
 import { UNIT_COLORS } from '@/data/dummyData';
 import { useAuth } from '@/hooks/useAuth';
 import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
-import { getRoleBadgeClass } from '@/utils/formatter';
 import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
 
 export const AnggotaPage = () => {
@@ -22,7 +21,6 @@ export const AnggotaPage = () => {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [unitFilter, setUnitFilter] = useState('Semua Unit Kerja');
-  const [roleFilter, setRoleFilter] = useState('Semua Role');
   const [jabatanFilter, setJabatanFilter] = useState('Semua Jabatan');
 
   const filteredPegawai = pegawaiList.filter((pegawai) => {
@@ -30,14 +28,9 @@ export const AnggotaPage = () => {
       pegawai.nama.toLowerCase().includes(searchTerm.toLowerCase()) ||
       pegawai.nip.includes(searchTerm);
     const matchesUnit = unitFilter === 'Semua Unit Kerja' || pegawai.unitKerja === unitFilter;
-    const matchesRole =
-      roleFilter === 'Semua Role' ||
-      (roleFilter === 'USER'
-        ? pegawai.role === 'USER' || pegawai.role === 'PEGAWAI'
-        : pegawai.role === roleFilter);
     const matchesJabatan = jabatanFilter === 'Semua Jabatan' || pegawai.jabatan === jabatanFilter;
 
-    return matchesSearch && matchesUnit && matchesRole && matchesJabatan;
+    return matchesSearch && matchesUnit && matchesJabatan;
   });
 
   return (
@@ -98,21 +91,6 @@ export const AnggotaPage = () => {
 
           <div className="relative">
             <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer"
-            >
-              <option value="Semua Role">Semua Role</option>
-              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-              <option value="ADMIN">ADMIN</option>
-              <option value="APPROVAL">APPROVAL</option>
-              <option value="USER">PEGAWAI</option>
-            </select>
-            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          </div>
-
-          <div className="relative">
-            <select
               value={jabatanFilter}
               onChange={(e) => setJabatanFilter(e.target.value)}
               className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer max-w-[200px]"
@@ -139,11 +117,10 @@ export const AnggotaPage = () => {
         {filteredPegawai.length > 0 ? (
           <div className="space-y-2.5">
             <div className="hidden lg:grid grid-cols-12 gap-4 px-4 text-[11px] font-semibold text-slate-400">
-              <span className="col-span-4">Pegawai</span>
-              <span className="col-span-4">Jabatan &amp; Email</span>
-              <span className="col-span-2">Unit Kerja</span>
-              <span className={isSuperAdmin ? 'col-span-1' : 'col-span-2 text-right'}>Role</span>
-              {isSuperAdmin && <span className="col-span-1 text-right">Aksi</span>}
+              <span className={isSuperAdmin ? 'col-span-4' : 'col-span-5'}>Pegawai</span>
+              <span className={isSuperAdmin ? 'col-span-4' : 'col-span-5'}>Jabatan &amp; Email</span>
+              <span className={isSuperAdmin ? 'col-span-2' : 'col-span-2 text-right'}>Unit Kerja</span>
+              {isSuperAdmin && <span className="col-span-2 text-right">Aksi</span>}
             </div>
 
             {filteredPegawai.map((pegawai) => {
@@ -151,16 +128,13 @@ export const AnggotaPage = () => {
               const finalUnitClasses = colorCode
                 ? `${colorCode.bg} ${colorCode.text}`
                 : 'bg-[#5A81FA]/10 text-[#5A81FA]';
-              const roleBg = getRoleBadgeClass(pegawai.role);
-              const roleLabel =
-                !pegawai.role || pegawai.role === 'USER' ? 'PEGAWAI' : pegawai.role;
 
               return (
                 <div
                   key={pegawai.id}
                   className="grid grid-cols-1 lg:grid-cols-12 items-start lg:items-center gap-3 rounded-2xl bg-[#F8FAFD] px-4 py-3.5 hover:bg-slate-100/80 transition-colors"
                 >
-                  <div className="lg:col-span-4 flex items-center gap-3 min-w-0">
+                  <div className={`${isSuperAdmin ? 'lg:col-span-4' : 'lg:col-span-5'} flex items-center gap-3 min-w-0`}>
                     <PegawaiAvatar
                       nama={pegawai.nama}
                       src={pegawai.fotoAvatar}
@@ -175,7 +149,7 @@ export const AnggotaPage = () => {
                     </div>
                   </div>
 
-                  <div className="lg:col-span-4 min-w-0">
+                  <div className={`${isSuperAdmin ? 'lg:col-span-4' : 'lg:col-span-5'} min-w-0`}>
                     <div className="font-medium text-slate-700 text-xs sm:text-sm truncate">
                       {pegawai.jabatan}
                     </div>
@@ -184,7 +158,7 @@ export const AnggotaPage = () => {
                     </div>
                   </div>
 
-                  <div className="lg:col-span-2">
+                  <div className={isSuperAdmin ? 'lg:col-span-2' : 'lg:col-span-2 lg:text-right'}>
                     <span
                       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${finalUnitClasses}`}
                     >
@@ -192,16 +166,8 @@ export const AnggotaPage = () => {
                     </span>
                   </div>
 
-                  <div className={isSuperAdmin ? 'lg:col-span-1' : 'lg:col-span-2 lg:text-right'}>
-                    <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${roleBg}`}
-                    >
-                      {roleLabel}
-                    </span>
-                  </div>
-
                   {isSuperAdmin && (
-                    <div className="lg:col-span-1 flex items-center justify-end gap-1.5">
+                    <div className="lg:col-span-2 flex items-center justify-end gap-1.5">
                       <button
                         type="button"
                         onClick={() => navigate(`/super-admin/anggota/edit?id=${pegawai.id}`)}

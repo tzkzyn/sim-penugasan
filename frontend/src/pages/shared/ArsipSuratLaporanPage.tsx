@@ -52,7 +52,7 @@ interface PegawaiFolder {
 export const ArsipSuratLaporanPage = () => {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const isUserRole = user?.role === 'USER';
+  const isUserRole = false;
   const { tasks: allTasks, myTasks, pegawaiList } = usePenugasan();
   const { pokjas } = usePokja();
   const tasks = useMemo(
@@ -66,14 +66,18 @@ export const ArsipSuratLaporanPage = () => {
   const initialTabParam = searchParams.get('tab');
   const initialQueryParam = searchParams.get('q') || '';
   const initialIdParam = searchParams.get('id') || '';
+  const initialFolderParam = searchParams.get('folder') || '';
   const [viewMode, setViewMode] = useState<'FOLDER' | 'SEMUA'>(
-    initialTabParam === 'belum-laporan' ||
-      (initialTabParam === 'rekap-selesai' && !isUserRole) ||
-      Boolean(initialIdParam || initialQueryParam)
+    !initialFolderParam &&
+      (initialTabParam === 'belum-laporan' ||
+        (initialTabParam === 'rekap-selesai' && !isUserRole) ||
+        Boolean(initialIdParam || initialQueryParam))
       ? 'SEMUA'
       : 'FOLDER',
   );
-  const [selectedPegawaiKey, setSelectedPegawaiKey] = useState<string | null>(null);
+  const [selectedPegawaiKey, setSelectedPegawaiKey] = useState<string | null>(
+    initialFolderParam || null,
+  );
   const [activeTab, setActiveTab] = useState<ArsipTab>(
     initialTabParam === 'rekap-selesai' && !isUserRole
       ? 'REKAP_SELESAI'
@@ -170,7 +174,13 @@ export const ArsipSuratLaporanPage = () => {
   const activeFolder = useMemo(
     () =>
       selectedPegawaiKey
-        ? pegawaiFolders.find((f) => f.key === selectedPegawaiKey) || null
+        ? pegawaiFolders.find(
+            (f) =>
+              f.key === selectedPegawaiKey ||
+              f.pegawai.id === selectedPegawaiKey ||
+              (f.pegawai.nip && f.pegawai.nip === selectedPegawaiKey) ||
+              f.pegawai.nama.toLowerCase() === selectedPegawaiKey.toLowerCase(),
+          ) || null
         : null,
     [pegawaiFolders, selectedPegawaiKey],
   );

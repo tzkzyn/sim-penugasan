@@ -352,18 +352,6 @@ export const LoginPage: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setUsername('anita.purnamasari');
-                setPassword('password123');
-                setUserCaptcha(generatedCaptcha);
-                setErrorMsg(null);
-              }}
-              className="inline-flex items-center justify-center px-3 py-1.5 text-xs text-amber-700 hover:text-amber-900 bg-amber-50/80 hover:bg-amber-100 border border-amber-200/80 rounded-xl font-semibold transition cursor-pointer"
-            >
-              Approval
-            </button>
-            <button
-              type="button"
-              onClick={() => {
                 setUsername('admin');
                 setPassword('password123');
                 setUserCaptcha(generatedCaptcha);
@@ -372,18 +360,6 @@ export const LoginPage: React.FC = () => {
               className="inline-flex items-center justify-center px-3 py-1.5 text-xs text-indigo-700 hover:text-indigo-900 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200/80 rounded-xl font-semibold transition cursor-pointer"
             >
               Admin TU
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setUsername('pegawai');
-                setPassword('password123');
-                setUserCaptcha(generatedCaptcha);
-                setErrorMsg(null);
-              }}
-              className="inline-flex items-center justify-center px-3 py-1.5 text-xs text-emerald-700 hover:text-emerald-900 bg-emerald-50/80 hover:bg-emerald-100 border border-emerald-200/80 rounded-xl font-semibold transition cursor-pointer"
-            >
-              User (Pegawai)
             </button>
           </div>
         </div>

@@ -1,7 +1,6 @@
 import postgres from 'postgres';
 import { hashPassword } from '../modules/auth/crypto.util';
 import {
-  DEFAULT_PEGAWAI_SEED,
   DEFAULT_POKJA_SEED,
   PegawaiEntity,
   SuratTugasEntity,
@@ -34,7 +33,7 @@ export async function ensureDatabaseSchemaAndSeed(
       foto_avatar TEXT,
       username VARCHAR(50),
       password VARCHAR(180) NOT NULL DEFAULT 'password123',
-      role VARCHAR(20) NOT NULL DEFAULT 'USER',
+      role VARCHAR(20) NOT NULL DEFAULT 'ADMIN',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
@@ -69,6 +68,11 @@ export async function ensureDatabaseSchemaAndSeed(
   `;
 
   await sql`
+    DELETE FROM pegawai
+    WHERE UPPER(role) NOT IN ('ADMIN', 'SUPER_ADMIN', 'PEGAWAI')
+  `;
+
+  await sql`
     CREATE TABLE IF NOT EXISTS surat_tugas (
       id VARCHAR(40) PRIMARY KEY,
       nomor_surat VARCHAR(80) NOT NULL,
@@ -97,50 +101,11 @@ export async function ensureDatabaseSchemaAndSeed(
   `;
 
   await sql`
-    CREATE TABLE IF NOT EXISTS template_surat (
-      id VARCHAR(40) PRIMARY KEY,
-      nama_template VARCHAR(150) NOT NULL,
-      kategori_template VARCHAR(30) NOT NULL DEFAULT 'INDIVIDU',
-      aktif BOOLEAN NOT NULL DEFAULT TRUE,
-      payload JSONB NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
+    DROP TABLE IF EXISTS template_surat CASCADE
   `;
 
   await sql`
-    ALTER TABLE template_surat
-      ALTER COLUMN id TYPE VARCHAR(40),
-      ALTER COLUMN nama_template TYPE VARCHAR(150) USING LEFT(nama_template, 150),
-      ALTER COLUMN kategori_template TYPE VARCHAR(30) USING LEFT(kategori_template, 30)
-  `;
-
-  await sql`
-    CREATE TABLE IF NOT EXISTS pengajuan_cuti (
-      id VARCHAR(40) PRIMARY KEY,
-      nip VARCHAR(25) NOT NULL,
-      nama VARCHAR(120) NOT NULL,
-      unit_kerja VARCHAR(20) NOT NULL,
-      jenis VARCHAR(20) NOT NULL,
-      mulai VARCHAR(15) NOT NULL,
-      selesai VARCHAR(15) NOT NULL,
-      status VARCHAR(20) NOT NULL DEFAULT 'MENUNGGU',
-      payload JSONB NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `;
-
-  await sql`
-    ALTER TABLE pengajuan_cuti
-      ALTER COLUMN id TYPE VARCHAR(40),
-      ALTER COLUMN nip TYPE VARCHAR(25) USING LEFT(nip, 25),
-      ALTER COLUMN nama TYPE VARCHAR(120) USING LEFT(nama, 120),
-      ALTER COLUMN unit_kerja TYPE VARCHAR(20) USING LEFT(unit_kerja, 20),
-      ALTER COLUMN jenis TYPE VARCHAR(20) USING LEFT(jenis, 20),
-      ALTER COLUMN mulai TYPE VARCHAR(15) USING LEFT(mulai, 15),
-      ALTER COLUMN selesai TYPE VARCHAR(15) USING LEFT(selesai, 15),
-      ALTER COLUMN status TYPE VARCHAR(20) USING LEFT(status, 20)
+    DROP TABLE IF EXISTS pengajuan_cuti CASCADE
   `;
 
   await sql`
@@ -175,6 +140,8 @@ export async function ensureDatabaseSchemaAndSeed(
     CREATE TABLE IF NOT EXISTS notifikasi (
       id VARCHAR(40) PRIMARY KEY,
       target_role VARCHAR(20) NOT NULL,
+      target_user_id VARCHAR(80),
+      target_nip VARCHAR(40),
       title VARCHAR(150) NOT NULL,
       description TEXT NOT NULL,
       time_label VARCHAR(40) NOT NULL,
@@ -187,6 +154,8 @@ export async function ensureDatabaseSchemaAndSeed(
 
   await sql`
     ALTER TABLE notifikasi
+      ADD COLUMN IF NOT EXISTS target_user_id VARCHAR(80),
+      ADD COLUMN IF NOT EXISTS target_nip VARCHAR(40),
       ALTER COLUMN id TYPE VARCHAR(40),
       ALTER COLUMN target_role TYPE VARCHAR(20) USING LEFT(target_role, 20),
       ALTER COLUMN title TYPE VARCHAR(150) USING LEFT(title, 150),
@@ -198,10 +167,8 @@ export async function ensureDatabaseSchemaAndSeed(
     SELECT COUNT(*)::int AS total FROM pegawai
   `;
 
-  if (pegawaiCount === 0) {
-    const seedSource =
-      inMemoryPegawai.length > 0 ? inMemoryPegawai : DEFAULT_PEGAWAI_SEED;
-    for (const p of seedSource) {
+  if (pegawaiCount === 0 && inMemoryPegawai.length > 0) {
+    for (const p of inMemoryPegawai) {
       const seedUsername =
         p.username?.trim().toLowerCase() ||
         deriveUsername(p.email, p.nama, p.nip);
@@ -227,12 +194,6 @@ export async function ensureDatabaseSchemaAndSeed(
       `;
     }
   }
-
-  await sql`
-    UPDATE pegawai
-    SET role = 'USER', updated_at = NOW()
-    WHERE id IN ('peg-04', 'peg-05') AND role <> 'USER'
-  `;
 
   const plainPasswordRows = await sql<{ id: string; password: string }[]>`
     SELECT id, password

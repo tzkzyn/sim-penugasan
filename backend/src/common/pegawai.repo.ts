@@ -43,6 +43,18 @@ export function buildPegawaiRepository(
     return found ? sanitizePegawai(found) : null;
   };
 
+  const countSuperAdmins = async (): Promise<number> => {
+    const sql = ctx.getSql();
+    if (sql) {
+      const [{ total }] = await sql<[{ total: number }]>`
+        SELECT COUNT(*)::int AS total FROM pegawai WHERE UPPER(role) = 'SUPER_ADMIN'
+      `;
+      return total;
+    }
+    reloadPegawaiStorage();
+    return getInMemoryPegawai().filter((p) => p.role === 'SUPER_ADMIN').length;
+  };
+
   return {
     findMany: async (): Promise<PegawaiEntity[]> => {
       await ctx.ensureInitialized();
@@ -168,6 +180,9 @@ export function buildPegawaiRepository(
       const nip = (args.data.nip || '').trim();
       const jabatan = (args.data.jabatan || '').trim();
       const email = args.data.email?.trim() || undefined;
+      const resolvedRole = normalizeRole(args.data.role);
+      const requiresAccountPassword =
+        resolvedRole === 'ADMIN' || resolvedRole === 'SUPER_ADMIN';
       const username =
         args.data.username?.trim().toLowerCase() ||
         deriveUsername(email, nama, nip);
@@ -180,9 +195,9 @@ export function buildPegawaiRepository(
       if (!jabatan) {
         throw new BadRequestException('Jabatan pegawai wajib diisi.');
       }
-      if (!rawPassword && process.env.NODE_ENV === 'production') {
+      if (requiresAccountPassword && !rawPassword) {
         throw new BadRequestException(
-          'Password akun minimal 6 karakter wajib diisi pada mode production.',
+          'Password akun minimal 6 karakter wajib diisi.',
         );
       }
       if (rawPassword && rawPassword.length < 6) {
@@ -195,6 +210,7 @@ export function buildPegawaiRepository(
         throw new BadRequestException('URL foto avatar tidak valid.');
       }
 
+      const hashedPassword = rawPassword ? hashPassword(rawPassword) : '';
       const newPegawai: PegawaiEntity = {
         id:
           typeof args.data.id === 'string' && args.data.id.trim()
@@ -209,8 +225,8 @@ export function buildPegawaiRepository(
         email,
         fotoAvatar: args.data.fotoAvatar?.trim() || undefined,
         username,
-        password: hashPassword(rawPassword || 'password123'),
-        role: normalizeRole(args.data.role),
+        password: hashedPassword,
+        role: resolvedRole,
       };
 
       const sql = ctx.getSql();
@@ -252,7 +268,7 @@ export function buildPegawaiRepository(
             ${newPegawai.email ?? null},
             ${newPegawai.fotoAvatar ?? null},
             ${newPegawai.username ?? null},
-            ${newPegawai.password ?? 'password123'},
+            ${hashedPassword},
             ${newPegawai.role}
           )
           RETURNING
@@ -294,14 +310,17 @@ export function buildPegawaiRepository(
       if (!existing) {
         throw new NotFoundException('Data pegawai tidak ditemukan.');
       }
-      if (
-        args.where.id === 'peg-01' &&
-        args.data.role !== undefined &&
-        args.data.role.trim().toUpperCase() !== 'SUPER_ADMIN'
-      ) {
-        throw new BadRequestException(
-          'Role akun utama Super Admin tidak dapat diubah.',
-        );
+      const nextRole =
+        args.data.role !== undefined
+          ? normalizeRole(args.data.role)
+          : existing.role;
+      if (existing.role === 'SUPER_ADMIN' && nextRole !== 'SUPER_ADMIN') {
+        const superAdminCount = await countSuperAdmins();
+        if (superAdminCount <= 1) {
+          throw new BadRequestException(
+            'Minimal harus ada 1 akun Super Admin aktif. Tambahkan Super Admin lain terlebih dahulu sebelum mengubah role ini.',
+          );
+        }
       }
 
       const nextNama =
@@ -336,6 +355,9 @@ export function buildPegawaiRepository(
         throw new BadRequestException('URL foto avatar tidak valid.');
       }
 
+      const requiresAccountPassword =
+        nextRole === 'ADMIN' || nextRole === 'SUPER_ADMIN';
+
       const sql = ctx.getSql();
       let existingStoredPassword = '';
       if (!trimmedPassword) {
@@ -349,15 +371,18 @@ export function buildPegawaiRepository(
           const inMem = getInMemoryPegawai().find((p) => p.id === existing.id);
           existingStoredPassword = inMem?.password ?? '';
         }
-        if (!existingStoredPassword) {
+        if (requiresAccountPassword && !existingStoredPassword) {
           throw new BadRequestException(
             'Password akun tidak ditemukan; silakan tetapkan password baru minimal 6 karakter.',
           );
         }
       }
-      const nextPassword = trimmedPassword
-        ? hashPassword(trimmedPassword)
-        : existingStoredPassword;
+      const nextPassword =
+        nextRole === 'PEGAWAI'
+          ? ''
+          : trimmedPassword
+            ? hashPassword(trimmedPassword)
+            : existingStoredPassword;
 
       const updated: PegawaiEntity = {
         ...existing,
@@ -384,10 +409,7 @@ export function buildPegawaiRepository(
             : existing.fotoAvatar,
         username: nextUsername,
         password: nextPassword,
-        role:
-          args.data.role !== undefined
-            ? normalizeRole(args.data.role)
-            : existing.role,
+        role: nextRole,
       };
 
       if (sql) {
@@ -428,7 +450,7 @@ export function buildPegawaiRepository(
             email = ${updated.email ?? null},
             foto_avatar = ${updated.fotoAvatar ?? null},
             username = ${updated.username ?? null},
-            password = ${updated.password ?? 'password123'},
+            password = ${nextPassword},
             role = ${updated.role},
             updated_at = NOW()
           WHERE id = ${updated.id}
@@ -468,10 +490,17 @@ export function buildPegawaiRepository(
 
     delete: async (args: { where: { id: string } }): Promise<PegawaiEntity> => {
       await ctx.ensureInitialized();
-      if (args.where.id === 'peg-01') {
-        throw new BadRequestException(
-          'Akun utama Super Admin tidak dapat dihapus.',
-        );
+      const existing = await findUnique({ where: { id: args.where.id } });
+      if (!existing) {
+        throw new NotFoundException('Data pegawai tidak ditemukan.');
+      }
+      if (existing.role === 'SUPER_ADMIN') {
+        const superAdminCount = await countSuperAdmins();
+        if (superAdminCount <= 1) {
+          throw new BadRequestException(
+            'Minimal harus ada 1 akun Super Admin aktif. Tambahkan Super Admin lain terlebih dahulu sebelum menghapus akun ini.',
+          );
+        }
       }
 
       const sql = ctx.getSql();

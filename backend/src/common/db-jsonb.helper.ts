@@ -2,7 +2,7 @@ import { parseJsonPayload } from './db-entities';
 import { DbContextAccessor } from './db-secondary.repos';
 
 interface JsonbTableStorageBridge<T extends { id: string }> {
-  tableName: 'surat_tugas' | 'template_surat' | 'pengajuan_cuti';
+  tableName: 'surat_tugas';
   getList: () => T[];
   reload: () => void;
   save: () => void;
@@ -20,16 +20,10 @@ export function createJsonbPayloadBaseOps<T extends { id: string }>(
     await ctx.ensureInitialized();
     const sql = ctx.getSql();
     if (sql) {
-      const rows =
-        bridge.tableName === 'template_surat'
-          ? await sql<{ payload: unknown }[]>`
-              SELECT payload FROM ${sql(bridge.tableName)}
-              ORDER BY updated_at DESC, created_at DESC
-            `
-          : await sql<{ payload: unknown }[]>`
-              SELECT payload FROM ${sql(bridge.tableName)}
-              ORDER BY created_at DESC
-            `;
+      const rows = await sql<{ payload: unknown }[]>`
+        SELECT payload FROM ${sql(bridge.tableName)}
+        ORDER BY created_at DESC
+      `;
       return rows.map((row) => parseJsonPayload<T>(row.payload));
     }
     bridge.reload();

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type {
   KategoriTemplateSurat,
+  Pegawai,
   TemplateSuratResmi,
 } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
@@ -11,10 +12,12 @@ import {
 } from '@/utils/penugasanHelpers';
 import {
   buildA4DocumentHtml,
+  buildPegawaiTableHtml,
   enforceSignatureIntegrityHtml,
   escapeHtml,
   extractSignaturesFromHtml,
   looksLikeHtmlDocument,
+  normalizeNomorSuratHtml,
   prepareDocumentSignatureSlotsHtml,
   sanitizeSafeHtml,
   type A4DocumentData,
@@ -22,7 +25,6 @@ import {
 } from '@/utils/suratHtmlHelpers';
 import {
   Printer,
-  Bold,
   Italic,
   Underline,
   AlignLeft,
@@ -33,6 +35,9 @@ import {
   RotateCcw,
   Users,
   User,
+  UserPlus,
+  ChevronDown,
+  Search,
 } from 'lucide-react';
 
 export type { A4DocumentData, SignatureRole };
@@ -50,6 +55,8 @@ export interface A4WordEditorCanvasProps {
   defaultSignatureRole?: SignatureRole;
   embedded?: boolean;
   readOnly?: boolean;
+  pegawaiOptions?: Pegawai[];
+  showPegawaiInserter?: boolean;
 }
 
 export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
@@ -64,6 +71,8 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
   defaultSignatureRole,
   embedded = false,
   readOnly = false,
+  pegawaiOptions,
+  showPegawaiInserter: showPegawaiInserterProp = true,
 }) => {
   const { user } = useAuth();
   const internalRef = useRef<HTMLDivElement>(null);
@@ -74,6 +83,134 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
     initialHtml && initialHtml.trim().length > 0 ? templateIdentityKey : null
   );
   const hasManualEdit = manualEditKey === templateIdentityKey;
+
+  const [isPegawaiPickerOpen, setIsPegawaiPickerOpen] = useState(false);
+  const [pegawaiQuery, setPegawaiQuery] = useState('');
+  const savedSelectionRef = useRef<Range | null>(null);
+  const showPegawaiInserter =
+    showPegawaiInserterProp && Boolean(pegawaiOptions && pegawaiOptions.length > 0) && !readOnly;
+
+  const rememberEditorSelection = () => {
+    if (!editorRef.current) return;
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) return;
+    const range = selection.getRangeAt(0);
+    if (editorRef.current.contains(range.commonAncestorContainer)) {
+      savedSelectionRef.current = range.cloneRange();
+    }
+  };
+
+  const insertedPegawaiRef = useRef<Pegawai[]>([]);
+
+  const replacePegawaiTableInRoot = (
+    root: HTMLElement,
+    list: Pegawai[],
+    variant: KategoriTemplateSurat,
+    unitKerja: A4DocumentData['unitKerja'],
+  ): boolean => {
+    const newHtml = sanitizeSafeHtml(buildPegawaiTableHtml(list, variant, unitKerja));
+    const dataTable = root.querySelector('table.spt-data-table');
+    const layoutTables = Array.from(root.querySelectorAll('table.spt-layout-table')).filter((tbl) => {
+      const txt = (tbl.textContent || '').toLowerCase();
+      return (
+        txt.includes('nama') &&
+        (txt.includes('n i p') || txt.includes('nip')) &&
+        !tbl.querySelector('#a4-signature-slot-user, #a4-signature-slot-approval')
+      );
+    });
+
+    if (dataTable) {
+      dataTable.outerHTML = newHtml;
+      return true;
+    }
+
+    if (layoutTables.length > 0) {
+      const parentDiv = layoutTables[0].parentElement;
+      if (
+        parentDiv &&
+        parentDiv !== root &&
+        parentDiv.tagName.toLowerCase() === 'div' &&
+        parentDiv.querySelectorAll('table.spt-layout-table').length === layoutTables.length
+      ) {
+        parentDiv.outerHTML = newHtml;
+      } else {
+        layoutTables[0].outerHTML = newHtml;
+        layoutTables.slice(1).forEach((tbl) => tbl.remove());
+      }
+      return true;
+    }
+
+    return false;
+  };
+
+  const handleInsertPegawai = (pegawai: Pegawai) => {
+    if (!editorRef.current || readOnly) return;
+
+    const root = editorRef.current;
+    const dataTable = root.querySelector('table.spt-data-table');
+    const layoutTables = Array.from(root.querySelectorAll('table.spt-layout-table')).filter((tbl) => {
+      const txt = (tbl.textContent || '').toLowerCase();
+      return (
+        txt.includes('nama') &&
+        (txt.includes('n i p') || txt.includes('nip')) &&
+        !tbl.querySelector('#a4-signature-slot-user, #a4-signature-slot-approval')
+      );
+    });
+
+    if (activeKategori === 'KELOMPOK' && dataTable) {
+      const exists = insertedPegawaiRef.current.some((item) => item.id === pegawai.id);
+      const nextList = exists
+        ? insertedPegawaiRef.current
+        : [...insertedPegawaiRef.current, pegawai];
+      insertedPegawaiRef.current = nextList;
+      replacePegawaiTableInRoot(root, nextList, 'KELOMPOK', effectiveData.unitKerja);
+    } else if (activeKategori === 'BERDUA' && layoutTables.length > 0) {
+      const prev = insertedPegawaiRef.current;
+      const nextList =
+        prev.length === 0
+          ? [pegawai]
+          : prev.length === 1
+            ? [prev[0], pegawai]
+            : [prev[1], pegawai];
+      insertedPegawaiRef.current = nextList;
+      replacePegawaiTableInRoot(root, nextList, 'BERDUA', effectiveData.unitKerja);
+    } else if (layoutTables.length > 0) {
+      insertedPegawaiRef.current = [pegawai];
+      replacePegawaiTableInRoot(root, [pegawai], 'INDIVIDU', effectiveData.unitKerja);
+    } else {
+      insertedPegawaiRef.current = [pegawai];
+      const insertHtml = sanitizeSafeHtml(
+        buildPegawaiTableHtml([pegawai], activeKategori, effectiveData.unitKerja),
+      );
+      root.focus();
+      const selection = window.getSelection();
+      let range = savedSelectionRef.current;
+      if (!range || !root.contains(range.commonAncestorContainer)) {
+        range = document.createRange();
+        range.selectNodeContents(root);
+        range.collapse(false);
+      }
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      document.execCommand('insertHTML', false, insertHtml);
+      savedSelectionRef.current = null;
+    }
+
+    setIsPegawaiPickerOpen(false);
+    setPegawaiQuery('');
+    handleEditorInput();
+  };
+
+  const filteredPegawaiOptions = (pegawaiOptions || []).filter((p) => {
+    const q = pegawaiQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.nama.toLowerCase().includes(q) ||
+      (p.nip || '').toLowerCase().includes(q) ||
+      (p.jabatan || '').toLowerCase().includes(q) ||
+      (p.pangkatGolongan || '').toLowerCase().includes(q)
+    );
+  });
 
   const allowedRole: SignatureRole =
     defaultSignatureRole ?? (user?.role?.toUpperCase() === 'APPROVAL' ? 'approval' : 'user');
@@ -147,7 +284,9 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
         if (initialHtml && initialHtml.trim().length > 0) {
           if (looksLikeHtmlDocument(initialHtml)) {
             const prepared = prepareDocumentSignatureSlotsHtml(initialHtml, effectiveData, allowedRole);
-            return enforceSignatureIntegrityHtml(prepared, effectiveData, allowedRole);
+            return normalizeNomorSuratHtml(
+              enforceSignatureIntegrityHtml(prepared, effectiveData, allowedRole),
+            );
           }
           const plainConverted = escapeHtml(initialHtml).replace(/\n/g, '<br/>');
           return buildA4DocumentHtml(effectiveData, activeKategori, plainConverted);
@@ -162,6 +301,40 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [data.id, allowedRole]);
+
+    // Sinkronisasi otomatis tabel pegawai & varian template saat daftar pegawai dipilih berubah
+    const pegawaiSyncKey = `${effectiveData.pegawaiDitugaskan.map((p) => p.id).join('|')}:${data.kategoriTemplate || ''}`;
+    const prevPegawaiSyncKeyRef = useRef<string>(pegawaiSyncKey);
+    useEffect(() => {
+      if (pegawaiSyncKey === prevPegawaiSyncKeyRef.current) return;
+      prevPegawaiSyncKeyRef.current = pegawaiSyncKey;
+      if (!editorRef.current || readOnly) return;
+
+      setVariantOverride(null);
+      const targetVariant =
+        data.kategoriTemplate ?? resolveKategoriTemplate(effectiveData.pegawaiDitugaskan.length);
+
+      if (!hasManualEdit) {
+        const freshHtml = buildResolvedHtml(targetVariant);
+        editorRef.current.innerHTML = freshHtml;
+        if (onChangeHtml) {
+          onChangeHtml(freshHtml);
+        }
+        return;
+      }
+
+      if (
+        replacePegawaiTableInRoot(
+          editorRef.current,
+          effectiveData.pegawaiDitugaskan,
+          targetVariant,
+          effectiveData.unitKerja,
+        )
+      ) {
+        handleEditorInput();
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pegawaiSyncKey]);
 
     // Sinkronisasi otomatis dari form sebelah kiri bila belum diedit manual di atas kertas A4
     useEffect(() => {
@@ -183,6 +356,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
     };
 
     const applyTemplateVariant = (variant: KategoriTemplateSurat) => {
+      insertedPegawaiRef.current = [];
       setVariantOverride(variant);
       setManualEditKey(null);
       const freshHtml = buildResolvedHtml(variant);
@@ -195,6 +369,7 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
   };
 
   const handleSyncFromForm = () => {
+    insertedPegawaiRef.current = [];
     setVariantOverride(null);
     setManualEditKey(null);
     const syncedVariant =
@@ -268,13 +443,18 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
   <title>Surat Tugas - ${escapeHtml(data.nomorSurat || 'Draft')}</title>
   <style>
     @page { size: A4 portrait; margin: 15mm 18mm; }
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+      font-family: "Bookman Old Style", "URW Bookman", "Bookman", serif !important;
+      font-weight: 400 !important;
+    }
     html, body {
       margin: 0;
       padding: 0;
       background: #ffffff;
       color: #0f172a;
-      font-family: "Bookman Old Style", "URW Bookman", "Bookman", "Times New Roman", serif;
+      font-family: "Bookman Old Style", "URW Bookman", "Bookman", serif;
+      font-weight: 400;
       font-size: 11pt;
       line-height: 1.5;
     }
@@ -282,8 +462,8 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
     table.spt-layout-table { width: 100%; border-collapse: collapse; border: none; }
     table.spt-layout-table td, table.spt-layout-table th { border: none; vertical-align: top; }
     table.spt-data-table { width: 100%; border-collapse: collapse; }
-    table.spt-data-table th, table.spt-data-table td { border: 1px solid #0f172a; padding: 5px 8px; font-size: 10pt; }
-    table.spt-data-table th { background-color: #f1f5f9; font-weight: 700; text-align: center; }
+    table.spt-data-table th, table.spt-data-table td { border: 1px solid #0f172a; padding: 5px 8px; font-size: 10pt; font-weight: 400; }
+    table.spt-data-table th { background-color: #f1f5f9; font-weight: 400; text-align: center; }
   </style>
 </head>
 <body>${printableBodyHtml}</body>
@@ -435,15 +615,6 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => execFormat('bold')}
-                title="Tebal (Bold)"
-                className="rounded p-1.5 text-slate-600 hover:bg-slate-100 hover:text-[#1D4ED8] cursor-pointer"
-              >
-                <Bold className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => execFormat('italic')}
                 title="Miring (Italic)"
                 className="rounded p-1.5 text-slate-600 hover:bg-slate-100 hover:text-[#1D4ED8] cursor-pointer"
@@ -502,9 +673,90 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
           </div>
         </div>
         )}
+
+        {/* Baris 3: Sisipkan Data Pegawai dari Master (mencegah typo) */}
+        {showPegawaiInserter && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-3.5 py-2">
+            <span className="text-[11px] font-semibold text-slate-600">
+              Sisipkan Data Pegawai
+            </span>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsPegawaiPickerOpen((prev) => !prev)}
+                aria-expanded={isPegawaiPickerOpen}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition cursor-pointer"
+              >
+                <UserPlus className="w-3.5 h-3.5 text-[#5A81FA]" />
+                <span>Pilih Pegawai</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform ${
+                    isPegawaiPickerOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {isPegawaiPickerOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setIsPegawaiPickerOpen(false)}
+                  />
+                  <div className="absolute left-0 z-50 mt-1.5 w-80 rounded-xl border border-slate-200 bg-white p-2.5 shadow-[0_12px_32px_-8px_rgba(90,129,250,0.18)]">
+                    <div className="relative mb-1">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        autoFocus
+                        value={pegawaiQuery}
+                        onChange={(e) => setPegawaiQuery(e.target.value)}
+                        placeholder="Cari nama, NIP, jabatan, atau pangkat..."
+                        className="w-full rounded-xl bg-[#F5F7FB] pl-8 pr-2.5 py-1.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-[#5A81FA]/25 focus:bg-white"
+                      />
+                    </div>
+                    <div className="max-h-64 overflow-y-auto space-y-1 pt-1">
+                      {filteredPegawaiOptions.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => handleInsertPegawai(p)}
+                          className="flex w-full flex-col items-start gap-0.5 rounded-lg px-2 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-[#F5F7FB] cursor-pointer"
+                        >
+                          <span className="w-full truncate font-semibold text-slate-800">
+                            {p.nama}
+                          </span>
+                          <span className="w-full truncate text-[10px] text-slate-500">
+                            {p.nip || '-'} &bull; {p.jabatan || '-'}
+                            {p.pangkatGolongan ? ` • ${p.pangkatGolongan}` : ''}
+                          </span>
+                        </button>
+                      ))}
+                      {filteredPegawaiOptions.length === 0 && (
+                        <p className="py-4 text-center text-xs text-slate-400">
+                          Tidak ada pegawai yang cocok dengan pencarian.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+            <span className="text-[10px] text-slate-400">
+              Mengisi nama, NIP, jabatan, dan pangkat ke tabel pegawai pada surat.
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Area Meja Kerja Kertas A4 (Editable & Printable) */}
+      <style>{`
+        #printable-spt-document,
+        #printable-spt-document * {
+          font-family: "Bookman Old Style", "URW Bookman", "Bookman", serif !important;
+          font-weight: 400 !important;
+        }
+      `}</style>
       <div
         className={`overflow-y-auto p-4 sm:p-6 flex justify-center bg-slate-100/90 print:p-0 print:bg-white print:overflow-visible print:max-h-none ${maxHeightClass}`}
       >
@@ -514,6 +766,9 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
           contentEditable={!readOnly}
           suppressContentEditableWarning
           onInput={handleEditorInput}
+          onBlur={handleEditorInput}
+          onMouseUp={rememberEditorSelection}
+          onKeyUp={rememberEditorSelection}
           className="a4-paper-sheet w-full max-w-[210mm] min-h-[297mm] bg-white px-7 py-8 sm:px-11 sm:py-10 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.12)] ring-1 ring-slate-200/90 print:shadow-none print:ring-0 print:p-4"
         />
       </div>

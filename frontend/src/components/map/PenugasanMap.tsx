@@ -91,7 +91,8 @@ export const PenugasanMap = ({
 
         // ===== LABEL TOOLTIP (Wikipedia-style) =====
         // Label nama lokasi ditampilkan di sisi bawah polygon
-        const labelName = loc.namaLokasi || loc.lokasi;
+        const labelName = escapeHtml(loc.namaLokasi || loc.lokasi);
+        const labelAlamat = escapeHtml(loc.alamatLengkap);
 
         // Hitung posisi label — di bagian bawah-tengah polygon
         const polygonBounds = polygon.getBounds();
@@ -114,7 +115,7 @@ export const PenugasanMap = ({
         polygon.bindPopup(`
           <div style="font-family: sans-serif; padding: 8px;">
             <h4 style="font-weight: bold; font-size: 14px; margin: 0 0 4px 0;">${labelName}</h4>
-            <p style="font-size: 12px; color: #666; margin: 0;">${loc.alamatLengkap}</p>
+            <p style="font-size: 12px; color: #666; margin: 0;">${labelAlamat}</p>
           </div>
         `);
       }

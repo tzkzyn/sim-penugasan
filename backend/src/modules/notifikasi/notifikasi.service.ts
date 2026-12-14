@@ -10,9 +10,26 @@ import { type NotifikasiEntity, PrismaService } from '../../prisma.service';
 export class NotifikasiService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async resolveViewerContext(
+    role?: string,
+    viewerId?: string,
+  ): Promise<{ id?: string; nip?: string } | undefined> {
+    if (!role || role.toUpperCase() !== 'USER' || !viewerId) {
+      return undefined;
+    }
+    const peg = this.prisma.pegawai?.findUnique
+      ? await this.prisma.pegawai.findUnique({ where: { id: viewerId } })
+      : null;
+    return {
+      id: viewerId,
+      nip: peg?.nip,
+    };
+  }
+
   private async assertOwnership(
     id: string,
     allowedRole?: string,
+    viewerId?: string,
   ): Promise<void> {
     const existing = await this.prisma.notifikasi.findUnique({ where: { id } });
     if (!existing) {
@@ -26,10 +43,22 @@ export class NotifikasiService {
         'Anda tidak memiliki akses ke notifikasi role ini.',
       );
     }
+    if (allowedRole?.toUpperCase() === 'USER' && viewerId) {
+      const viewer = await this.resolveViewerContext(allowedRole, viewerId);
+      const matchesUser =
+        (viewer?.id && existing.targetUserId === viewer.id) ||
+        (viewer?.nip && existing.targetNip === viewer.nip);
+      if (!matchesUser) {
+        throw new ForbiddenException(
+          'Anda tidak memiliki akses ke notifikasi pegawai lain.',
+        );
+      }
+    }
   }
 
-  findAll(role?: string): Promise<NotifikasiEntity[]> {
-    return this.prisma.notifikasi.findMany(role);
+  async findAll(role: string, viewerId?: string): Promise<NotifikasiEntity[]> {
+    const viewer = await this.resolveViewerContext(role, viewerId);
+    return this.prisma.notifikasi.findMany(role, viewer);
   }
 
   create(body: Partial<NotifikasiEntity>): Promise<NotifikasiEntity> {
@@ -40,8 +69,9 @@ export class NotifikasiService {
     return this.prisma.notifikasi.create({ data: { ...body, title } });
   }
 
-  async markAllRead(role?: string): Promise<{ ok: true }> {
-    await this.prisma.notifikasi.markAllRead(role);
+  async markAllRead(role: string, viewerId?: string): Promise<{ ok: true }> {
+    const viewer = await this.resolveViewerContext(role, viewerId);
+    await this.prisma.notifikasi.markAllRead(role, viewer);
     return { ok: true };
   }
 
@@ -49,8 +79,9 @@ export class NotifikasiService {
     id: string,
     unread?: boolean,
     allowedRole?: string,
+    viewerId?: string,
   ): Promise<NotifikasiEntity> {
-    await this.assertOwnership(id, allowedRole);
+    await this.assertOwnership(id, allowedRole, viewerId);
     const updated = await this.prisma.notifikasi.update({
       where: { id },
       data: { unread },
@@ -61,8 +92,12 @@ export class NotifikasiService {
     return updated;
   }
 
-  async delete(id: string, allowedRole?: string): Promise<{ ok: true }> {
-    await this.assertOwnership(id, allowedRole);
+  async delete(
+    id: string,
+    allowedRole?: string,
+    viewerId?: string,
+  ): Promise<{ ok: true }> {
+    await this.assertOwnership(id, allowedRole, viewerId);
     const ok = await this.prisma.notifikasi.delete({ where: { id } });
     if (!ok) {
       throw new NotFoundException('Notifikasi tidak ditemukan.');
@@ -70,8 +105,9 @@ export class NotifikasiService {
     return { ok: true };
   }
 
-  async clearAll(role?: string): Promise<{ ok: true }> {
-    await this.prisma.notifikasi.clearAll(role);
+  async clearAll(role: string, viewerId?: string): Promise<{ ok: true }> {
+    const viewer = await this.resolveViewerContext(role, viewerId);
+    await this.prisma.notifikasi.clearAll(role, viewer);
     return { ok: true };
   }
 }

@@ -19,6 +19,12 @@ export const normalizeNotificationRole = (role?: string): string => {
   return 'USER';
 };
 
+export const getRoleNotificationStorageKey = (role?: string, userId?: string): string => {
+  const normalized = normalizeNotificationRole(role);
+  const baseKey = ROLE_NOTIF_STORAGE_KEYS[normalized] || 'sim_user_notifications';
+  return userId ? `${baseKey}:${userId}` : baseKey;
+};
+
 export const emitNotificationsUpdated = () => {
   window.dispatchEvent(new Event(NOTIF_SYNC_EVENT));
 };

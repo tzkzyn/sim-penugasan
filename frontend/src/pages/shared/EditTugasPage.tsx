@@ -32,10 +32,10 @@ export const EditTugasPage = () => {
         <p className="text-sm text-slate-400 mt-1 mb-4">Belum ada surat tugas yang dapat diedit di sistem.</p>
         <button
           type="button"
-          onClick={() => navigate(`${basePrefix}/tugas/buat`)}
+          onClick={() => navigate(`${basePrefix}/rekap-penugasan`)}
           className="rounded-2xl bg-[#5A81FA] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#466BE0] transition cursor-pointer"
         >
-          Buat Tugas Baru
+          Ke Rekap Penugasan
         </button>
       </div>
     );
@@ -59,10 +59,10 @@ export const EditTugasPage = () => {
         </div>
         <button
           type="button"
-          onClick={() => navigate(`${basePrefix}/tugas/monitoring`)}
+          onClick={() => navigate(`${basePrefix}/arsip`)}
           className="inline-flex items-center gap-2 rounded-2xl bg-[#F2F5FF] px-4 py-2.5 text-xs font-bold text-[#2C3D8F] hover:bg-[#CDDEFF]/70 transition cursor-pointer self-start sm:self-auto"
         >
-          <ArrowLeft className="h-4 w-4" /> Kembali ke Status Ajuan
+          <ArrowLeft className="h-4 w-4" /> Kembali ke Arsip
         </button>
       </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { useWilayahIndonesia } from '@/hooks/useWilayahIndonesia';
@@ -7,6 +7,7 @@ import type { AjuanSuratTugas, Pegawai } from '@/types';
 import {
   DEFAULT_JAM_MULAI,
   DEFAULT_JAM_SELESAI,
+  buildUniqueNomorSurat,
   detectScheduleConflicts,
   getAssignablePegawaiList,
   getPegawaiDinasStats,
@@ -81,32 +82,37 @@ export const InputPenugasanManualModal = ({
     (lat, lng) => setKoordinat([lat, lng]),
   );
 
-  useEffect(() => {
-    if (!isOpen) return;
-    if (initialPegawaiIds && initialPegawaiIds.length > 0) {
-      setSelectedPegawaiIds(initialPegawaiIds);
-    }
-    if (initialTanggalMulai) {
-      setTanggalMulai(initialTanggalMulai);
-    }
-    if (initialTanggalSelesai) {
-      setTanggalSelesai(initialTanggalSelesai);
-    }
-    if (initialJamMulai) {
-      setJamMulai(initialJamMulai);
-    }
-    if (initialJamSelesai) {
-      setJamSelesai(initialJamSelesai);
-    }
-    setErrorMsg(null);
-  }, [
+  const prefillSignature = [
     isOpen,
-    initialPegawaiIds,
-    initialTanggalMulai,
-    initialTanggalSelesai,
-    initialJamMulai,
-    initialJamSelesai,
-  ]);
+    initialPegawaiIds?.join(',') ?? '',
+    initialTanggalMulai ?? '',
+    initialTanggalSelesai ?? '',
+    initialJamMulai ?? '',
+    initialJamSelesai ?? '',
+  ].join('|');
+  const [appliedPrefillSignature, setAppliedPrefillSignature] = useState('');
+
+  if (appliedPrefillSignature !== prefillSignature) {
+    setAppliedPrefillSignature(prefillSignature);
+    if (isOpen) {
+      if (initialPegawaiIds && initialPegawaiIds.length > 0) {
+        setSelectedPegawaiIds(initialPegawaiIds);
+      }
+      if (initialTanggalMulai) {
+        setTanggalMulai(initialTanggalMulai);
+      }
+      if (initialTanggalSelesai) {
+        setTanggalSelesai(initialTanggalSelesai);
+      }
+      if (initialJamMulai) {
+        setJamMulai(initialJamMulai);
+      }
+      if (initialJamSelesai) {
+        setJamSelesai(initialJamSelesai);
+      }
+      setErrorMsg(null);
+    }
+  }
 
   const assignablePegawai = useMemo(
     () =>
@@ -258,8 +264,12 @@ export const InputPenugasanManualModal = ({
       lokasiSpesifik.trim() ||
       'Belum ditentukan';
 
-    const finalNomor =
-      `MON-ST/${effectiveUnitKerja}/${new Date().getFullYear()}/${Date.now().toString().slice(-4)}`;
+    const year = new Date().getFullYear();
+    const finalNomor = buildUniqueNomorSurat(
+      tasks,
+      (sequence) =>
+        `MON-ST/${effectiveUnitKerja}/${year}/${String(sequence).padStart(3, '0')}`,
+    );
 
     setIsSubmitting(true);
     try {

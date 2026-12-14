@@ -39,7 +39,15 @@ const buildRunXml = (text: string, style: RunStyle = {}): string => {
 
 const extractInlineRuns = (node: Node, inherited: RunStyle = {}): string => {
   if (node.nodeType === Node.TEXT_NODE) {
-    const raw = (node.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+    const original = node.textContent || '';
+    if (!original) return '';
+    // Abaikan whitespace murni hasil indentasi HTML template yang mengandung newline
+    if (!original.trim() && /[\r\n]/.test(original)) {
+      return '';
+    }
+    const raw = original
+      .replace(/\u00a0/g, ' ')
+      .replace(/[ \t]*\r?\n[ \t]*/g, ' ');
     if (!raw) return '';
     return buildRunXml(raw, inherited);
   }
@@ -58,7 +66,7 @@ const extractInlineRuns = (node: Node, inherited: RunStyle = {}): string => {
       inherited.bold ||
       tag === 'strong' ||
       tag === 'b' ||
-      /font-weight\s*:\s*(700|bold)/i.test(inlineStyle),
+      false,
     italic:
       inherited.italic ||
       tag === 'em' ||
@@ -138,14 +146,12 @@ const convertLayoutTableToXml = (tableEl: HTMLTableElement): string => {
     const linesXml =
       lineDivs.length > 0
         ? lineDivs
-            .map((div, idx) => {
+            .map((div) => {
               const txt = (div.textContent || '').replace(/\u00a0/g, '').trim();
               if (!txt) {
                 return buildParagraphXml('', { before: 480, after: 120, line: 240 });
               }
-              const isBold =
-                idx === lineDivs.length - 1 ||
-                /font-weight\s*:\s*(700|bold)/i.test(div.getAttribute('style') || '');
+              const isBold = false;
               return buildParagraphXml(buildRunXml(txt, { bold: isBold, sz: 22 }), {
                 align: 'left',
                 before: 0,
@@ -187,11 +193,10 @@ const convertLayoutTableToXml = (tableEl: HTMLTableElement): string => {
       const cellsXml = cells
         .map((cell, idx) => {
           const colW = colWidths[idx] ?? 2000;
-          const styleAttr = cell.getAttribute('style') || '';
-          const isBold = /font-weight\s*:\s*(700|bold)/i.test(styleAttr);
-          const rawText = (cell.textContent || '').replace(/\u00a0/g, '').trim();
-          const pXml = rawText
-            ? buildParagraphXml(buildRunXml(rawText, { bold: isBold, sz: 22 }), {
+          const isBold = false;
+          const runsXml = extractInlineRuns(cell, { bold: isBold, sz: 22 });
+          const pXml = runsXml
+            ? buildParagraphXml(runsXml, {
                 align: 'left',
                 before: 0,
                 after: 40,
@@ -238,7 +243,7 @@ const convertDataTableToXml = (tableEl: HTMLTableElement): string => {
           const align = isHeader
             ? 'center'
             : ((alignMatch?.[1]?.toLowerCase() as 'center' | 'right' | 'left') || 'left');
-          const isBold = isHeader || /font-weight\s*:\s*(700|bold)/i.test(styleAttr);
+          const isBold = false;
           const txt = (cell.textContent || '').replace(/\u00a0/g, ' ').trim();
           const pXml = buildParagraphXml(buildRunXml(txt, { bold: isBold, sz: 20 }), {
             align,
@@ -310,18 +315,58 @@ const convertDomChildrenToBodyXml = (container: Element, kopRId: string): string
       return;
     }
 
-    // 4. Container div yang membungkus banyak tabel (misalnya format BERDUA) atau blok judul SURAT TUGAS
+    // 4. Container div yang membungkus banyak tabel (misalnya format BERDUA) atau blok anak (Enter di editor)
+    const BLOCK_TAGS = new Set(['div', 'p', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote']);
+    const hasBlockChildren = Array.from(el.children).some((child) =>
+      BLOCK_TAGS.has(child.tagName.toLowerCase()),
+    );
     const nestedTables = el.querySelectorAll('table');
-    if (nestedTables.length > 0 && tag !== 'p') {
-      Array.from(el.children).forEach((child) => walkNode(child));
+    if ((nestedTables.length > 0 && tag !== 'p') || (hasBlockChildren && !/text-align\s*:\s*center/i.test(styleAttr))) {
+      const parentAlignMatch = /text-align\s*:\s*(justify|center|right|left)/i.exec(styleAttr);
+      const inheritedAlign: 'left' | 'center' | 'right' | 'both' =
+        parentAlignMatch?.[1]?.toLowerCase() === 'justify'
+          ? 'both'
+          : parentAlignMatch?.[1]?.toLowerCase() === 'center' ||
+              parentAlignMatch?.[1]?.toLowerCase() === 'right'
+            ? (parentAlignMatch[1].toLowerCase() as 'center' | 'right')
+            : 'both';
+
+      let inlineBuffer = '';
+      const flushInlineBuffer = () => {
+        if (inlineBuffer) {
+          parts.push(buildParagraphXml(inlineBuffer, { align: inheritedAlign, before: 0, after: 120, line: 312 }));
+          inlineBuffer = '';
+        }
+      };
+
+      Array.from(el.childNodes).forEach((child) => {
+        if (child.nodeType === Node.ELEMENT_NODE) {
+          const childEl = child as Element;
+          const childTag = childEl.tagName.toLowerCase();
+          if (BLOCK_TAGS.has(childTag) || childTag === 'table') {
+            flushInlineBuffer();
+            walkNode(childEl);
+            return;
+          }
+        }
+        inlineBuffer += extractInlineRuns(child, { sz: 22 });
+      });
+      flushInlineBuffer();
       return;
     }
 
     // 5. Blok Judul (SURAT TUGAS / Nomor ...)
     if (/text-align\s*:\s*center/i.test(styleAttr) && el.children.length > 0) {
-      Array.from(el.children).forEach((child) => {
+      const titleContainer =
+        el.children.length === 1 && el.firstElementChild?.children.length
+          ? el.firstElementChild
+          : el;
+      Array.from(titleContainer.children).forEach((child) => {
         const childText = (child.textContent || '').replace(/\u00a0/g, ' ').trim();
-        if (!childText) return;
+        if (!childText) {
+          parts.push(buildParagraphXml('', { align: 'center', before: 20, after: 120, line: 260 }));
+          return;
+        }
         const isTitle = childText.toUpperCase() === 'SURAT TUGAS';
         parts.push(
           buildParagraphXml(
@@ -338,18 +383,21 @@ const convertDomChildrenToBodyXml = (container: Element, kopRId: string): string
       return;
     }
 
-    // 6. Paragraf / blok teks biasa
+    // 6. Paragraf / blok teks biasa (termasuk baris kosong hasil tekan Enter)
+    const alignMatch = /text-align\s*:\s*(justify|center|right|left)/i.exec(styleAttr);
+    const rawAlign = alignMatch?.[1]?.toLowerCase();
+    const align: 'left' | 'center' | 'right' | 'both' =
+      rawAlign === 'justify'
+        ? 'both'
+        : rawAlign === 'center' || rawAlign === 'right'
+          ? rawAlign
+          : 'both';
     const runsXml = extractInlineRuns(el, { sz: 22 });
-    if (runsXml.trim()) {
-      const alignMatch = /text-align\s*:\s*(justify|center|right|left)/i.exec(styleAttr);
-      const rawAlign = alignMatch?.[1]?.toLowerCase();
-      const align: 'left' | 'center' | 'right' | 'both' =
-        rawAlign === 'justify'
-          ? 'both'
-          : rawAlign === 'center' || rawAlign === 'right'
-            ? rawAlign
-            : 'both';
+    const onlyBr = runsXml === '<w:r><w:br/></w:r>';
+    if (runsXml && !onlyBr) {
       parts.push(buildParagraphXml(runsXml, { align, before: 0, after: 140, line: 312 }));
+    } else if (tag === 'p' || tag === 'div' || tag === 'li' || onlyBr) {
+      parts.push(buildParagraphXml('', { align, before: 0, after: 120, line: 312 }));
     }
   };
 

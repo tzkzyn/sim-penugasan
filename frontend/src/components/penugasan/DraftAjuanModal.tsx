@@ -85,7 +85,7 @@ export const DraftAjuanModal = ({ isOpen, onClose, onSubmit, nextNumber }: Draft
     setIsPegawaiDropdownOpen(false);
     onSubmit({
       id: `draft-${Date.now()}`,
-      nomorSurat: `DRAFT-ST/${formData.unitKerja}/2026/${nextNumber}`,
+      nomorSurat: `DRAFT-ST/${formData.unitKerja}/${new Date().getFullYear()}/${nextNumber}`,
       perihal: formData.perihal,
       pengaju,
       pegawaiDitugaskan: assignedPegawai,

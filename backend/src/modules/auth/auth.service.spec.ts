@@ -22,7 +22,7 @@ const samplePegawai: PegawaiEntity = {
   unitKerja: 'RBI',
   jabatan: 'Kepala Subbagian',
   username: 'mulyadi',
-  role: 'USER',
+  role: 'ADMIN',
 };
 
 describe('AuthService & crypto.util', () => {
@@ -264,7 +264,7 @@ describe('konfigurasi JWT_SECRET', () => {
 
   const payload = {
     sub: 'peg-04',
-    role: 'USER',
+    role: 'ADMIN',
     unitKerja: 'RBI',
     nama: 'Drs. H. Mulyadi, M.Si.',
   };
@@ -326,6 +326,7 @@ describe('konfigurasi JWT_SECRET', () => {
           nip: '199001012020011001',
           jabatan: 'Staf',
           username: 'baru',
+          role: 'ADMIN',
         },
       }),
     ).rejects.toThrow(BadRequestException);

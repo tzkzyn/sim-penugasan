@@ -18,7 +18,7 @@ Sistem memiliki 4 portal hak akses terpisah dengan otorisasi ketat:
 * **Super Admin (`/super-admin/*`)**: Pengelolaan penuh data pegawai, struktur unit kerja (RBI, Fastingkom, Kepeg, PM), manajemen akun pengguna & role, peta sebaran penugasan, dan rekapitulasi presensi.
 * **Admin (`/admin/*`)**: Pembuatan tugas dinas baru, input penugasan lapangan, upload laporan pelaksanaan tugas, serta monitoring status tugas.
 * **Approval (Pimpinan / Pejabat Penyetuju) (`/approval/*`)**: Verifikasi telaah tugas, pengambilan keputusan (*Setujui* atau *Tolak* dengan catatan), log riwayat keputusan, dan penandatanganan digital.
-* **User / Pegawai (`/user/*`)**: Pengajuan draf surat tugas mandiri, pemantauan progres tugas lapangan, presensi kehadiran harian, pengajuan izin & cuti, serta tracking status approval.
+* **User / Pegawai (`/user/*`)**: Pemantauan progres tugas lapangan, presensi kehadiran harian, pengajuan izin & cuti, serta tracking status approval.
 
 ### 2. Fitur Unggulan Terbaru
 * **Pembuatan & Pencetakan SPT Resmi**: Menghasilkan naskah dinas Surat Perintah Tugas (SPT) berstandar instansi (Kop Surat Pemda DIY Diskominfo, Nomor Surat, Dasar Hukum, Tabel Pegawai, Waktu/Lokasi, TTD Pejabat & QR Code Verifikasi Digital) yang dicetak langsung via dialog browser (`window.print()` / `@media print` A4).

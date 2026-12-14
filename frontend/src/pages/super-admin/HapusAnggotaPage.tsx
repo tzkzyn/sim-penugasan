@@ -26,7 +26,8 @@ export const HapusAnggotaPage = () => {
     pegawaiList[0];
 
   const targetId = currentPegawai?.id || '';
-  const isProtectedRootAdmin = targetId === 'peg-01';
+  const superAdminCount = pegawaiList.filter((p) => p.role === 'SUPER_ADMIN').length;
+  const isLastSuperAdmin = currentPegawai?.role === 'SUPER_ADMIN' && superAdminCount <= 1;
 
   // Check active tasks
   const activeTasks = currentPegawai
@@ -42,8 +43,8 @@ export const HapusAnggotaPage = () => {
     if (!currentPegawai || isSubmitting) return;
     setErrorMsg(null);
 
-    if (isProtectedRootAdmin) {
-      setErrorMsg('Akun utama Super Admin tidak dapat dihapus atau dinonaktifkan.');
+    if (isLastSuperAdmin) {
+      setErrorMsg('Minimal harus ada 1 akun Super Admin aktif. Jadikan pegawai lain sebagai Super Admin terlebih dahulu.');
       return;
     }
 
@@ -145,12 +146,12 @@ export const HapusAnggotaPage = () => {
             </div>
           </div>
 
-          {isProtectedRootAdmin ? (
+          {isLastSuperAdmin ? (
             <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
               <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="text-xs leading-relaxed">
-                <strong className="block text-sm font-bold">Akun Utama Super Admin Terlindungi</strong>
-                <p className="mt-1">Akun master Super Admin tidak diperbolehkan untuk dihapus demi menjaga akses administrasi sistem.</p>
+                <strong className="block text-sm font-bold">Satu-satunya Akun Super Admin Aktif</strong>
+                <p className="mt-1">Minimal harus ada 1 akun Super Admin aktif. Jadikan pegawai lain sebagai Super Admin terlebih dahulu sebelum menghapus akun ini.</p>
               </div>
             </div>
           ) : activeTasks.length > 0 ? (
@@ -205,9 +206,9 @@ export const HapusAnggotaPage = () => {
             </button>
             <button
               type="submit"
-              disabled={activeTasks.length > 0 || isProtectedRootAdmin || isSubmitting}
+              disabled={activeTasks.length > 0 || isLastSuperAdmin || isSubmitting}
               className={`inline-flex items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition ${
-                activeTasks.length > 0 || isProtectedRootAdmin || isSubmitting
+                activeTasks.length > 0 || isLastSuperAdmin || isSubmitting
                   ? 'bg-slate-300 cursor-not-allowed'
                   : 'bg-rose-600 hover:bg-rose-700 cursor-pointer'
               }`}

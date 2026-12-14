@@ -5,17 +5,11 @@ import {
   Save,
   CheckCircle2,
   AlertCircle,
-  KeyRound,
-  Eye,
-  EyeOff,
 } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { usePokja } from '@/hooks/usePokja';
-import { deriveUsernameFromEmail } from '@/utils/formatter';
 import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
 import type { Pegawai, UnitKerjaType } from '@/types';
-
-type PegawaiRole = NonNullable<Pegawai['role']>;
 
 interface EditAnggotaFormProps {
   pegawai: Pegawai;
@@ -35,21 +29,13 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
     jabatan: string;
     unitKerja: UnitKerjaType;
     email: string;
-    username: string;
-    password: string;
-    role: PegawaiRole;
   }>({
     nama: pegawai.nama,
     nip: pegawai.nip,
     jabatan: pegawai.jabatan,
     unitKerja: pegawai.unitKerja,
     email: pegawai.email || '',
-    username: pegawai.username || deriveUsernameFromEmail(pegawai.email),
-    password: '',
-    role: pegawai.role || 'USER',
   });
-  const isRootSuperAdmin = pegawai.id === 'peg-01';
-  const [showPassword, setShowPassword] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -59,12 +45,6 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
     if (isSubmitting) return;
     setErrorMsg(null);
 
-    const trimmedPassword = formData.password.trim();
-    if (trimmedPassword && trimmedPassword.length < 6) {
-      setErrorMsg('Password baru minimal 6 karakter.');
-      return;
-    }
-
     setIsSubmitting(true);
     const payload: Partial<Pegawai> = {
       nama: formData.nama.trim(),
@@ -72,12 +52,7 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
       jabatan: formData.jabatan.trim(),
       unitKerja: formData.unitKerja,
       email: formData.email.trim(),
-      username: formData.username.trim().toLowerCase(),
-      ...(isRootSuperAdmin ? {} : { role: formData.role }),
     };
-    if (trimmedPassword) {
-      payload.password = trimmedPassword;
-    }
 
     const res = await onSave(pegawai.id, payload);
     setIsSubmitting(false);
@@ -177,70 +152,6 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
               </option>
             ))}
           </select>
-        </div>
-      </div>
-
-      {/* Kredensial Akun Section */}
-      <div className="rounded-2xl border border-purple-100 bg-purple-50/40 p-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 text-purple-600" />
-          <h2 className="text-sm font-bold text-slate-800">Kredensial Akun Login</h2>
-        </div>
-
-        <div className="grid gap-5 md:grid-cols-2">
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Username Login
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.username}
-              onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Password Baru (Opsional)
-            </label>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Kosongkan jika tidak diubah"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 pr-10 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 cursor-pointer"
-                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Hak Akses Role
-            </label>
-            <select
-              value={formData.role}
-              disabled={isRootSuperAdmin}
-              title={isRootSuperAdmin ? 'Role akun utama Super Admin terlindungi' : undefined}
-              onChange={(e) => setFormData({ ...formData, role: e.target.value as PegawaiRole })}
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 bg-white disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
-            >
-              <option value="USER">PEGAWAI</option>
-              <option value="ADMIN">ADMIN (Administrator Unit)</option>
-              <option value="APPROVAL">APPROVAL (Pejabat Approval)</option>
-              <option value="SUPER_ADMIN">SUPER ADMIN</option>
-            </select>
-          </div>
         </div>
       </div>
 

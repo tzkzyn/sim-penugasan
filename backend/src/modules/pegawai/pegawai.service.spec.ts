@@ -12,26 +12,30 @@ const samplePegawai: PegawaiEntity = {
   nip: '197805122002121003',
   unitKerja: 'RBI',
   jabatan: 'Kepala Subbagian',
-  role: 'USER',
+  role: 'PEGAWAI',
 };
 
 describe('PegawaiService', () => {
   let service: PegawaiService;
+  let findManyPegawai: jest.Mock;
   let findUniquePegawai: jest.Mock;
   let findManyTasks: jest.Mock;
+  let updatePegawai: jest.Mock;
   let deletePegawai: jest.Mock;
 
   beforeEach(() => {
+    findManyPegawai = jest.fn().mockResolvedValue([samplePegawai]);
     findUniquePegawai = jest.fn().mockResolvedValue(samplePegawai);
     findManyTasks = jest.fn().mockResolvedValue([]);
+    updatePegawai = jest.fn().mockResolvedValue(samplePegawai);
     deletePegawai = jest.fn().mockResolvedValue(samplePegawai);
 
     const prismaMock = {
       pegawai: {
-        findMany: jest.fn(),
+        findMany: findManyPegawai,
         findUnique: findUniquePegawai,
         create: jest.fn(),
-        update: jest.fn(),
+        update: updatePegawai,
         delete: deletePegawai,
       },
       suratTugas: {
@@ -42,11 +46,33 @@ describe('PegawaiService', () => {
     service = new PegawaiService(prismaMock);
   });
 
-  it('menolak penghapusan akun root admin peg-01 dan pegawai tidak ditemukan', async () => {
+  it('menjaga minimal 1 Super Admin aktif saat ubah role atau hapus, namun mengizinkan jika ada >= 2 Super Admin', async () => {
+    const superAdmin1: PegawaiEntity = {
+      ...samplePegawai,
+      id: 'peg-01',
+      role: 'SUPER_ADMIN',
+    };
+    const superAdmin2: PegawaiEntity = {
+      ...samplePegawai,
+      id: 'peg-02',
+      role: 'SUPER_ADMIN',
+    };
+
+    findUniquePegawai.mockResolvedValueOnce(superAdmin1);
+    findManyPegawai.mockResolvedValueOnce([superAdmin1]);
     await expect(service.delete('peg-01')).rejects.toThrow(BadRequestException);
-    await expect(service.update('peg-01', { role: 'USER' })).rejects.toThrow(
+
+    findUniquePegawai.mockResolvedValueOnce(superAdmin1);
+    findManyPegawai.mockResolvedValueOnce([superAdmin1]);
+    await expect(service.update('peg-01', { role: 'ADMIN' })).rejects.toThrow(
       BadRequestException,
     );
+
+    findUniquePegawai.mockResolvedValueOnce(superAdmin1);
+    findManyPegawai.mockResolvedValueOnce([superAdmin1, superAdmin2]);
+    await expect(
+      service.update('peg-01', { role: 'ADMIN' }),
+    ).resolves.toBeDefined();
 
     findUniquePegawai.mockResolvedValueOnce(null);
     await expect(service.delete('peg-missing')).rejects.toThrow(

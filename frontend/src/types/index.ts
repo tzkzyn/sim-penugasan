@@ -13,7 +13,7 @@ export interface Pegawai {
   email?: string;
   username?: string;
   password?: string;
-  role?: 'SUPER_ADMIN' | 'ADMIN' | 'PEGAWAI' | 'APPROVAL' | 'USER';
+  role?: 'SUPER_ADMIN' | 'ADMIN' | 'PEGAWAI';
 }
 
 // History / Workflow Timeline item untuk Surat Tugas

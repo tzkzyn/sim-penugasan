@@ -3,14 +3,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { getRoleBasePath } from '@/utils/formatter';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { AdminLayout } from '@/layouts/AdminLayout';
-import { UserLayout } from '@/layouts/UserLayout';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { SuperAdminRoutes } from '@/routes/SuperAdminRoutes';
 import { AdminRoutes } from '@/routes/AdminRoutes';
-import { ApprovalRoutes } from '@/routes/ApprovalRoutes';
-import { UserRoutes } from '@/routes/UserRoutes';
 
 const HomeRedirect = () => {
   const { user } = useAuth();
@@ -54,28 +51,6 @@ export const AppRoutes = () => {
             <AdminLayout>
               <AdminRoutes />
             </AdminLayout>
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/approval/*"
-        element={
-          <ProtectedRoute requiredRole="approval">
-            <AdminLayout>
-              <ApprovalRoutes />
-            </AdminLayout>
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/user/*"
-        element={
-          <ProtectedRoute requiredRole="user">
-            <UserLayout>
-              <UserRoutes />
-            </UserLayout>
           </ProtectedRoute>
         }
       />

@@ -39,13 +39,20 @@ export const UploadSuratPage = () => {
     setIsUploading(true);
     try {
       const dataUrl = await readFileAsDataUrl(file);
+      const note = catatan.trim();
+      const selectedTaskData = tasks.find((t) => t.id === selectedTask);
+      const baseDeskripsi = selectedTaskData?.deskripsi?.trim() || '';
+      const nextDeskripsi = note
+        ? baseDeskripsi.includes(note)
+          ? baseDeskripsi
+          : `${baseDeskripsi ? `${baseDeskripsi}\n\n` : ''}Catatan unggah: ${note}`
+        : '';
       await updateTask(selectedTask, {
         filePerbaikanUrl: dataUrl,
         filePerbaikanNama: file.name,
-        deskripsi: catatan.trim() || undefined,
-        status: 'SURAT_TERBIT',
+        ...(nextDeskripsi ? { deskripsi: nextDeskripsi } : {}),
       });
-      alert(`Dokumen "${file.name}" berhasil disimpan dan diunggah ke sistem! Status tugas diperbarui menjadi "Surat Terbit".`);
+      alert(`Dokumen "${file.name}" berhasil disimpan dan diunggah ke sistem!`);
       navigate(`${getAdminBasePath(user?.role)}/tugas`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Gagal membaca dokumen.');
