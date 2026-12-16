@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres123
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi via env (jangan hardcode)}
       POSTGRES_DB: sim_penugasan
     ports:
       - "127.0.0.1:5432:5432"
