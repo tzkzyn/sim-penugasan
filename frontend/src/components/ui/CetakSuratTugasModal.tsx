@@ -131,7 +131,7 @@ const CetakSuratTugasModalContent: React.FC<CetakSuratTugasModalContentProps> = 
     e.target.value = '';
     if (!selectedFile || isSubmitting) return;
 
-    const validationError = validateDocumentFile(selectedFile);
+    const validationError = await validateDocumentFile(selectedFile);
     if (validationError) {
       setFeedback({ type: 'warning', text: validationError });
       return;

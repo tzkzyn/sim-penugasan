@@ -1,15 +1,30 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { resolveTrustProxySetting } from './common/proxy-config.util';
+import { PrismaService } from './prisma.service';
 
 describe('AppController', () => {
   let appController: AppController;
+  let recordAudit: jest.Mock;
 
   beforeEach(async () => {
+    recordAudit = jest.fn().mockResolvedValue(undefined);
     const app: TestingModule = await Test.createTestingModule({
       controllers: [AppController],
-      providers: [AppService],
+      providers: [
+        AppService,
+        {
+          provide: PrismaService,
+          useValue: {
+            auditLog: {
+              findMany: jest.fn().mockResolvedValue([]),
+              record: recordAudit,
+            },
+          },
+        },
+      ],
     }).compile();
 
     appController = app.get<AppController>(AppController);
@@ -19,6 +34,44 @@ describe('AppController', () => {
     it('should return "Hello World!"', () => {
       expect(appController.getHello()).toBe('Hello World!');
     });
+  });
+
+  it('mencatat event audit ekspor dengan aktor dari token', async () => {
+    await expect(
+      appController.recordAuditEvent(
+        { action: 'EXPORT_DATA', detail: 'Rekap penugasan' },
+        {
+          user: {
+            sub: 'peg-01',
+            nama: 'Taryadi',
+            role: 'SUPER_ADMIN',
+            iat: 0,
+            exp: 9999999999,
+          },
+          ip: '127.0.0.1',
+        } as never,
+      ),
+    ).resolves.toEqual({ success: true });
+
+    expect(recordAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: 'peg-01',
+        actorNama: 'Taryadi',
+        actorRole: 'SUPER_ADMIN',
+        action: 'EXPORT_DATA',
+        targetType: 'EXPORT',
+      }),
+    );
+  });
+
+  it('menolak aksi audit yang tidak dikenal', async () => {
+    await expect(
+      appController.recordAuditEvent(
+        { action: 'DELETE_EVERYTHING' },
+        { user: { sub: 'peg-01', role: 'SUPER_ADMIN' }, ip: '127.0.0.1' } as never,
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(recordAudit).not.toHaveBeenCalled();
   });
 });
 

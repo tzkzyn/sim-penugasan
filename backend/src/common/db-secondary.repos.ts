@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import postgres from 'postgres';
 import {
-  DEFAULT_POKJA_SEED,
+  AuditLogEntity,
   NotifikasiEntity,
   PokjaEntity,
   asText,
@@ -19,14 +19,14 @@ export function buildPokjaRepository(ctx: DbContextAccessor) {
   let cache = readJsonArrayFile<PokjaEntity>(
     ctx.backendRoot,
     'pokja_storage.json',
-    DEFAULT_POKJA_SEED,
+    [],
     true,
   );
   const reload = () => {
     cache = readJsonArrayFile<PokjaEntity>(
       ctx.backendRoot,
       'pokja_storage.json',
-      DEFAULT_POKJA_SEED,
+      [],
       true,
     );
   };
@@ -530,6 +530,141 @@ export function buildNotifikasiRepository(ctx: DbContextAccessor) {
           : [];
       }
       save();
+    },
+  };
+}
+
+export function buildAuditLogRepository(ctx: DbContextAccessor) {
+  let cache: AuditLogEntity[] = [];
+  let writesSincePrune = 0;
+  const AUDIT_RETENTION_DAYS = 90;
+  const reload = () => {
+    cache = readJsonArrayFile<AuditLogEntity>(
+      ctx.backendRoot,
+      'audit_log_storage.json',
+    );
+  };
+  const save = () => {
+    writeJsonArrayFile(
+      ctx.backendRoot,
+      'audit_log_storage.json',
+      cache.slice(0, 500),
+    );
+  };
+  const pruneOldEntries = async () => {
+    const cutoff = Date.now() - AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+    const sql = ctx.getSql();
+    if (sql) {
+      await sql`
+        DELETE FROM audit_log
+        WHERE created_at < NOW() - INTERVAL '90 days'
+      `;
+      return;
+    }
+    reload();
+    cache = cache.filter((entry) => {
+      const createdAt = entry.createdAt ? Date.parse(entry.createdAt) : NaN;
+      return !Number.isFinite(createdAt) || createdAt >= cutoff;
+    });
+    save();
+  };
+
+  return {
+    record: async (entry: Omit<AuditLogEntity, 'id' | 'createdAt'>): Promise<void> => {
+      try {
+        await ctx.ensureInitialized();
+        const item: AuditLogEntity = {
+          id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          actorId: entry.actorId?.slice(0, 40),
+          actorNama: entry.actorNama?.slice(0, 120),
+          actorRole: entry.actorRole?.slice(0, 20),
+          action: capSqlText(entry.action, 50, 'UNKNOWN'),
+          targetType: entry.targetType?.slice(0, 40),
+          targetId: entry.targetId?.slice(0, 60),
+          detail:
+            typeof entry.detail === 'string'
+              ? entry.detail.slice(0, 1000)
+              : undefined,
+          ipAddress: entry.ipAddress?.slice(0, 80),
+          createdAt: new Date().toISOString(),
+        };
+
+        const sql = ctx.getSql();
+        if (sql) {
+          await sql`
+            INSERT INTO audit_log (
+              id, actor_id, actor_nama, actor_role, action,
+              target_type, target_id, detail, ip_address
+            ) VALUES (
+              ${item.id},
+              ${item.actorId ?? null},
+              ${item.actorNama ?? null},
+              ${item.actorRole ?? null},
+              ${item.action},
+              ${item.targetType ?? null},
+              ${item.targetId ?? null},
+              ${item.detail ?? null},
+              ${item.ipAddress ?? null}
+            )
+          `;
+          writesSincePrune += 1;
+          if (writesSincePrune >= 100) {
+            writesSincePrune = 0;
+            await pruneOldEntries();
+          }
+          return;
+        }
+        reload();
+        cache.unshift(item);
+        save();
+        writesSincePrune += 1;
+        if (writesSincePrune >= 100) {
+          writesSincePrune = 0;
+          await pruneOldEntries();
+        }
+      } catch {
+        // Non-blocking audit logging
+      }
+    },
+
+    findMany: async (limit = 100): Promise<AuditLogEntity[]> => {
+      await ctx.ensureInitialized();
+      const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
+      const sql = ctx.getSql();
+      if (sql) {
+        const rows = await sql<{
+          id: string;
+          actor_id: string | null;
+          actor_nama: string | null;
+          actor_role: string | null;
+          action: string;
+          target_type: string | null;
+          target_id: string | null;
+          detail: string | null;
+          ip_address: string | null;
+          created_at: Date;
+        }[]>`
+          SELECT id, actor_id, actor_nama, actor_role, action,
+                 target_type, target_id, detail, ip_address, created_at
+          FROM audit_log
+          ORDER BY created_at DESC
+          LIMIT ${safeLimit}
+        `;
+        return rows.map((r) => ({
+          id: r.id,
+          actorId: r.actor_id ?? undefined,
+          actorNama: r.actor_nama ?? undefined,
+          actorRole: r.actor_role ?? undefined,
+          action: r.action,
+          targetType: r.target_type ?? undefined,
+          targetId: r.target_id ?? undefined,
+          detail: r.detail ?? undefined,
+          ipAddress: r.ip_address ?? undefined,
+          createdAt: r.created_at?.toISOString?.() || undefined,
+        }));
+      }
+      reload();
+      return cache.slice(0, safeLimit);
     },
   };
 }

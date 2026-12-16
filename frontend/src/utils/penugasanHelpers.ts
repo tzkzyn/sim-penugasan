@@ -1,3 +1,4 @@
+import { apiService } from '@/api/apiService';
 import type { AjuanSuratTugas, KategoriTemplateSurat, Pegawai } from '@/types';
 import {
   formatDate,
@@ -9,8 +10,17 @@ import {
 
 export const DEFAULT_JAM_MULAI = '08:00';
 export const DEFAULT_JAM_SELESAI = '17:00';
-export const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
-const ALLOWED_DOC_EXTENSIONS = ['.pdf', '.doc', '.docx'];
+export const MAX_UPLOAD_FILE_BYTES = 3 * 1024 * 1024; // 3 MB
+const ALLOWED_DOC_EXTENSIONS = ['.pdf', '.doc', '.docx'] as const;
+const ALLOWED_DOC_MIME_TYPES: Record<(typeof ALLOWED_DOC_EXTENSIONS)[number], string[]> = {
+  '.pdf': ['application/pdf'],
+  '.doc': ['application/msword'],
+  '.docx': [
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/zip',
+  ],
+};
+const GENERIC_DOC_MIME_TYPES = new Set(['', 'application/octet-stream']);
 
 export interface ScheduleConflict {
   pegawai: Pegawai;
@@ -225,15 +235,64 @@ export const getPegawaiDinasStats = (
   return { totalDinas, dinasMingguIni, dinasBulanIni };
 };
 
-export const validateDocumentFile = (file: File): string | null => {
+const readFileHeader = (file: File, length = 8): Promise<Uint8Array> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) {
+        resolve(new Uint8Array(reader.result));
+      } else {
+        reject(new Error('Gagal membaca header berkas.'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca header berkas.'));
+    reader.readAsArrayBuffer(file.slice(0, length));
+  });
+
+const startsWithBytes = (header: Uint8Array, signature: number[]): boolean =>
+  signature.every((byte, index) => header[index] === byte);
+
+const hasMatchingDocumentSignature = (
+  extension: (typeof ALLOWED_DOC_EXTENSIONS)[number],
+  header: Uint8Array,
+): boolean => {
+  if (extension === '.pdf') {
+    return startsWithBytes(header, [0x25, 0x50, 0x44, 0x46, 0x2d]); // %PDF-
+  }
+  if (extension === '.doc') {
+    return startsWithBytes(header, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]); // OLE2
+  }
+  return startsWithBytes(header, [0x50, 0x4b, 0x03, 0x04]); // ZIP/DOCX
+};
+
+export const validateDocumentFile = async (file: File): Promise<string | null> => {
   const lowerName = file.name.toLowerCase();
-  const hasAllowedExt = ALLOWED_DOC_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
-  if (!hasAllowedExt) {
+  const extension = ALLOWED_DOC_EXTENSIONS.find((ext) => lowerName.endsWith(ext));
+  if (!extension) {
     return 'Format berkas tidak didukung. Gunakan PDF, DOC, atau DOCX.';
   }
   if (file.size > MAX_UPLOAD_FILE_BYTES) {
-    return 'Ukuran berkas melebihi batas maksimal 10 MB.';
+    return 'Ukuran berkas melebihi batas maksimal 3 MB.';
   }
+
+  const normalizedMime = file.type.trim().toLowerCase();
+  if (
+    normalizedMime &&
+    !GENERIC_DOC_MIME_TYPES.has(normalizedMime) &&
+    !ALLOWED_DOC_MIME_TYPES[extension].includes(normalizedMime)
+  ) {
+    return 'Tipe MIME berkas tidak sesuai dengan ekstensinya.';
+  }
+
+  try {
+    const header = await readFileHeader(file);
+    if (!hasMatchingDocumentSignature(extension, header)) {
+      return 'Isi berkas tidak valid atau tidak sesuai dengan format PDF, DOC, atau DOCX.';
+    }
+  } catch {
+    return 'Berkas tidak dapat dibaca untuk validasi keamanan. Silakan pilih berkas lain.';
+  }
+
   return null;
 };
 
@@ -275,6 +334,7 @@ export const downloadFileUrl = (fileUrl?: string, fallbackName = 'dokumen.pdf'):
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  void apiService.logAuditEvent('DOWNLOAD_FILE', fallbackName);
   return true;
 };
 
@@ -443,13 +503,6 @@ export const matchesJenisPenugasanFilter = (
   return filter === 'BERKELOMPOK' ? berkelompok : !berkelompok;
 };
 
-export const DEFAULT_POKJA_ITEMS: Array<{ id: string; kode: string; nama: string }> = [
-  { id: 'pokja-01', kode: 'RBI', nama: 'Reformasi Birokrasi' },
-  { id: 'pokja-02', kode: 'Fastingkom', nama: 'Fasilitas & Mutu' },
-  { id: 'pokja-03', kode: 'Kepeg', nama: 'Kepegawaian' },
-  { id: 'pokja-04', kode: 'PM', nama: 'Penjaminan Mutu' },
-];
-
 export interface UnitKerjaOption {
   kode: string;
   nama: string;
@@ -460,7 +513,7 @@ export const buildUnitKerjaOptions = (
   pokjas: Array<{ kode: string; nama?: string }>,
   extraUnits: Array<string | undefined | null> = [],
 ): UnitKerjaOption[] => {
-  const source = pokjas.length > 0 ? pokjas : DEFAULT_POKJA_ITEMS;
+  const source = pokjas;
   const seen = new Set<string>();
   const options: UnitKerjaOption[] = [];
 

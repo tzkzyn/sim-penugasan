@@ -6,6 +6,7 @@ import {
   Check,
   ChevronRight,
   Clock,
+  FileText,
   MapPin,
   MoreHorizontal,
   Search,
@@ -26,7 +27,7 @@ import {
   UserTaskCurveChart,
   UserWeeklyCalendarStrip,
 } from '@/components/ui/DashboardWidgets';
-import { UNIT_COLORS } from '@/data/dummyData';
+import { UNIT_COLORS } from '@/utils/unitColors';
 import type { AjuanSuratTugas } from '@/types';
 import {
   formatDate,
@@ -231,12 +232,18 @@ export const DashboardPage = () => {
 
             <div className="rounded-3xl bg-white p-5 shadow-[0_6px_24px_-8px_rgba(90,129,250,0.08)] flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800">Ringkasan Tugas</span>
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#5A81FA]/10 text-[#5A81FA]">
+                    <FileText className="w-4 h-4" />
+                  </span>
+                  <span className="text-xs font-bold text-slate-700">Ringkasan Tugas</span>
+                </div>
                 <Link
                   to={`${basePrefix}/rekap-penugasan`}
-                  className="text-[11px] font-semibold text-[#5A81FA] hover:underline"
+                  className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#5A81FA] hover:underline"
                 >
-                  Rekap
+                  <span>Rekap</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
 

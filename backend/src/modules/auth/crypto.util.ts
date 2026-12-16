@@ -1,4 +1,5 @@
 import {
+  createHash,
   createHmac,
   randomBytes,
   scryptSync,
@@ -7,11 +8,22 @@ import {
 
 const HASH_PREFIX = 'scrypt';
 const DEFAULT_TOKEN_TTL_SECONDS = 8 * 60 * 60; // 8 jam
+const MIN_JWT_SECRET_LENGTH = 32;
 const DEV_FALLBACK_SECRET = 'sim-penugasan-dev-secret-key';
 
 const getJwtSecret = (): string => {
   const configured = process.env.JWT_SECRET?.trim();
-  if (configured) return configured;
+  if (configured) {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      configured.length < MIN_JWT_SECRET_LENGTH
+    ) {
+      throw new Error(
+        `JWT_SECRET minimal ${MIN_JWT_SECRET_LENGTH} karakter saat NODE_ENV=production. Buat dengan: openssl rand -hex 32.`,
+      );
+    }
+    return configured;
+  }
   if (process.env.NODE_ENV === 'production') {
     throw new Error(
       'JWT_SECRET wajib diisi saat NODE_ENV=production. Isi pada backend/.env (contoh: openssl rand -hex 32).',
@@ -24,11 +36,34 @@ export const assertJwtSecretConfigured = (): void => {
   getJwtSecret();
 };
 
+export const getPasswordPolicyError = (password: string): string | null => {
+  if (password.length < 8) {
+    return 'Password minimal 8 karakter.';
+  }
+  if (password.length > 128) {
+    return 'Password maksimal 128 karakter.';
+  }
+  if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+    return 'Password harus mengandung kombinasi huruf dan angka.';
+  }
+  if (password.startsWith(`${HASH_PREFIX}:`)) {
+    return 'Password tidak valid.';
+  }
+  return null;
+};
+
+export const redactAuditIdentifier = (value: string): string => {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized) return 'unknown';
+  return createHash('sha256').update(normalized).digest('hex').slice(0, 16);
+};
+
 export interface AuthTokenPayload {
   sub: string;
   role: string;
-  unitKerja: string;
+  unitKerja?: string;
   nama: string;
+  tokenVersion?: number;
   iat: number;
   exp: number;
 }

@@ -163,6 +163,66 @@ export const UserMultiRingProgress = ({
   const safeTotal = Math.max(total, 1);
   const radii = [36, 28, 20, 12];
 
+  if (items.length === 1) {
+    const item = items[0];
+    const r = 34;
+    const circumference = 2 * Math.PI * r;
+    const pct = item.count === 0 ? 0 : Math.min(Math.max(item.count / safeTotal, 0.12), 1);
+    const dash = item.count === 0 ? 0 : circumference * pct * 0.88;
+
+    return (
+      <div className="flex items-center gap-4 pt-1">
+        <div className="relative w-[76px] h-[76px] shrink-0">
+          <svg viewBox="0 0 92 92" className="w-full h-full -rotate-90">
+            <circle
+              cx="46"
+              cy="46"
+              r={r}
+              fill="none"
+              stroke="#F1F5F9"
+              strokeWidth="7"
+            />
+            {item.count > 0 && (
+              <circle
+                cx="46"
+                cy="46"
+                r={r}
+                fill="none"
+                stroke={item.color}
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={`${dash} ${circumference}`}
+              />
+            )}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-lg font-extrabold text-slate-900 leading-none">
+              {item.count}
+            </span>
+            <span className="text-[9px] font-semibold text-slate-400 mt-0.5">
+              Surat
+            </span>
+          </div>
+        </div>
+
+        <div className="min-w-0 flex-1 flex flex-col justify-center gap-0.5">
+          <div className="flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: item.color }}
+            />
+            <span className="text-xs font-bold text-slate-700 truncate">
+              {item.label}
+            </span>
+          </div>
+          <span className="text-[11px] font-medium text-slate-400 pl-[18px] truncate">
+            Penugasan tercatat
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center justify-between gap-3">
       <svg viewBox="0 0 92 92" className="w-24 h-24 shrink-0 -rotate-90">

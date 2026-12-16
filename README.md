@@ -7,25 +7,24 @@
 [![TailwindCSS](https://img.shields.io/badge/TailwindCSS-v4-38bdf8.svg?logo=tailwindcss)](https://tailwindcss.com/)
 [![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748.svg?logo=prisma)](https://www.prisma.io/)
 
-Sistem Informasi Manajemen Penugasan Pegawai (**SIM-Penugasan**) dan Presensi Kehadiran instansi pemerintah daerah. Sistem ini memfasilitasi pengajuan surat tugas lapangan, pemantauan progres penugasan, peta sebaran penugasan berbasis GIS (Leaflet), alur persetujuan bertingkat (*multi-role approval workflow*), hingga pembuatan dan pencetakan naskah dinas Surat Perintah Tugas (SPT) resmi standar instansi pemerintah.
+Sistem Informasi Manajemen Penugasan Pegawai (**SIM-Penugasan**) adalah aplikasi web untuk monitoring beban tugas, deteksi bentrokan jadwal, pencatatan penugasan manual (termasuk surat eksternal dari SINDE), arsip tugas per pegawai, serta pemetaan lokasi penugasan berbasis GIS (Leaflet).
 
 ---
 
 ## 📌 Fitur Utama Sistem
 
-### 1. Multi-Role Access Control (RBAC)
-Sistem memiliki 4 portal hak akses terpisah dengan otorisasi ketat:
-* **Super Admin (`/super-admin/*`)**: Pengelolaan penuh data pegawai, struktur unit kerja (RBI, Fastingkom, Kepeg, PM), manajemen akun pengguna & role, peta sebaran penugasan, dan rekapitulasi presensi.
-* **Admin (`/admin/*`)**: Pembuatan tugas dinas baru, input penugasan lapangan, upload laporan pelaksanaan tugas, serta monitoring status tugas.
-* **Approval (Pimpinan / Pejabat Penyetuju) (`/approval/*`)**: Verifikasi telaah tugas, pengambilan keputusan (*Setujui* atau *Tolak* dengan catatan), log riwayat keputusan, dan penandatanganan digital.
-* **User / Pegawai (`/user/*`)**: Pemantauan progres tugas lapangan, presensi kehadiran harian, pengajuan izin & cuti, serta tracking status approval.
+### 1. Access Control (RBAC — 2 Role Login)
+Sistem memiliki 2 portal hak akses terpisah dengan autentikasi JWT:
+* **Super Admin (`/super-admin/*`)**: Monitoring menyeluruh (Dashboard, Rekap Penugasan, Arsip, Pemetaan), pengelolaan penuh Data Pegawai (+ Import Massal Excel `.xls`, `.xlsx`, `.csv`), Kelola Akun (`ADMIN` / `SUPER_ADMIN`), serta Data POKJA.
+* **Admin (`/admin/*`)**: Operasional monitoring harian: Dashboard, Cek Jadwal & Bentrokan Pegawai, Input Penugasan Manual (+ unggah berkas surat SINDE), Rekap Penugasan, Arsip & Rekap Tugas (+ unggah laporan), melihat Data Pegawai, dan Pemetaan.
 
-### 2. Fitur Unggulan Terbaru
-* **Pembuatan & Pencetakan SPT Resmi**: Menghasilkan naskah dinas Surat Perintah Tugas (SPT) berstandar instansi (Kop Surat Pemda DIY Diskominfo, Nomor Surat, Dasar Hukum, Tabel Pegawai, Waktu/Lokasi, TTD Pejabat & QR Code Verifikasi Digital) yang dicetak langsung via dialog browser (`window.print()` / `@media print` A4).
-* **Editor Dokumen Naskah Langsung di Web**: Form pengajuan tugas dilengkapi text editor langsung dengan template SPT dan Nota Usulan otomatis, menghilangkan ketergantungan pada aplikasi pengolah kata eksternal.
-* **Peta Interaktif Sebaran Penugasan (Leaflet GIS)**: Visualisasi geografis lokasi penugasan pegawai secara real-time dengan filter unit kerja dan status penugasan.
-* **Indikator Perhatian Khusus**: Penanda visual merah untuk status yang memerlukan konfirmasi segera (`TERLAMBAT`, `ALFA`, dan `DITOLAK`).
-* **Sinkronisasi Data Real-Time**: Terhubung langsung antara Frontend React dan Backend NestJS melalui arsitektur `PenugasanContext` terpusat (*Single Source of Truth*).
+### 2. Fitur Unggulan
+* **Cek Jadwal & Deteksi Bentrokan Otomatis**: Memeriksa riwayat tugas dan mendeteksi bentrokan tanggal/jam pegawai sebelum penugasan dicatat atau dibuat di SINDE.
+* **Input Penugasan Manual & Arsip Terpusat**: Pencatatan penugasan beserta berkas surat SINDE yang langsung masuk ke **Rekap Penugasan**, **Arsip & Rekap Tugas** (folder per pegawai), **Pemetaan**, dan **Dashboard**.
+* **Data Pegawai & Import Massal Excel**: Pengelolaan data kepegawaian ringkas (**Nama**, **NIP**, **Golongan**, **Pangkat**, **Jabatan**) lengkap dengan unduh template `.xlsx` dan import `.xls`, `.xlsx`, `.csv` langsung ke database PostgreSQL.
+* **Kelola Akun Terpisah**: Memilih pegawai dari Data Pegawai untuk diberikan akses akun login `ADMIN` atau `SUPER_ADMIN`, reset password, ubah role (mendukung pergantian Super Admin selama minimal 1 Super Admin aktif), serta cabut akses login tanpa menghapus data pegawai.
+* **Peta Interaktif Sebaran Penugasan (Leaflet GIS)**: Visualisasi geografis lokasi penugasan pegawai secara *real-time* dengan filter semua data, per unit kerja, maupun per individu.
+* **Sinkronisasi Database PostgreSQL**: Terhubung langsung antara Frontend React dan Backend NestJS melalui arsitektur `PenugasanContext` terpusat.
 
 ---
 
@@ -72,16 +71,11 @@ Frontend berjalan di: `http://localhost:5173/kp-26-sim-penugasan/`
 
 ---
 
-## 👥 Akun Demo untuk Pengujian (Seed Development)
+## 👥 Autentikasi & Sumber Data Akun
 
-| Peran (Role) | Username / NIP | Password Bawaan | Deskripsi |
-| :--- | :--- | :--- | :--- |
-| **Super Admin** | `taryadi` / `2350081041` | `password123` | Akses penuh master pegawai, POKJA, akun & rekap |
-| **Admin** | `admin` / `198503122010011002` | `password123` | Pengelolaan draf/tugas dinas, unggah & monitoring |
-| **Approval** | `anita.purnamasari` / `198106142006042011` | `password123` | Pejabat penelaah, pemberi ACC/Tolak & penandatangan |
-| **User (Pegawai)** | `mulyadi` / `siti.nurhaliza` / `rahmat.hidayat` | `password123` | Pengajuan tugas mandiri, absensi, cuti & laporan |
+Seluruh data pegawai dan akun login (`ADMIN` & `SUPER_ADMIN`) sepenuhnya diambil dari tabel `pegawai` pada database PostgreSQL (tidak ada akun *hardcoded* di kode backend). Akun login dikelola melalui menu **Kelola Akun** pada portal Super Admin. Kredensial demo tidak lagi ditampilkan atau diisikan otomatis pada halaman login.
 
-> **Catatan Keamanan:** Password bawaan hanya dipakai saat seeding environment development dan otomatis ditingkatkan ke hash `scrypt` ketika login berhasil. Untuk deployment `NODE_ENV=production`, `JWT_SECRET` wajib dikonfigurasi pada `.env` dan password pegawai baru wajib diisi eksplisit (minimal 6 karakter).
+> **Catatan Keamanan:** Saat `NODE_ENV=production`, backend menolak startup jika `JWT_SECRET` belum diisi, database PostgreSQL tidak dapat dihubungi, atau masih ada akun demo dengan password default. Password baru minimal 8 karakter dan wajib mengandung huruf serta angka.
 
 ---
 

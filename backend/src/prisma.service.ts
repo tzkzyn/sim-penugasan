@@ -17,6 +17,7 @@ import {
 } from './common/db-primary.repos';
 import { ensureDatabaseSchemaAndSeed } from './common/db-schema.util';
 import {
+  buildAuditLogRepository,
   buildNotifikasiRepository,
   buildPokjaRepository,
 } from './common/db-secondary.repos';
@@ -61,6 +62,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   readonly suratTugas: ReturnType<typeof buildSuratTugasRepository>;
   readonly pokja: ReturnType<typeof buildPokjaRepository>;
   readonly notifikasi: ReturnType<typeof buildNotifikasiRepository>;
+  readonly auditLog: ReturnType<typeof buildAuditLogRepository>;
 
   constructor() {
     this.backendRoot = resolveBackendRoot();
@@ -88,6 +90,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
     );
     this.pokja = buildPokjaRepository(ctx);
     this.notifikasi = buildNotifikasiRepository(ctx);
+    this.auditLog = buildAuditLogRepository(ctx);
   }
 
   private loadTaskStorage() {
@@ -142,8 +145,14 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async initPostgreSQL(): Promise<void> {
+    const isProduction = process.env.NODE_ENV === 'production';
     const databaseUrl = process.env.DATABASE_URL?.trim();
     if (!databaseUrl || !/^postgres(ql)?:\/\//i.test(databaseUrl)) {
+      if (isProduction) {
+        throw new Error(
+          'DATABASE_URL PostgreSQL wajib dikonfigurasi saat NODE_ENV=production. Fallback JSON storage lokal dinonaktifkan di production.',
+        );
+      }
       console.warn(
         '[PostgreSQL] DATABASE_URL PostgreSQL tidak dikonfigurasi. Menggunakan fallback JSON storage lokal.',
       );
@@ -152,6 +161,19 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
     try {
       const parsedUrl = new URL(databaseUrl);
+      if (isProduction) {
+        const databasePassword = decodeURIComponent(parsedUrl.password).trim();
+        if (
+          !databasePassword ||
+          ['postgres', 'postgres123', 'password', 'admin'].includes(
+            databasePassword.toLowerCase(),
+          )
+        ) {
+          throw new Error(
+            'Password database production masih kosong atau memakai nilai default. Gunakan password acak yang kuat.',
+          );
+        }
+      }
       parsedUrl.searchParams.delete('schema');
       const sql = postgres(parsedUrl.toString(), {
         max: 10,
@@ -168,6 +190,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
       this.pgSql = sql;
       this.pgReady = true;
+
       console.log(
         '[PostgreSQL] Terkoneksi dan seluruh tabel database siap digunakan.',
       );
@@ -182,6 +205,11 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
         this.pgSql = null;
       }
       const message = error instanceof Error ? error.message : String(error);
+      if (isProduction) {
+        throw new Error(
+          `[PostgreSQL] Startup production dibatalkan: ${message}`,
+        );
+      }
       console.warn(
         `[PostgreSQL] Tidak dapat terhubung (${message}). Menggunakan fallback JSON storage lokal.`,
       );

@@ -11,6 +11,7 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import { toAuditActor } from '../../common/db-entities';
 import { type AuthenticatedRequest, Roles } from '../auth/auth.guard';
 import { TugasService } from './tugas.service';
 
@@ -68,10 +69,14 @@ export class TugasController {
     @Body() body: Record<string, unknown>,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.tugasService.create(body, req.user?.role);
+    return this.tugasService.create(
+      body,
+      req.user?.role,
+      toAuditActor(req.user),
+    );
   }
 
-  @Roles('SUPER_ADMIN', 'ADMIN', 'APPROVAL')
+  @Roles('SUPER_ADMIN', 'ADMIN')
   @Patch(':id/status')
   updateStatus(
     @Param('id') id: string,
@@ -86,6 +91,7 @@ export class TugasController {
       { status: status.trim() },
       req.user?.role,
       req.user?.sub,
+      toAuditActor(req.user),
     );
   }
 
@@ -95,11 +101,9 @@ export class TugasController {
     @Body() body: Record<string, unknown>,
     @Req() req: AuthenticatedRequest,
   ) {
-    const userRole = (req.user?.role || 'USER').toUpperCase();
+    const userRole = (req.user?.role || '').toUpperCase();
     const isPrivileged =
-      userRole === 'SUPER_ADMIN' ||
-      userRole === 'ADMIN' ||
-      userRole === 'APPROVAL';
+      userRole === 'SUPER_ADMIN' || userRole === 'ADMIN';
 
     if (!isPrivileged) {
       const existing = await this.tugasService.findOne(id);
@@ -136,15 +140,31 @@ export class TugasController {
           'Pegawai hanya dapat memperbarui berkas laporan pelaksanaan tugas.',
         );
       }
-      return this.tugasService.update(id, safeBody, userRole, req.user?.sub);
+      return this.tugasService.update(
+        id,
+        safeBody,
+        userRole,
+        req.user?.sub,
+        toAuditActor(req.user),
+      );
     }
 
-    return this.tugasService.update(id, body, userRole, req.user?.sub);
+    return this.tugasService.update(
+      id,
+      body,
+      userRole,
+      req.user?.sub,
+      toAuditActor(req.user),
+    );
   }
 
   @Roles('SUPER_ADMIN', 'ADMIN')
   @Delete(':id')
   deleteTugas(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
-    return this.tugasService.delete(id, req.user?.role);
+    return this.tugasService.delete(
+      id,
+      req.user?.role,
+      toAuditActor(req.user),
+    );
   }
 }

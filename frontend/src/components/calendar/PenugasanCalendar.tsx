@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { UNIT_COLORS } from '@/data/dummyData';
+import { UNIT_COLORS } from '@/utils/unitColors';
 import type { LokasiPenugasanPegawai } from '@/types';
 import { getJenisDinas } from '@/utils/penugasanHelpers';
 import { parseLocalDate } from '@/utils/formatter';

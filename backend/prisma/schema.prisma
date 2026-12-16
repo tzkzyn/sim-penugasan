@@ -7,20 +7,18 @@ datasource db {
 }
 
 model Pegawai {
-  id              String   @id @db.VarChar(40)
-  nama            String   @db.VarChar(120)
-  nip             String   @unique @db.VarChar(25)
-  unitKerja       String   @map("unit_kerja") @db.VarChar(20)
-  jabatan         String   @db.VarChar(120)
-  pangkatGolongan String?  @map("pangkat_golongan") @db.VarChar(50)
-  telepon         String?  @db.VarChar(20)
-  email           String?  @db.VarChar(100)
-  fotoAvatar      String?  @map("foto_avatar") @db.Text
-  username        String?  @db.VarChar(50)
-  password        String   @default("password123") @db.VarChar(180)
-  role            String   @default("ADMIN") @db.VarChar(20)
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id        String   @id @db.VarChar(40)
+  nama      String   @db.VarChar(120)
+  nip       String   @unique @db.VarChar(25)
+  pangkat   String?  @db.VarChar(60)
+  golongan  String?  @db.VarChar(30)
+  jabatan   String   @db.VarChar(120)
+  username     String?  @unique @db.VarChar(50)
+  password     String   @default("") @db.VarChar(180)
+  role         String   @default("PEGAWAI") @db.VarChar(20)
+  tokenVersion Int      @default(1) @map("token_version")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   @@map("pegawai")
 }
@@ -52,9 +50,11 @@ model Pokja {
 }
 
 model Notifikasi {
-  id          String   @id @db.VarChar(40)
-  targetRole  String   @map("target_role") @db.VarChar(20)
-  title       String   @db.VarChar(150)
+  id           String   @id @db.VarChar(40)
+  targetRole   String   @map("target_role") @db.VarChar(20)
+  targetUserId String?  @map("target_user_id") @db.VarChar(80)
+  targetNip    String?  @map("target_nip") @db.VarChar(40)
+  title        String   @db.VarChar(150)
   description String   @db.Text
   timeLabel   String   @map("time_label") @db.VarChar(40)
   unread      Boolean  @default(true)
@@ -63,4 +63,19 @@ model Notifikasi {
   updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   @@map("notifikasi")
+}
+
+model AuditLog {
+  id         String   @id @db.VarChar(50)
+  actorId    String?  @map("actor_id") @db.VarChar(40)
+  actorNama  String?  @map("actor_nama") @db.VarChar(120)
+  actorRole  String?  @map("actor_role") @db.VarChar(20)
+  action     String   @db.VarChar(50)
+  targetType String?  @map("target_type") @db.VarChar(40)
+  targetId   String?  @map("target_id") @db.VarChar(60)
+  detail     String?  @db.Text
+  ipAddress  String?  @map("ip_address") @db.VarChar(80)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("audit_log")
 }

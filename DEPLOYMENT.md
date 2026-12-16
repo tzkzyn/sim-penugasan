@@ -11,16 +11,19 @@ Dokumen ini merangkum konfigurasi, pengaman runtime, dan langkah deployment **SI
 
 Saat variabel `NODE_ENV=production` aktif pada backend, mekanisme berikut berlaku otomatis:
 
-1. **`JWT_SECRET` Wajib Terisi (`crypto.util.ts` & `main.ts`)**
-   - Server menolak start jika `JWT_SECRET` kosong atau hanya spasi.
+1. **`JWT_SECRET` Wajib Terisi dan Kuat (`crypto.util.ts` & `main.ts`)**
+   - Server menolak start jika `JWT_SECRET` kosong, hanya spasi, atau kurang dari 32 karakter.
 2. **Penolakan Password Non-Hash (`crypto.util.ts` & `pegawai.repo.ts`)**
    - `verifyPassword()` menolak seluruh password yang belum berformat hash `scrypt:`.
-   - Pembuatan akun baru via API mewajibkan password eksplisit minimal 6 karakter.
+   - Pembuatan akun baru via API mewajibkan password eksplisit minimal 8 karakter dengan kombinasi huruf dan angka.
 3. **Proteksi Brute-Force Login & Proxy (`auth.service.ts`, `proxy-config.util.ts`)**
    - Lockout dua tingkat aktif (per IP+akun maks `3x`, per IP maks `15x` selama `30 detik`) dan cache menjaga entri yang masih terkunci saat cache penuh (`MAX_ATTEMPT_CACHE_SIZE = 500`, `HARD_MAX_ATTEMPT_CACHE_SIZE = 2000`).
    - Jika backend berjalan di belakang Nginx/Cloudflare, `TRUST_PROXY` wajib dikonfigurasi agar `req.ip` membaca IP klien asli.
 4. **Pembatasan CORS (`main.ts`)**
    - Origin default hanya mengizinkan `localhost:5173`. Origin/domain HTTPS production wajib didaftarkan di `CORS_ORIGIN`.
+5. **Fail-Closed Database & Kredensial Default (`prisma.service.ts`, `default-credentials.util.ts`)**
+   - Backend menolak startup jika `DATABASE_URL` tidak valid, password database masih default, atau PostgreSQL tidak dapat dihubungi; fallback JSON lokal hanya untuk development.
+   - Backend juga menolak startup jika masih menemukan akun demo dengan password default.
 
 ---
 
@@ -207,6 +210,7 @@ npm run build
 - [ ] File `.env` tidak pernah dimasukkan ke Git.
 - [ ] HTTPS aktif penuh pada domain publik.
 - [ ] `VITE_API_URL` dan `base` frontend sesuai dengan URL production saat menjalankan `npm run build`.
+- [ ] Password database PostgreSQL production diganti dengan nilai acak kuat dan port database hanya di-bind ke `127.0.0.1`.
 - [ ] Seluruh password akun bawaan development sudah diganti.
 - [ ] Uji fungsi inti pasca-deploy (login per role, buat SPT, ACC pimpinan, cetak/Save as PDF, unggah laporan) serta pastikan data tersimpan ke PostgreSQL.
 - [ ] Nonaktifkan/hapus workflow GitHub Pages (`.github/workflows/deploy.yml`) bila tidak dipakai.

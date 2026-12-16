@@ -3,27 +3,19 @@ import type {
   AjuanSuratTugas,
   Pegawai,
   StatusSuratTugas,
-  TemplateSuratResmi,
   UnitKerjaType,
 } from '@/types';
 import { apiService } from '@/api/apiService';
-import { dummyAjuanSuratTugas, dummyPegawaiList, syncDummyPegawaiList } from '@/data/dummyData';
 import { useAuth } from '@/hooks/useAuth';
 import {
   deriveUsernameFromEmail,
-  formatDateTimeShort,
   formatLocalTimestamp,
   toIsoDateString,
 } from '@/utils/formatter';
-import {
-  buildUniqueNomorSurat,
-  downloadFileUrl,
-} from '@/utils/penugasanHelpers';
+import { buildUniqueNomorSurat } from '@/utils/penugasanHelpers';
 import {
   isPegawaiMatch,
   normalizeTaskList,
-  normalizeTemplateList,
-  TEMPLATE_STORAGE_KEY,
 } from '@/utils/penugasanNormalizers';
 
 interface PenugasanActionResult<T = void> {
@@ -36,7 +28,6 @@ interface PenugasanContextType {
   tasks: AjuanSuratTugas[];
   myTasks: AjuanSuratTugas[];
   pegawaiList: Pegawai[];
-  templates: TemplateSuratResmi[];
   isLoading: boolean;
   isSyncing: boolean;
   loadError: string | null;
@@ -49,98 +40,61 @@ interface PenugasanContextType {
   refreshTasks: () => Promise<void>;
   refreshAll: () => Promise<void>;
   addPegawai: (newPegawaiData: Partial<Pegawai>) => Promise<PenugasanActionResult<Pegawai>>;
+  importPegawaiBulk: (
+    items: (Partial<Pegawai> & { rowNumber?: number })[],
+  ) => Promise<
+    PenugasanActionResult<{
+      inserted: Pegawai[];
+      skipped: { row: number; nama: string; nip: string; reason: string }[];
+    }>
+  >;
   updatePegawai: (id: string, updatedData: Partial<Pegawai>) => Promise<PenugasanActionResult<Pegawai>>;
   deletePegawai: (id: string) => Promise<PenugasanActionResult>;
   refreshPegawai: () => Promise<void>;
-  saveTemplate: (
-    tpl: Omit<TemplateSuratResmi, 'id' | 'diperbaruiPada'> & { id?: string },
-  ) => Promise<{ data: TemplateSuratResmi; persistedToDb: boolean }>;
-  deleteTemplate: (id: string) => Promise<void>;
-  toggleTemplateActive: (id: string) => Promise<void>;
-  refreshTemplates: () => Promise<void>;
-  downloadTemplateDocx: (tpl: TemplateSuratResmi) => Promise<boolean>;
 }
 
 const PenugasanContext = createContext<PenugasanContextType | undefined>(undefined);
 
 export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
+  const taskCacheKey = user?.id ? `sim_penugasan_live_tasks:${user.id}` : null;
   const [tasks, setTasks] = useState<AjuanSuratTugas[]>(() => {
+    if (!taskCacheKey) return [];
     try {
-      const saved = localStorage.getItem('sim_penugasan_live_tasks');
+      const saved = localStorage.getItem(taskCacheKey);
       if (saved) {
         const parsed: unknown = JSON.parse(saved);
         if (Array.isArray(parsed)) {
           return normalizeTaskList(parsed);
         }
       }
-      return dummyAjuanSuratTugas;
+      return [];
     } catch {
-      return dummyAjuanSuratTugas;
+      return [];
     }
   });
-  const [pegawaiList, setPegawaiList] = useState<Pegawai[]>(() => [...dummyPegawaiList]);
-  const [templates, setTemplates] = useState<TemplateSuratResmi[]>(() => {
-    try {
-      const saved = localStorage.getItem(TEMPLATE_STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        return normalizeTemplateList(parsed);
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return [];
-  });
+  const [pegawaiList, setPegawaiList] = useState<Pegawai[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isUsingCache, setIsUsingCache] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
-  const syncTemplates = useCallback((nextTemplates: TemplateSuratResmi[]) => {
-    setTemplates(nextTemplates);
-    try {
-      const lightweight = nextTemplates.map((item) => {
-        const copy = {
-          ...item,
-          hasFileDocx: Boolean(item.hasFileDocx || item.fileDocxDataUrl || item.fileNamaAsli),
-        };
-        delete copy.fileDocxDataUrl;
-        return copy;
-      });
-      localStorage.setItem(TEMPLATE_STORAGE_KEY, JSON.stringify(lightweight));
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === TEMPLATE_STORAGE_KEY && e.newValue) {
-        try {
-          const parsed: unknown = JSON.parse(e.newValue);
-          setTemplates(normalizeTemplateList(parsed));
-        } catch {
-          // ignore
-        }
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
-
   const tasksRef = useRef(tasks);
   const pendingTaskMutationsRef = useRef(0);
 
-  const persistTasks = useCallback((taskList: AjuanSuratTugas[]) => {
-    tasksRef.current = taskList;
-    try {
-      localStorage.setItem('sim_penugasan_live_tasks', JSON.stringify(taskList));
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
+  const persistTasks = useCallback(
+    (taskList: AjuanSuratTugas[]) => {
+      tasksRef.current = taskList;
+      if (!taskCacheKey) return;
+      try {
+        localStorage.setItem(taskCacheKey, JSON.stringify(taskList));
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [taskCacheKey],
+  );
 
   const syncTasks = useCallback(
     (taskList: AjuanSuratTugas[]) => {
@@ -152,7 +106,6 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const syncPegawai = useCallback((nextList: Pegawai[]) => {
     setPegawaiList(nextList);
-    syncDummyPegawaiList(nextList);
   }, []);
 
   const refreshTasks = useCallback(async () => {
@@ -190,8 +143,6 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [syncPegawai]);
 
-  const refreshTemplates = useCallback(async () => {}, []);
-
   const refreshAll = useCallback(async () => {
     setIsSyncing(true);
     try {
@@ -204,9 +155,14 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const isBackgroundSyncingRef = useRef(false);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset state saat sesi berakhir
+      setTasks([]);
+      tasksRef.current = [];
+      return;
+    }
     const syncAll = async () => {
-      if (isBackgroundSyncingRef.current) return;
+      if (isBackgroundSyncingRef.current || pendingTaskMutationsRef.current > 0) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return;
       }
@@ -235,9 +191,12 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [user, refreshTasks, refreshPegawai, refreshTemplates]);
+  }, [user, refreshTasks, refreshPegawai]);
 
   const createTask = async (newTaskData: Partial<AjuanSuratTugas>): Promise<AjuanSuratTugas> => {
+    if (!newTaskData.pengaju) {
+      throw new Error('Pengaju wajib dipilih');
+    }
     setIsLoading(true);
     const nowIso = new Date().toISOString();
     const newTask: AjuanSuratTugas = {
@@ -249,7 +208,7 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           return `ST/${String(sequence).padStart(3, '0')}/${year}`;
         }),
       perihal: newTaskData.perihal || 'Penugasan Baru',
-      pengaju: (newTaskData.pengaju || dummyPegawaiList[0]) as Pegawai,
+      pengaju: newTaskData.pengaju,
       pegawaiDitugaskan: newTaskData.pegawaiDitugaskan || [],
       unitKerja: (newTaskData.unitKerja || 'RBI') as UnitKerjaType,
       kategoriTemplate: newTaskData.kategoriTemplate,
@@ -320,31 +279,32 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextTasks = [newTask, ...tasksRef.current];
     syncTasks(nextTasks);
 
-    const res = await apiService.createTugas(newTask);
-    if (res.success) {
-      if (res.data) {
-        syncTasks(normalizeTaskList([res.data, ...previousTasks]));
+    pendingTaskMutationsRef.current += 1;
+    try {
+      const res = await apiService.createTugas(newTask);
+      if (res.success) {
+        if (res.data) {
+          syncTasks(normalizeTaskList([res.data, ...previousTasks]));
+        }
+        setLoadError(null);
+        setIsUsingCache(false);
+        return res.data || newTask;
       }
-      setLoadError(null);
-      setIsUsingCache(false);
-      setIsLoading(false);
-      return res.data || newTask;
-    }
 
-    if (!res.fallback) {
-      if (tasksRef.current === nextTasks) {
+      if (!res.fallback) {
         syncTasks(previousTasks);
+        const errMsg = res.message || 'Pengajuan ditolak oleh server.';
+        setLoadError(errMsg);
+        throw new Error(errMsg);
       }
-      const errMsg = res.message || 'Pengajuan ditolak oleh server.';
-      setLoadError(errMsg);
-      setIsLoading(false);
-      throw new Error(errMsg);
-    }
 
-    setLoadError('Gagal menyinkronkan pengajuan ke server. Data tersimpan sementara di cache lokal.');
-    setIsUsingCache(true);
-    setIsLoading(false);
-    return newTask;
+      setLoadError('Gagal menyinkronkan pengajuan ke server. Data tersimpan sementara di cache lokal.');
+      setIsUsingCache(true);
+      return newTask;
+    } finally {
+      pendingTaskMutationsRef.current = Math.max(0, pendingTaskMutationsRef.current - 1);
+      setIsLoading(false);
+    }
   };
 
   const updateTaskStatus = async (id: string, status: string): Promise<void> => {
@@ -374,24 +334,27 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     syncTasks(nextTasks);
 
-    const res = await apiService.updateStatusTugas(id, status);
-    if (res.success) {
-      setLoadError(null);
-      setIsUsingCache(false);
-      return;
-    }
-
-    if (!res.fallback) {
-      if (tasksRef.current === nextTasks) {
-        syncTasks(previousTasks);
+    pendingTaskMutationsRef.current += 1;
+    try {
+      const res = await apiService.updateStatusTugas(id, status);
+      if (res.success) {
+        setLoadError(null);
+        setIsUsingCache(false);
+        return;
       }
-      const errMsg = res.message || 'Perubahan status ditolak oleh server.';
-      setLoadError(errMsg);
-      throw new Error(errMsg);
-    }
 
-    setLoadError('Gagal mengirim pembaruan status ke server. Perubahan tersimpan di cache lokal.');
-    setIsUsingCache(true);
+      if (!res.fallback) {
+        syncTasks(previousTasks);
+        const errMsg = res.message || 'Perubahan status ditolak oleh server.';
+        setLoadError(errMsg);
+        throw new Error(errMsg);
+      }
+
+      setLoadError('Gagal mengirim pembaruan status ke server. Perubahan tersimpan di cache lokal.');
+      setIsUsingCache(true);
+    } finally {
+      pendingTaskMutationsRef.current = Math.max(0, pendingTaskMutationsRef.current - 1);
+    }
   };
 
   const updateTask = async (id: string, updatedData: Partial<AjuanSuratTugas>): Promise<void> => {
@@ -413,24 +376,27 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     syncTasks(nextTasks);
 
-    const res = await apiService.updateTugas(id, updatedData);
-    if (res.success) {
-      setLoadError(null);
-      setIsUsingCache(false);
-      return;
-    }
-
-    if (!res.fallback) {
-      if (tasksRef.current === nextTasks) {
-        syncTasks(previousTasks);
+    pendingTaskMutationsRef.current += 1;
+    try {
+      const res = await apiService.updateTugas(id, updatedData);
+      if (res.success) {
+        setLoadError(null);
+        setIsUsingCache(false);
+        return;
       }
-      const errMsg = res.message || 'Pembaruan data ditolak oleh server.';
-      setLoadError(errMsg);
-      throw new Error(errMsg);
-    }
 
-    setLoadError('Gagal menyimpan perubahan ke server. Perubahan tersimpan di cache lokal.');
-    setIsUsingCache(true);
+      if (!res.fallback) {
+        syncTasks(previousTasks);
+        const errMsg = res.message || 'Pembaruan data ditolak oleh server.';
+        setLoadError(errMsg);
+        throw new Error(errMsg);
+      }
+
+      setLoadError('Gagal menyimpan perubahan ke server. Perubahan tersimpan di cache lokal.');
+      setIsUsingCache(true);
+    } finally {
+      pendingTaskMutationsRef.current = Math.max(0, pendingTaskMutationsRef.current - 1);
+    }
   };
 
   const deleteTask = async (id: string): Promise<void> => {
@@ -438,24 +404,27 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const nextTasks = tasksRef.current.filter((t) => t.id !== id);
     syncTasks(nextTasks);
 
-    const res = await apiService.deleteTugas(id);
-    if (res.success) {
-      setLoadError(null);
-      setIsUsingCache(false);
-      return;
-    }
-
-    if (!res.fallback) {
-      if (tasksRef.current === nextTasks) {
-        syncTasks(previousTasks);
+    pendingTaskMutationsRef.current += 1;
+    try {
+      const res = await apiService.deleteTugas(id);
+      if (res.success) {
+        setLoadError(null);
+        setIsUsingCache(false);
+        return;
       }
-      const errMsg = res.message || 'Penghapusan data ditolak oleh server.';
-      setLoadError(errMsg);
-      throw new Error(errMsg);
-    }
 
-    setLoadError('Gagal menghapus data di server. Perubahan tersimpan di cache lokal.');
-    setIsUsingCache(true);
+      if (!res.fallback) {
+        syncTasks(previousTasks);
+        const errMsg = res.message || 'Penghapusan data ditolak oleh server.';
+        setLoadError(errMsg);
+        throw new Error(errMsg);
+      }
+
+      setLoadError('Gagal menghapus data di server. Perubahan tersimpan di cache lokal.');
+      setIsUsingCache(true);
+    } finally {
+      pendingTaskMutationsRef.current = Math.max(0, pendingTaskMutationsRef.current - 1);
+    }
   };
 
   const addPegawai = async (
@@ -486,11 +455,17 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (requiresAccountPassword && !rawPassword) {
       return {
         success: false,
-        message: 'Password akun wajib diisi (minimal 6 karakter).',
+        message: 'Password akun wajib diisi (minimal 8 karakter, kombinasi huruf dan angka).',
       };
     }
-    if (rawPassword && rawPassword.length < 6) {
-      return { success: false, message: 'Password akun minimal 6 karakter.' };
+    if (
+      rawPassword &&
+      (rawPassword.length < 8 || !/[a-zA-Z]/.test(rawPassword) || !/[0-9]/.test(rawPassword))
+    ) {
+      return {
+        success: false,
+        message: 'Password akun minimal 8 karakter dan harus mengandung huruf dan angka.',
+      };
     }
     if (pegawaiList.some((p) => p.nip.trim() === nip)) {
       return { success: false, message: `NIP ${nip} sudah terdaftar.` };
@@ -509,12 +484,9 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       id: newPegawaiData.id?.trim() || `peg-${Date.now()}`,
       nama,
       nip,
-      unitKerja: (newPegawaiData.unitKerja || 'RBI') as UnitKerjaType,
+      pangkat: newPegawaiData.pangkat?.trim() || undefined,
+      golongan: newPegawaiData.golongan?.trim() || undefined,
       jabatan,
-      pangkatGolongan: newPegawaiData.pangkatGolongan?.trim() || undefined,
-      telepon: newPegawaiData.telepon?.trim() || undefined,
-      email,
-      fotoAvatar: newPegawaiData.fotoAvatar?.trim() || undefined,
       username,
       password: rawPassword || undefined,
       role: resolvedRole,
@@ -542,6 +514,27 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   };
 
+  const importPegawaiBulk = async (
+    items: (Partial<Pegawai> & { rowNumber?: number })[],
+  ): Promise<
+    PenugasanActionResult<{
+      inserted: Pegawai[];
+      skipped: { row: number; nama: string; nip: string; reason: string }[];
+    }>
+  > => {
+    const res = await apiService.createPegawaiBulk(items);
+    if (res.success && res.data) {
+      if (res.data.inserted.length > 0) {
+        syncPegawai([...pegawaiList, ...res.data.inserted]);
+      }
+      return { success: true, data: res.data };
+    }
+    return {
+      success: false,
+      message: res.message || 'Gagal mengimport data pegawai ke database.',
+    };
+  };
+
   const updatePegawai = async (
     id: string,
     updatedData: Partial<Pegawai>,
@@ -560,8 +553,14 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const trimmedPassword =
       updatedData.password !== undefined ? updatedData.password.trim() : '';
 
-    if (trimmedPassword && trimmedPassword.length < 6) {
-      return { success: false, message: 'Password akun minimal 6 karakter.' };
+    if (
+      trimmedPassword &&
+      (trimmedPassword.length < 8 || !/[a-zA-Z]/.test(trimmedPassword) || !/[0-9]/.test(trimmedPassword))
+    ) {
+      return {
+        success: false,
+        message: 'Password akun minimal 8 karakter dan harus mengandung huruf dan angka.',
+      };
     }
     if (
       nextNip &&
@@ -644,147 +643,6 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { success: true };
   };
 
-  const saveTemplate = useCallback(
-    async (
-      tpl: Omit<TemplateSuratResmi, 'id' | 'diperbaruiPada'> & { id?: string },
-    ): Promise<{ data: TemplateSuratResmi; persistedToDb: boolean }> => {
-      const previousTemplates = templates;
-      const nowStr = formatDateTimeShort();
-      if (tpl.id) {
-        const existing = templates.find((item) => item.id === tpl.id);
-        if (existing) {
-          const updated: TemplateSuratResmi = {
-            ...existing,
-            ...tpl,
-            id: existing.id,
-            diperbaruiPada: nowStr,
-          };
-          syncTemplates(templates.map((item) => (item.id === existing.id ? updated : item)));
-          const res = await apiService.updateTemplate(existing.id, updated);
-          if (res.success && res.data) {
-            setLoadError(null);
-            setIsUsingCache(false);
-            return { data: res.data, persistedToDb: true };
-          }
-          if (!res.fallback && res.status !== 404) {
-            syncTemplates(previousTemplates);
-            const errMsg = res.message || 'Gagal memperbarui template surat.';
-            setLoadError(errMsg);
-            throw new Error(errMsg);
-          }
-          if (res.status === 404) {
-            // Jika belum ada di DB (misalnya baru dibuat offline sebelumnya), coba create
-            const createRes = await apiService.createTemplate(updated);
-            if (createRes.success && createRes.data) {
-              setLoadError(null);
-              setIsUsingCache(false);
-              return { data: createRes.data, persistedToDb: true };
-            }
-            if (!createRes.fallback) {
-              syncTemplates(previousTemplates);
-              const errMsg = createRes.message || 'Gagal menyimpan template surat ke database.';
-              setLoadError(errMsg);
-              throw new Error(errMsg);
-            }
-          }
-          return { data: updated, persistedToDb: false };
-        }
-      }
-      const created: TemplateSuratResmi = {
-        ...tpl,
-        id: tpl.id || `TPL-${Date.now()}`,
-        diperbaruiPada: nowStr,
-      };
-      syncTemplates([created, ...templates]);
-      const res = await apiService.createTemplate(created);
-      if (res.success && res.data) {
-        setLoadError(null);
-        setIsUsingCache(false);
-        return { data: res.data, persistedToDb: true };
-      }
-      if (!res.fallback) {
-        syncTemplates(previousTemplates);
-        const errMsg = res.message || 'Gagal menyimpan template surat ke database.';
-        setLoadError(errMsg);
-        throw new Error(errMsg);
-      }
-      return { data: created, persistedToDb: false };
-    },
-    [templates, syncTemplates],
-  );
-
-  const deleteTemplate = useCallback(
-    async (id: string) => {
-      const previousTemplates = templates;
-      syncTemplates(templates.filter((item) => item.id !== id));
-      const res = await apiService.deleteTemplate(id);
-      if (res.success) {
-        setLoadError(null);
-        setIsUsingCache(false);
-        return;
-      }
-      if (!res.fallback && res.status !== 404) {
-        syncTemplates(previousTemplates);
-        const errMsg = res.message || 'Gagal menghapus template surat.';
-        setLoadError(errMsg);
-        throw new Error(errMsg);
-      }
-      if (res.fallback) {
-        setLoadError('Gagal menghapus template di server. Perubahan tersimpan di cache lokal.');
-        setIsUsingCache(true);
-      }
-    },
-    [templates, syncTemplates],
-  );
-
-  const toggleTemplateActive = useCallback(
-    async (id: string) => {
-      const target = templates.find((item) => item.id === id);
-      if (!target) return;
-      const previousTemplates = templates;
-      const nextAktif = !target.aktif;
-      syncTemplates(
-        templates.map((item) => (item.id === id ? { ...item, aktif: nextAktif } : item)),
-      );
-      const res = await apiService.updateTemplate(id, { aktif: nextAktif });
-      if (res.success) {
-        setLoadError(null);
-        setIsUsingCache(false);
-        return;
-      }
-      if (!res.fallback && res.status !== 404) {
-        syncTemplates(previousTemplates);
-        const errMsg = res.message || 'Gagal memperbarui status template surat.';
-        setLoadError(errMsg);
-        throw new Error(errMsg);
-      }
-      if (res.fallback) {
-        setLoadError('Gagal memperbarui status template di server. Perubahan tersimpan di cache lokal.');
-        setIsUsingCache(true);
-      }
-    },
-    [templates, syncTemplates],
-  );
-
-  const downloadTemplateDocx = useCallback(
-    async (tpl: TemplateSuratResmi): Promise<boolean> => {
-      const fileName = tpl.fileNamaAsli || `${tpl.namaTemplate}.docx`;
-      if (tpl.fileDocxDataUrl) {
-        return downloadFileUrl(tpl.fileDocxDataUrl, fileName);
-      }
-      const res = await apiService.getTemplateById(tpl.id);
-      if (res.success && res.data?.fileDocxDataUrl) {
-        const fetchedUrl = res.data.fileDocxDataUrl;
-        setTemplates((prev) =>
-          prev.map((item) => (item.id === tpl.id ? { ...item, fileDocxDataUrl: fetchedUrl, hasFileDocx: true } : item)),
-        );
-        return downloadFileUrl(fetchedUrl, fileName);
-      }
-      return false;
-    },
-    [],
-  );
-
   const isAdminUser = user?.role?.trim().toUpperCase() === 'ADMIN';
 
   const visibleTasks = useMemo(
@@ -806,7 +664,6 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         tasks: visibleTasks,
         myTasks,
         pegawaiList,
-        templates,
         isLoading,
         isSyncing,
         loadError,
@@ -819,14 +676,10 @@ export const PenugasanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         refreshTasks,
         refreshAll,
         addPegawai,
+        importPegawaiBulk,
         updatePegawai,
         deletePegawai,
         refreshPegawai,
-        saveTemplate,
-        deleteTemplate,
-        toggleTemplateActive,
-        refreshTemplates,
-        downloadTemplateDocx,
       }}
     >
       {children}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UNIT_COLORS } from '@/data/dummyData';
+import { UNIT_COLORS } from '@/utils/unitColors';
 import { useAuth } from '@/hooks/useAuth';
 import { usePenugasan } from '@/context/PenugasanContext';
 import { usePokja } from '@/hooks/usePokja';
@@ -179,7 +179,6 @@ const SortableHeader = ({
   label,
   sortKey,
   activeKey,
-  direction: _direction,
   onSort,
 }: SortableHeaderProps) => {
   const isActive = activeKey === sortKey;

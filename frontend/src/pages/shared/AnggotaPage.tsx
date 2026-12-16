@@ -1,36 +1,26 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, Edit2, Search, Trash2, UserPlus, Users } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
-import { usePokja } from '@/hooks/usePokja';
-import { UNIT_COLORS } from '@/data/dummyData';
 import { useAuth } from '@/hooks/useAuth';
 import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
-import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
 
 export const AnggotaPage = () => {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
   const { pegawaiList } = usePenugasan();
-  const { pokjas } = usePokja();
-  const unitOptions = useMemo(
-    () => buildUnitKerjaOptions(pokjas, pegawaiList.map((p) => p.unitKerja)),
-    [pokjas, pegawaiList],
-  );
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [unitFilter, setUnitFilter] = useState('Semua Unit Kerja');
   const [jabatanFilter, setJabatanFilter] = useState('Semua Jabatan');
 
   const filteredPegawai = pegawaiList.filter((pegawai) => {
     const matchesSearch =
       pegawai.nama.toLowerCase().includes(searchTerm.toLowerCase()) ||
       pegawai.nip.includes(searchTerm);
-    const matchesUnit = unitFilter === 'Semua Unit Kerja' || pegawai.unitKerja === unitFilter;
     const matchesJabatan = jabatanFilter === 'Semua Jabatan' || pegawai.jabatan === jabatanFilter;
 
-    return matchesSearch && matchesUnit && matchesJabatan;
+    return matchesSearch && matchesJabatan;
   });
 
   return (
@@ -75,22 +65,6 @@ export const AnggotaPage = () => {
         <div className="flex flex-wrap gap-2">
           <div className="relative">
             <select
-              value={unitFilter}
-              onChange={(e) => setUnitFilter(e.target.value)}
-              className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer"
-            >
-              <option value="Semua Unit Kerja">Semua Unit Kerja</option>
-              {unitOptions.map((unit) => (
-                <option key={unit.kode} value={unit.kode}>
-                  {unit.kode}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
-          </div>
-
-          <div className="relative">
-            <select
               value={jabatanFilter}
               onChange={(e) => setJabatanFilter(e.target.value)}
               className="appearance-none rounded-2xl bg-white pl-4 pr-9 py-2.5 text-xs font-semibold text-slate-600 shadow-[0_4px_16px_-6px_rgba(90,129,250,0.1)] focus:outline-none focus:ring-2 focus:ring-[#5A81FA]/25 cursor-pointer max-w-[200px]"
@@ -118,16 +92,14 @@ export const AnggotaPage = () => {
           <div className="space-y-2.5">
             <div className="hidden lg:grid grid-cols-12 gap-4 px-4 text-[11px] font-semibold text-slate-400">
               <span className={isSuperAdmin ? 'col-span-4' : 'col-span-5'}>Pegawai</span>
-              <span className={isSuperAdmin ? 'col-span-4' : 'col-span-5'}>Jabatan &amp; Email</span>
-              <span className={isSuperAdmin ? 'col-span-2' : 'col-span-2 text-right'}>Unit Kerja</span>
+              <span className={isSuperAdmin ? 'col-span-3' : 'col-span-4'}>Pangkat &amp; Golongan</span>
+              <span className={isSuperAdmin ? 'col-span-3' : 'col-span-3 text-right'}>Jabatan</span>
               {isSuperAdmin && <span className="col-span-2 text-right">Aksi</span>}
             </div>
 
             {filteredPegawai.map((pegawai) => {
-              const colorCode = UNIT_COLORS[pegawai.unitKerja];
-              const finalUnitClasses = colorCode
-                ? `${colorCode.bg} ${colorCode.text}`
-                : 'bg-[#5A81FA]/10 text-[#5A81FA]';
+              const pangkatText = pegawai.pangkat || pegawai.pangkatGolongan || '-';
+              const golonganText = pegawai.golongan || '-';
 
               return (
                 <div
@@ -137,7 +109,6 @@ export const AnggotaPage = () => {
                   <div className={`${isSuperAdmin ? 'lg:col-span-4' : 'lg:col-span-5'} flex items-center gap-3 min-w-0`}>
                     <PegawaiAvatar
                       nama={pegawai.nama}
-                      src={pegawai.fotoAvatar}
                       className="w-10 h-10 shrink-0"
                       textClassName="text-xs"
                     />
@@ -149,21 +120,19 @@ export const AnggotaPage = () => {
                     </div>
                   </div>
 
-                  <div className={`${isSuperAdmin ? 'lg:col-span-4' : 'lg:col-span-5'} min-w-0`}>
+                  <div className={`${isSuperAdmin ? 'lg:col-span-3' : 'lg:col-span-4'} min-w-0`}>
                     <div className="font-medium text-slate-700 text-xs sm:text-sm truncate">
-                      {pegawai.jabatan}
+                      {pangkatText}
                     </div>
                     <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-                      {pegawai.email || '-'}
+                      Gol. {golonganText}
                     </div>
                   </div>
 
-                  <div className={isSuperAdmin ? 'lg:col-span-2' : 'lg:col-span-2 lg:text-right'}>
-                    <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${finalUnitClasses}`}
-                    >
-                      {pegawai.unitKerja}
-                    </span>
+                  <div className={`${isSuperAdmin ? 'lg:col-span-3' : 'lg:col-span-3 lg:text-right'} min-w-0`}>
+                    <div className="font-medium text-slate-700 text-xs sm:text-sm truncate">
+                      {pegawai.jabatan}
+                    </div>
                   </div>
 
                   {isSuperAdmin && (

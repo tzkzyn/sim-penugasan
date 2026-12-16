@@ -116,8 +116,8 @@ export const AkunPage = () => {
     }
 
     const cleanPassword = newAkun.password.trim();
-    if (cleanPassword.length < 6) {
-      setModalError('Password awal minimal 6 karakter.');
+    if (cleanPassword.length < 8 || !/[a-zA-Z]/.test(cleanPassword) || !/[0-9]/.test(cleanPassword)) {
+      setModalError('Password awal minimal 8 karakter dan harus mengandung huruf dan angka.');
       return;
     }
 
@@ -153,8 +153,9 @@ export const AkunPage = () => {
     setBanner(null);
     setModalError(null);
 
-    if (newPassword.trim().length < 6) {
-      setModalError('Password baru minimal 6 karakter.');
+    const cleanNewPwd = newPassword.trim();
+    if (cleanNewPwd.length < 8 || !/[a-zA-Z]/.test(cleanNewPwd) || !/[0-9]/.test(cleanNewPwd)) {
+      setModalError('Password baru minimal 8 karakter dan harus mengandung huruf dan angka.');
       return;
     }
 
@@ -427,7 +428,7 @@ export const AkunPage = () => {
                 <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-xs text-slate-600 space-y-1">
                   <div className="font-semibold text-slate-800">{selectedPegawaiForAkun.nama}</div>
                   <div>NIP: <span className="font-mono">{selectedPegawaiForAkun.nip}</span></div>
-                  <div>Jabatan: {selectedPegawaiForAkun.jabatan} • Unit: {selectedPegawaiForAkun.unitKerja}</div>
+                  <div>Jabatan: {selectedPegawaiForAkun.jabatan}</div>
                 </div>
               )}
 
@@ -446,7 +447,7 @@ export const AkunPage = () => {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Password Awal</label>
-                <input required minLength={6} type="password" placeholder="Minimal 6 karakter" value={newAkun.password} onChange={e => setNewAkun({ ...newAkun, password: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                <input required minLength={8} type="password" placeholder="Min. 8 karakter (huruf & angka)" value={newAkun.password} onChange={e => setNewAkun({ ...newAkun, password: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none" />
               </div>
               <div className="pt-2">
                 <button type="submit" disabled={isSubmitting || pegawaiTanpaAkun.length === 0} className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer">
@@ -476,8 +477,8 @@ export const AkunPage = () => {
                 </div>
               )}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Password Baru (min. 6 karakter)</label>
-                <input required minLength={6} type="text" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Masukkan password baru" className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Password Baru (min. 8 karakter, huruf &amp; angka)</label>
+                <input required minLength={8} type="text" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Masukkan password baru" className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:outline-none" />
               </div>
               <div className="pt-2">
                 <button type="submit" disabled={isSubmitting} className="w-full bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer">

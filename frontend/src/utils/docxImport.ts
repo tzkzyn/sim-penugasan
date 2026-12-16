@@ -65,7 +65,7 @@ const findEocdOffset = (bytes: Uint8Array): number => {
   return -1;
 };
 
-const readZipEntries = async (buffer: ArrayBuffer): Promise<Map<string, Uint8Array>> => {
+export const readZipEntries = async (buffer: ArrayBuffer): Promise<Map<string, Uint8Array>> => {
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
   const decoder = new TextDecoder();

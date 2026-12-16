@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
-import { UNIT_COLORS } from '@/data/dummyData';
+import { UNIT_COLORS } from '@/utils/unitColors';
 import type { LokasiPenugasanPegawai } from '@/types';
 import { isSafeFileUrl } from '@/utils/penugasanHelpers';
 import { escapeHtml } from '@/utils/suratHtmlHelpers';

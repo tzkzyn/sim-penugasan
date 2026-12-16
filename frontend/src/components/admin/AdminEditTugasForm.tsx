@@ -267,7 +267,7 @@ export const AdminEditTugasForm = ({
     let uploadedUrl = currentTask.filePerbaikanUrl;
     let uploadedName = currentTask.filePerbaikanNama;
     if (formData.filePerbaikan) {
-      const validation = validateDocumentFile(formData.filePerbaikan);
+      const validation = await validateDocumentFile(formData.filePerbaikan);
       if (validation) {
         setErrorMsg(validation);
         return;

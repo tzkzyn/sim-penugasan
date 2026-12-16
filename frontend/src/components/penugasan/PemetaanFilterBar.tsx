@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, Filter, Users, User, Globe, ChevronDown, X } from 'lucide-react';
-import { UNIT_COLORS } from '@/data/dummyData';
+import { UNIT_COLORS } from '@/utils/unitColors';
 import { PegawaiAvatar } from '@/components/ui/PegawaiAvatar';
 import type { FilterMode } from '@/hooks/usePemetaanFilter';
 import type { LokasiPenugasanPegawai, Pegawai } from '@/types';
@@ -56,7 +56,7 @@ export const PemetaanFilterBar = ({
     allPegawaiInPenugasan.filter((peg) =>
       peg.nama.toLowerCase().includes(pegawaiSearchQuery.toLowerCase()) ||
       peg.nip.includes(pegawaiSearchQuery) ||
-      peg.unitKerja.toLowerCase().includes(pegawaiSearchQuery.toLowerCase())
+      (peg.unitKerja || '').toLowerCase().includes(pegawaiSearchQuery.toLowerCase())
     ),
     [allPegawaiInPenugasan, pegawaiSearchQuery]);
 
@@ -250,7 +250,7 @@ export const PemetaanFilterBar = ({
                   ) : (
                     filteredPegawaiList.map((peg) => {
                       const isSelected = selectedPegawaiId === peg.id;
-                      const unitColor = UNIT_COLORS[peg.unitKerja];
+                      const unitColor = peg.unitKerja ? UNIT_COLORS[peg.unitKerja] : undefined;
 
                       return (
                         <button

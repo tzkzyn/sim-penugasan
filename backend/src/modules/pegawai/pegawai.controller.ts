@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   isPrivilegedPegawaiReader,
+  toAuditActor,
   toDirectoryPegawai,
 } from '../../common/db-entities';
 import { type PegawaiEntity } from '../../prisma.service';
@@ -47,8 +48,23 @@ export class PegawaiController {
 
   @Roles('SUPER_ADMIN')
   @Post()
-  createPegawai(@Body() body: Partial<PegawaiEntity>) {
-    return this.pegawaiService.create(body);
+  createPegawai(
+    @Body() body: Partial<PegawaiEntity>,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.pegawaiService.create(body, toAuditActor(req.user));
+  }
+
+  @Roles('SUPER_ADMIN')
+  @Post('bulk')
+  createPegawaiBulk(
+    @Body() body: { items?: Partial<PegawaiEntity>[] },
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.pegawaiService.createBulk(
+      Array.isArray(body?.items) ? body.items : [],
+      toAuditActor(req.user),
+    );
   }
 
   @Patch(':id')
@@ -59,7 +75,11 @@ export class PegawaiController {
   ) {
     const userRole = (req.user?.role || 'USER').toUpperCase();
     if (userRole === 'SUPER_ADMIN') {
-      return this.pegawaiService.update(id, body);
+      return this.pegawaiService.update(
+        id,
+        body,
+        toAuditActor(req.user),
+      );
     }
 
     if (req.user?.sub !== id) {
@@ -68,25 +88,25 @@ export class PegawaiController {
       );
     }
 
-    // Non-SuperAdmin hanya boleh memperbarui biodata profil pribadi (tanpa eskalasi role/NIP/jabatan/password)
+    // Non-SuperAdmin hanya boleh memperbarui biodata profil pribadi (perubahan username/password wajib via /auth/change-credentials)
     const safeProfileBody: Partial<PegawaiEntity> = {};
     if (body.nama !== undefined) safeProfileBody.nama = body.nama;
-    if (body.email !== undefined) safeProfileBody.email = body.email;
-    if (body.telepon !== undefined) safeProfileBody.telepon = body.telepon;
-    if (body.pangkatGolongan !== undefined) {
-      safeProfileBody.pangkatGolongan = body.pangkatGolongan;
-    }
-    if (body.fotoAvatar !== undefined) {
-      safeProfileBody.fotoAvatar = body.fotoAvatar;
-    }
-    if (body.username !== undefined) safeProfileBody.username = body.username;
+    if (body.pangkat !== undefined) safeProfileBody.pangkat = body.pangkat;
+    if (body.golongan !== undefined) safeProfileBody.golongan = body.golongan;
 
-    return this.pegawaiService.update(id, safeProfileBody);
+    return this.pegawaiService.update(
+      id,
+      safeProfileBody,
+      toAuditActor(req.user),
+    );
   }
 
   @Roles('SUPER_ADMIN')
   @Delete(':id')
-  deletePegawai(@Param('id') id: string) {
-    return this.pegawaiService.delete(id);
+  deletePegawai(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.pegawaiService.delete(id, toAuditActor(req.user));
   }
 }

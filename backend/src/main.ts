@@ -4,6 +4,8 @@ import { type NextFunction, type Request, type Response } from 'express';
 import { AppModule } from './app.module';
 import { resolveTrustProxySetting } from './common/proxy-config.util';
 import { assertJwtSecretConfigured } from './modules/auth/crypto.util';
+import { assertDefaultCredentialsRotated } from './modules/auth/default-credentials.util';
+import { PrismaService } from './prisma.service';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -17,10 +19,15 @@ async function bootstrap() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=()',
+    );
     next();
   });
-  app.useBodyParser('json', { limit: '20mb' });
-  app.useBodyParser('urlencoded', { limit: '20mb', extended: true });
+  app.useBodyParser('json', { limit: '5mb' });
+  app.useBodyParser('urlencoded', { limit: '5mb', extended: true });
   const allowedOrigins = (
     process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173'
   )
@@ -33,6 +40,11 @@ async function bootstrap() {
     credentials: true,
   });
   app.setGlobalPrefix('api');
+
+  await app.init();
+  if (process.env.NODE_ENV === 'production') {
+    await assertDefaultCredentialsRotated(app.get(PrismaService).pegawai);
+  }
 
   const port = Number(process.env.PORT || process.env.npm_config_port || 3001);
   await app.listen(port, '0.0.0.0');

@@ -6,7 +6,6 @@ import type {
   UnitKerjaType,
   WorkflowStep,
 } from '@/types';
-import { dummyAjuanSuratTugas, dummyPegawaiList } from '@/data/dummyData';
 import { DEFAULT_STARTER_TEMPLATE_HTML } from '@/utils/docxImport';
 import { formatLocalTimestamp } from '@/utils/formatter';
 import { isSamePegawai } from '@/utils/penugasanHelpers';
@@ -22,8 +21,8 @@ const normalizeTaskRecord = (raw: unknown): AjuanSuratTugas | null => {
   const perihal = typeof rec.perihal === 'string' ? rec.perihal : 'Penugasan';
   if (!id) return null;
 
-  const fallbackPengaju = dummyPegawaiList[0];
-  const rawPengaju = rec.pengaju && typeof rec.pengaju === 'object' ? (rec.pengaju as Pegawai) : fallbackPengaju;
+  if (!rec.pengaju || typeof rec.pengaju !== 'object') return null;
+  const rawPengaju = rec.pengaju as Pegawai;
   const pegawaiDitugaskan = Array.isArray(rec.pegawaiDitugaskan)
     ? rec.pegawaiDitugaskan.filter((p): p is Pegawai => Boolean(p && typeof p === 'object'))
     : [];
@@ -109,7 +108,7 @@ const normalizeTaskRecord = (raw: unknown): AjuanSuratTugas | null => {
 };
 
 export const normalizeTaskList = (rawList: unknown): AjuanSuratTugas[] => {
-  if (!Array.isArray(rawList)) return dummyAjuanSuratTugas;
+  if (!Array.isArray(rawList)) return [];
   return rawList.map(normalizeTaskRecord).filter((t): t is AjuanSuratTugas => t !== null);
 };
 

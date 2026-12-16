@@ -5,8 +5,10 @@ export interface Pegawai {
   id: string;
   nama: string;
   nip: string;
-  unitKerja: UnitKerjaType;
+  unitKerja?: UnitKerjaType;
   jabatan: string;
+  pangkat?: string;
+  golongan?: string;
   pangkatGolongan?: string;
   telepon?: string;
   fotoAvatar?: string;

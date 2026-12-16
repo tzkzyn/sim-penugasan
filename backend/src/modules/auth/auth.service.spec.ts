@@ -30,17 +30,25 @@ describe('AuthService & crypto.util', () => {
   let verifyCredentials: jest.Mock;
   let verifyPasswordById: jest.Mock;
   let updatePegawai: jest.Mock;
+  let findUniquePegawai: jest.Mock;
+  let recordAudit: jest.Mock;
 
   beforeEach(() => {
     verifyCredentials = jest.fn();
     verifyPasswordById = jest.fn();
     updatePegawai = jest.fn();
+    findUniquePegawai = jest.fn();
+    recordAudit = jest.fn().mockResolvedValue(undefined);
 
     const prismaMock = {
       pegawai: {
         verifyCredentials,
         verifyPasswordById,
         update: updatePegawai,
+        findUnique: findUniquePegawai,
+      },
+      auditLog: {
+        record: recordAudit,
       },
     } as unknown as PrismaService;
 
@@ -216,6 +224,30 @@ describe('AuthService & crypto.util', () => {
     expect(byNip?.id).toBe('peg-04');
   });
 
+  it('menolak field pegawai yang terlalu panjang sebelum menyimpan', async () => {
+    const repo = buildPegawaiRepository(
+      {
+        ensureInitialized: jest.fn().mockResolvedValue(undefined),
+        getSql: () => null,
+        backendRoot: '/tmp/non-existent-pegawai-length-test-dir',
+      },
+      () => [],
+      () => {},
+      () => {},
+    );
+
+    await expect(
+      repo.create({
+        data: {
+          nama: 'a'.repeat(121),
+          nip: '199001012020011001',
+          jabatan: 'Staf',
+          role: 'PEGAWAI',
+        },
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
   it('memvalidasi password lama dan panjang minimal saat changeCredentials', async () => {
     await expect(
       service.changeCredentials('peg-04', {
@@ -230,7 +262,7 @@ describe('AuthService & crypto.util', () => {
       service.changeCredentials('peg-04', {
         username: 'mulyadi',
         currentPassword: 'wrong',
-        newPassword: 'passwordbaru',
+        newPassword: 'passwordbaru123',
       }),
     ).rejects.toThrow(UnauthorizedException);
 
@@ -242,10 +274,84 @@ describe('AuthService & crypto.util', () => {
     const updated = await service.changeCredentials('peg-04', {
       username: 'mulyadi.baru',
       currentPassword: 'password123',
-      newPassword: 'passwordbaru',
+      newPassword: 'passwordbaru123',
     });
     expect(updated.success).toBe(true);
     expect(updated.user.username).toBe('mulyadi.baru');
+  });
+
+  it('membuat CAPTCHA server-side yang hanya dapat dipakai sekali', () => {
+    const captcha = service.createCaptcha();
+    expect(captcha.id).toBeTruthy();
+    expect(captcha.image).toContain('data:image/svg+xml;base64,');
+
+    const svg = Buffer.from(captcha.image.split(',')[1], 'base64').toString();
+    const answer = [...svg.matchAll(/<text[^>]*>([^<])<\/text>/g)]
+      .map((match) => match[1])
+      .join('');
+    expect(answer).toHaveLength(5);
+
+    expect(service.verifyCaptcha(captcha.id, answer)).toBe(true);
+    expect(service.verifyCaptcha(captcha.id, answer)).toBe(false);
+  });
+
+  it('menolak CAPTCHA yang tidak dikenal', () => {
+    expect(service.verifyCaptcha('captcha-tidak-ada', 'abcde')).toBe(false);
+    expect(service.verifyCaptcha('', 'abcde')).toBe(false);
+  });
+
+  it('menolak identifier terlalu panjang sebelum menyentuh database', async () => {
+    await expect(
+      service.login('a'.repeat(101), 'password123'),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(verifyCredentials).not.toHaveBeenCalled();
+  });
+
+  it('meredaksi identifier pada audit login gagal', async () => {
+    verifyCredentials.mockResolvedValue(null);
+    await expect(service.login('mulyadi', 'salah')).rejects.toThrow(
+      UnauthorizedException,
+    );
+
+    expect(recordAudit).toHaveBeenCalled();
+    const entry = recordAudit.mock.calls[0][0] as {
+      targetId?: string;
+      detail?: string;
+    };
+    expect(entry.targetId).not.toBe('mulyadi');
+    expect(entry.targetId).toHaveLength(16);
+    expect(entry.detail).not.toContain('mulyadi');
+  });
+
+  it('menolak username terlalu panjang pada changeCredentials', async () => {
+    await expect(
+      service.changeCredentials('peg-04', {
+        username: 'a'.repeat(51),
+        currentPassword: 'password123',
+        newPassword: 'passwordbaru123',
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(verifyPasswordById).not.toHaveBeenCalled();
+  });
+
+  it('getSessionUser menolak akun yang tidak ada atau bukan admin', async () => {
+    findUniquePegawai.mockResolvedValueOnce(null);
+    await expect(service.getSessionUser('peg-missing')).rejects.toThrow(
+      UnauthorizedException,
+    );
+
+    findUniquePegawai.mockResolvedValueOnce({
+      ...samplePegawai,
+      role: 'PEGAWAI',
+    });
+    await expect(service.getSessionUser('peg-04')).rejects.toThrow(
+      UnauthorizedException,
+    );
+
+    findUniquePegawai.mockResolvedValueOnce(samplePegawai);
+    await expect(service.getSessionUser('peg-04')).resolves.toMatchObject({
+      id: 'peg-04',
+    });
   });
 });
 
@@ -285,16 +391,22 @@ describe('konfigurasi JWT_SECRET', () => {
 
   it('production dengan JWT_SECRET terisi berjalan normal', () => {
     setEnv('NODE_ENV', 'production');
-    setEnv('JWT_SECRET', 'secret-uji-production');
+    setEnv('JWT_SECRET', 'secret-uji-production-0123456789abcdef');
     expect(() => assertJwtSecretConfigured()).not.toThrow();
     expect(verifyJwt(signJwt(payload))?.sub).toBe('peg-04');
   });
 
+  it('production dengan JWT_SECRET terlalu pendek ditolak', () => {
+    setEnv('NODE_ENV', 'production');
+    setEnv('JWT_SECRET', 'pendek');
+    expect(() => assertJwtSecretConfigured()).toThrow(/minimal 32/);
+  });
+
   it('token yang ditandatangani secret lain ditolak', () => {
     setEnv('NODE_ENV', 'production');
-    setEnv('JWT_SECRET', 'secret-pertama');
+    setEnv('JWT_SECRET', 'secret-pertama-0123456789abcdef-1234');
     const token = signJwt(payload);
-    setEnv('JWT_SECRET', 'secret-kedua');
+    setEnv('JWT_SECRET', 'secret-kedua-0123456789abcdef-1234');
     expect(verifyJwt(token)).toBeNull();
   });
 

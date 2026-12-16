@@ -17,8 +17,18 @@ export const usePemetaanFilter = () => {
     [tasks],
   );
 
-  const mapLocations: LokasiPenugasanPegawai[] = useMemo(() =>
-    approvedTasks.map((item) => ({
+  const mapLocations: LokasiPenugasanPegawai[] = useMemo(() => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const resolveMapStatus = (mulai?: string, selesai?: string): 'MENDATANG' | 'AKTIF' | 'SELESAI' => {
+      const start = (mulai || '').slice(0, 10);
+      const end = (selesai || start).slice(0, 10);
+      if (start && today < start) return 'MENDATANG';
+      if (end && today > end) return 'SELESAI';
+      return 'AKTIF';
+    };
+
+    return approvedTasks.map((item) => ({
       id: `approved-${item.id}`,
       suratTugasId: item.id,
       nomorSurat: item.nomorSurat,
@@ -31,10 +41,10 @@ export const usePemetaanFilter = () => {
       koordinat: item.koordinat || [-6.2088, 106.8456],
       tanggalMulai: item.tanggalMulai,
       tanggalSelesai: item.tanggalSelesai,
-      status: 'AKTIF' as const,
+      status: resolveMapStatus(item.tanggalMulai, item.tanggalSelesai),
       markerType: 'approvedAjuan' as const,
-    })),
-    [approvedTasks]);
+    }));
+  }, [approvedTasks]);
 
   // Get unique pegawai from all ajuan surat tugas
   const allPegawaiInPenugasan = useMemo(() => {

@@ -3,18 +3,49 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { hashPassword, verifyPassword } from '../modules/auth/crypto.util';
+import {
+  getPasswordPolicyError,
+  hashPassword,
+  verifyPassword,
+} from '../modules/auth/crypto.util';
 import {
   PegawaiDbRow,
   PegawaiEntity,
   deriveUsername,
-  isSafeAvatarUrl,
   mapRowToPegawai,
   normalizeRole,
-  normalizeUnitKerja,
   sanitizePegawai,
 } from './db-entities';
 import { DbContextAccessor } from './db-secondary.repos';
+
+const PEGAWAI_FIELD_LIMITS: Record<string, number> = {
+  nama: 120,
+  nip: 25,
+  jabatan: 120,
+  pangkat: 60,
+  golongan: 30,
+  username: 50,
+};
+
+const readOptionalText = (value: unknown, field: string): string | undefined => {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string') {
+    throw new BadRequestException(`Field ${field} harus berupa teks.`);
+  }
+  return value.trim();
+};
+
+const assertFieldLength = (
+  value: string | undefined,
+  field: string,
+): void => {
+  const limit = PEGAWAI_FIELD_LIMITS[field];
+  if (limit && value && value.length > limit) {
+    throw new BadRequestException(
+      `Field ${field} maksimal ${limit} karakter.`,
+    );
+  }
+};
 
 export function buildPegawaiRepository(
   ctx: DbContextAccessor,
@@ -30,8 +61,7 @@ export function buildPegawaiRepository(
     if (sql) {
       const rows = await sql<PegawaiDbRow[]>`
         SELECT
-          id, nama, nip, unit_kerja, jabatan, pangkat_golongan,
-          telepon, email, foto_avatar, username, password, role
+          id, nama, nip, pangkat, golongan, jabatan, username, password, role, token_version
         FROM pegawai
         WHERE id = ${args.where.id}
         LIMIT 1
@@ -62,8 +92,7 @@ export function buildPegawaiRepository(
       if (sql) {
         const rows = await sql<PegawaiDbRow[]>`
           SELECT
-            id, nama, nip, unit_kerja, jabatan, pangkat_golongan,
-            telepon, email, foto_avatar, username, password, role
+            id, nama, nip, pangkat, golongan, jabatan, username, password, role, token_version
           FROM pegawai
           ORDER BY created_at ASC, id ASC
         `;
@@ -87,19 +116,15 @@ export function buildPegawaiRepository(
       if (sql) {
         const rows = await sql<PegawaiDbRow[]>`
           SELECT
-            id, nama, nip, unit_kerja, jabatan, pangkat_golongan,
-            telepon, email, foto_avatar, username, password, role
+            id, nama, nip, pangkat, golongan, jabatan, username, password, role, token_version
           FROM pegawai
           WHERE LOWER(nip) = ${cleanId}
              OR LOWER(COALESCE(username, '')) = ${cleanId}
-             OR LOWER(COALESCE(email, '')) = ${cleanId}
-             OR LOWER(SPLIT_PART(COALESCE(email, ''), '@', 1)) = ${cleanId}
           ORDER BY
             CASE
               WHEN LOWER(nip) = ${cleanId} THEN 0
               WHEN LOWER(COALESCE(username, '')) = ${cleanId} THEN 1
-              WHEN LOWER(COALESCE(email, '')) = ${cleanId} THEN 2
-              ELSE 3
+              ELSE 2
             END,
             id ASC
           LIMIT 1
@@ -120,16 +145,11 @@ export function buildPegawaiRepository(
 
       reloadPegawaiStorage();
       const inMemoryList = getInMemoryPegawai();
-      const matched =
-        inMemoryList.find(
-          (p) =>
-            p.nip.toLowerCase() === cleanId ||
-            p.username?.toLowerCase() === cleanId ||
-            p.email?.toLowerCase() === cleanId,
-        ) ||
-        inMemoryList.find(
-          (p) => p.email?.toLowerCase().split('@')[0] === cleanId,
-        );
+      const matched = inMemoryList.find(
+        (p) =>
+          p.nip.toLowerCase() === cleanId ||
+          p.username?.toLowerCase() === cleanId,
+      );
       if (!matched || !matched.password) return null;
       if (!verifyPassword(plainPassword, matched.password)) return null;
       if (!matched.password.startsWith('scrypt:')) {
@@ -176,18 +196,28 @@ export function buildPegawaiRepository(
       data: Partial<PegawaiEntity>;
     }): Promise<PegawaiEntity> => {
       await ctx.ensureInitialized();
-      const nama = (args.data.nama || '').trim();
-      const nip = (args.data.nip || '').trim();
-      const jabatan = (args.data.jabatan || '').trim();
-      const email = args.data.email?.trim() || undefined;
-      const resolvedRole = normalizeRole(args.data.role);
+      const nama = readOptionalText(args.data.nama, 'nama') || '';
+      const nip = readOptionalText(args.data.nip, 'nip') || '';
+      const jabatan = readOptionalText(args.data.jabatan, 'jabatan') || '';
+      const pangkat =
+        readOptionalText(args.data.pangkat, 'pangkat') || undefined;
+      const golongan =
+        readOptionalText(args.data.golongan, 'golongan') || undefined;
+      const roleText = readOptionalText(args.data.role, 'role');
+      const resolvedRole = normalizeRole(roleText);
       const requiresAccountPassword =
         resolvedRole === 'ADMIN' || resolvedRole === 'SUPER_ADMIN';
       const username =
-        args.data.username?.trim().toLowerCase() ||
-        deriveUsername(email, nama, nip);
-      const rawPassword =
-        args.data.password !== undefined ? args.data.password.trim() : '';
+        (readOptionalText(args.data.username, 'username') || '').toLowerCase() ||
+        deriveUsername(undefined, nama, nip);
+      const rawPassword = readOptionalText(args.data.password, 'password') || '';
+
+      assertFieldLength(nama, 'nama');
+      assertFieldLength(nip, 'nip');
+      assertFieldLength(jabatan, 'jabatan');
+      assertFieldLength(pangkat, 'pangkat');
+      assertFieldLength(golongan, 'golongan');
+      assertFieldLength(username, 'username');
 
       if (!nama || !nip) {
         throw new BadRequestException('Nama dan NIP pegawai wajib diisi.');
@@ -197,17 +227,14 @@ export function buildPegawaiRepository(
       }
       if (requiresAccountPassword && !rawPassword) {
         throw new BadRequestException(
-          'Password akun minimal 6 karakter wajib diisi.',
+          'Password akun minimal 8 karakter (kombinasi huruf dan angka) wajib diisi.',
         );
       }
-      if (rawPassword && rawPassword.length < 6) {
-        throw new BadRequestException('Password akun minimal 6 karakter.');
-      }
-      if (
-        args.data.fotoAvatar !== undefined &&
-        !isSafeAvatarUrl(args.data.fotoAvatar)
-      ) {
-        throw new BadRequestException('URL foto avatar tidak valid.');
+      if (rawPassword) {
+        const pwdError = getPasswordPolicyError(rawPassword);
+        if (pwdError) {
+          throw new BadRequestException(pwdError);
+        }
       }
 
       const hashedPassword = rawPassword ? hashPassword(rawPassword) : '';
@@ -218,15 +245,13 @@ export function buildPegawaiRepository(
             : `peg-${Date.now()}`,
         nama,
         nip,
-        unitKerja: normalizeUnitKerja(args.data.unitKerja),
+        pangkat,
+        golongan,
         jabatan,
-        pangkatGolongan: args.data.pangkatGolongan?.trim() || undefined,
-        telepon: args.data.telepon?.trim() || undefined,
-        email,
-        fotoAvatar: args.data.fotoAvatar?.trim() || undefined,
         username,
         password: hashedPassword,
         role: resolvedRole,
+        tokenVersion: 1,
       };
 
       const sql = ctx.getSql();
@@ -244,36 +269,33 @@ export function buildPegawaiRepository(
           const existingUser = await sql<{ id: string }[]>`
             SELECT id FROM pegawai
             WHERE LOWER(username) = ${newPegawai.username.toLowerCase()}
+               OR LOWER(nip) = ${newPegawai.username.toLowerCase()}
             LIMIT 1
           `;
           if (existingUser.length > 0) {
             throw new ConflictException(
-              `Username "${newPegawai.username}" sudah digunakan oleh pegawai lain.`,
+              `Username "${newPegawai.username}" sudah digunakan atau bertabrakan dengan NIP pegawai lain.`,
             );
           }
         }
 
         const rows = await sql<PegawaiDbRow[]>`
           INSERT INTO pegawai (
-            id, nama, nip, unit_kerja, jabatan, pangkat_golongan,
-            telepon, email, foto_avatar, username, password, role
+            id, nama, nip, pangkat, golongan, jabatan, username, password, role, token_version
           ) VALUES (
             ${newPegawai.id},
             ${newPegawai.nama},
             ${newPegawai.nip},
-            ${newPegawai.unitKerja},
+            ${newPegawai.pangkat ?? null},
+            ${newPegawai.golongan ?? null},
             ${newPegawai.jabatan},
-            ${newPegawai.pangkatGolongan ?? null},
-            ${newPegawai.telepon ?? null},
-            ${newPegawai.email ?? null},
-            ${newPegawai.fotoAvatar ?? null},
             ${newPegawai.username ?? null},
             ${hashedPassword},
-            ${newPegawai.role}
+            ${newPegawai.role},
+            1
           )
           RETURNING
-            id, nama, nip, unit_kerja, jabatan, pangkat_golongan,
-            telepon, email, foto_avatar, username, password, role
+            id, nama, nip, pangkat, golongan, jabatan, username, password, role, token_version
         `;
         return mapRowToPegawai(rows[0]);
       }
@@ -289,16 +311,179 @@ export function buildPegawaiRepository(
         newPegawai.username &&
         list.some(
           (p) =>
-            p.username?.toLowerCase() === newPegawai.username?.toLowerCase(),
+            p.username?.toLowerCase() === newPegawai.username?.toLowerCase() ||
+            p.nip.toLowerCase() === newPegawai.username?.toLowerCase(),
         )
       ) {
         throw new ConflictException(
-          `Username "${newPegawai.username}" sudah digunakan oleh pegawai lain.`,
+          `Username "${newPegawai.username}" sudah digunakan atau bertabrakan dengan NIP pegawai lain.`,
         );
       }
       list.push(newPegawai);
       savePegawaiStorage();
       return sanitizePegawai(newPegawai);
+    },
+
+    createBulk: async (args: {
+      items: (Partial<PegawaiEntity> & { rowNumber?: number })[];
+    }): Promise<{
+      inserted: PegawaiEntity[];
+      skipped: { row: number; nama: string; nip: string; reason: string }[];
+    }> => {
+      await ctx.ensureInitialized();
+      const rawItems = Array.isArray(args.items) ? args.items : [];
+      if (rawItems.length === 0) {
+        throw new BadRequestException('Data import pegawai tidak boleh kosong.');
+      }
+
+      const sql = ctx.getSql();
+      const existingNips = new Set<string>();
+      const existingUsernames = new Set<string>();
+
+      if (sql) {
+        const existingRows = await sql<{ nip: string; username: string | null }[]>`
+          SELECT nip, username FROM pegawai
+        `;
+        for (const row of existingRows) {
+          if (row.nip) existingNips.add(row.nip.trim());
+          if (row.username) existingUsernames.add(row.username.trim().toLowerCase());
+        }
+      } else {
+        reloadPegawaiStorage();
+        for (const p of getInMemoryPegawai()) {
+          if (p.nip) existingNips.add(p.nip.trim());
+          if (p.username) existingUsernames.add(p.username.trim().toLowerCase());
+        }
+      }
+
+      const inserted: PegawaiEntity[] = [];
+      const skipped: { row: number; nama: string; nip: string; reason: string }[] = [];
+      const batchNipRow = new Map<string, number>();
+      const baseTs = Date.now();
+
+      for (let i = 0; i < rawItems.length; i++) {
+        const item = rawItems[i] || {};
+        const rowNum =
+          typeof item.rowNumber === 'number' && Number.isFinite(item.rowNumber)
+            ? item.rowNumber
+            : i + 1;
+        const nama = typeof item.nama === 'string' ? item.nama.trim() : '';
+        const nip = typeof item.nip === 'string' ? item.nip.trim() : '';
+        const jabatan =
+          typeof item.jabatan === 'string' ? item.jabatan.trim() : '';
+        const pangkat =
+          typeof item.pangkat === 'string' ? item.pangkat.trim() || undefined : undefined;
+        const golongan =
+          typeof item.golongan === 'string' ? item.golongan.trim() || undefined : undefined;
+
+        if (!nama || !nip || !jabatan) {
+          skipped.push({
+            row: rowNum,
+            nama: nama || '-',
+            nip: nip || '-',
+            reason: 'Nama, NIP, dan Jabatan wajib diisi.',
+          });
+          continue;
+        }
+
+        const invalidField = (
+          [
+            ['nama', nama],
+            ['nip', nip],
+            ['jabatan', jabatan],
+            ['pangkat', pangkat],
+            ['golongan', golongan],
+          ] as const
+        ).find(([field, value]) => {
+          const limit = PEGAWAI_FIELD_LIMITS[field];
+          return Boolean(limit && value && value.length > limit);
+        });
+        if (invalidField) {
+          const limit = PEGAWAI_FIELD_LIMITS[invalidField[0]];
+          skipped.push({
+            row: rowNum,
+            nama,
+            nip,
+            reason: `Field ${invalidField[0]} maksimal ${limit} karakter.`,
+          });
+          continue;
+        }
+
+        if (batchNipRow.has(nip)) {
+          skipped.push({
+            row: rowNum,
+            nama,
+            nip,
+            reason: `NIP ${nip} tidak boleh sama (duplikat dengan baris ${batchNipRow.get(nip)} di file).`,
+          });
+          continue;
+        }
+        batchNipRow.set(nip, rowNum);
+
+        if (existingNips.has(nip)) {
+          skipped.push({
+            row: rowNum,
+            nama,
+            nip,
+            reason: `NIP ${nip} sudah terdaftar di database.`,
+          });
+          continue;
+        }
+
+        let candidateUsername = deriveUsername(undefined, nama, nip);
+        if (existingUsernames.has(candidateUsername)) {
+          candidateUsername = `${candidateUsername}.${nip.toLowerCase()}`;
+        }
+        if (existingUsernames.has(candidateUsername)) {
+          candidateUsername = `${candidateUsername}.${rowNum}`;
+        }
+        candidateUsername = candidateUsername.slice(0, 50);
+
+        const newPegawai: PegawaiEntity = {
+          id: `peg-${baseTs}-${i}`,
+          nama,
+          nip,
+          pangkat,
+          golongan,
+          jabatan,
+          username: candidateUsername,
+          password: '',
+          role: 'PEGAWAI',
+        };
+
+        if (sql) {
+          const rows = await sql<PegawaiDbRow[]>`
+            INSERT INTO pegawai (
+              id, nama, nip, pangkat, golongan, jabatan, username, password, role
+            ) VALUES (
+              ${newPegawai.id},
+              ${newPegawai.nama},
+              ${newPegawai.nip},
+              ${newPegawai.pangkat ?? null},
+              ${newPegawai.golongan ?? null},
+              ${newPegawai.jabatan},
+              ${newPegawai.username ?? null},
+              '',
+              'PEGAWAI'
+            )
+            RETURNING
+              id, nama, nip, pangkat, golongan, jabatan, username, password, role
+          `;
+          inserted.push(mapRowToPegawai(rows[0]));
+        } else {
+          getInMemoryPegawai().push(newPegawai);
+          inserted.push(sanitizePegawai(newPegawai));
+        }
+
+        existingNips.add(nip);
+        existingUsernames.add(candidateUsername);
+      }
+
+      if (!sql && inserted.length > 0) {
+        savePegawaiStorage();
+      }
+
+      return { inserted, skipped };
     },
 
     update: async (args: {
@@ -310,9 +495,10 @@ export function buildPegawaiRepository(
       if (!existing) {
         throw new NotFoundException('Data pegawai tidak ditemukan.');
       }
+      const roleText = readOptionalText(args.data.role, 'role');
       const nextRole =
-        args.data.role !== undefined
-          ? normalizeRole(args.data.role)
+        roleText !== undefined
+          ? normalizeRole(roleText)
           : existing.role;
       if (existing.role === 'SUPER_ADMIN' && nextRole !== 'SUPER_ADMIN') {
         const superAdminCount = await countSuperAdmins();
@@ -323,36 +509,40 @@ export function buildPegawaiRepository(
         }
       }
 
+      const namaText = readOptionalText(args.data.nama, 'nama');
+      const nipText = readOptionalText(args.data.nip, 'nip');
+      const jabatanText = readOptionalText(args.data.jabatan, 'jabatan');
+      const usernameText = readOptionalText(args.data.username, 'username');
+      const pangkatText = readOptionalText(args.data.pangkat, 'pangkat');
+      const golonganText = readOptionalText(args.data.golongan, 'golongan');
       const nextNama =
-        args.data.nama !== undefined
-          ? args.data.nama.trim() || existing.nama
+        namaText !== undefined
+          ? namaText || existing.nama
           : existing.nama;
       const nextNip =
-        args.data.nip !== undefined
-          ? args.data.nip.trim() || existing.nip
-          : existing.nip;
+        nipText !== undefined ? nipText || existing.nip : existing.nip;
       const nextJabatan =
-        args.data.jabatan !== undefined
-          ? args.data.jabatan.trim() || existing.jabatan
+        jabatanText !== undefined
+          ? jabatanText || existing.jabatan
           : existing.jabatan;
-      const nextEmail =
-        args.data.email !== undefined
-          ? args.data.email.trim() || undefined
-          : existing.email;
       const nextUsername =
-        args.data.username !== undefined
-          ? args.data.username.trim().toLowerCase() || existing.username
+        usernameText !== undefined
+          ? usernameText.toLowerCase() || existing.username
           : existing.username;
       const trimmedPassword =
-        args.data.password !== undefined ? args.data.password.trim() : '';
-      if (trimmedPassword && trimmedPassword.length < 6) {
-        throw new BadRequestException('Password akun minimal 6 karakter.');
-      }
-      if (
-        args.data.fotoAvatar !== undefined &&
-        !isSafeAvatarUrl(args.data.fotoAvatar)
-      ) {
-        throw new BadRequestException('URL foto avatar tidak valid.');
+        readOptionalText(args.data.password, 'password') || '';
+
+      assertFieldLength(nextNama, 'nama');
+      assertFieldLength(nextNip, 'nip');
+      assertFieldLength(nextJabatan, 'jabatan');
+      assertFieldLength(nextUsername, 'username');
+      assertFieldLength(pangkatText, 'pangkat');
+      assertFieldLength(golonganText, 'golongan');
+      if (trimmedPassword) {
+        const pwdError = getPasswordPolicyError(trimmedPassword);
+        if (pwdError) {
+          throw new BadRequestException(pwdError);
+        }
       }
 
       const requiresAccountPassword =
@@ -373,7 +563,7 @@ export function buildPegawaiRepository(
         }
         if (requiresAccountPassword && !existingStoredPassword) {
           throw new BadRequestException(
-            'Password akun tidak ditemukan; silakan tetapkan password baru minimal 6 karakter.',
+            'Password akun tidak ditemukan; silakan tetapkan password baru minimal 8 karakter (kombinasi huruf dan angka).',
           );
         }
       }
@@ -384,32 +574,37 @@ export function buildPegawaiRepository(
             ? hashPassword(trimmedPassword)
             : existingStoredPassword;
 
+      const shouldBumpTokenVersion =
+        Boolean(trimmedPassword) ||
+        nextRole !== existing.role ||
+        nextUsername !== existing.username;
+      const explicitTokenVersion =
+        typeof args.data.tokenVersion === 'number' &&
+        Number.isFinite(args.data.tokenVersion)
+          ? Math.max(1, Math.trunc(args.data.tokenVersion))
+          : undefined;
+      const nextTokenVersion =
+        explicitTokenVersion ??
+        (existing.tokenVersion ?? 1) + (shouldBumpTokenVersion ? 1 : 0);
+
       const updated: PegawaiEntity = {
         ...existing,
         id: existing.id,
         nama: nextNama,
         nip: nextNip,
-        unitKerja:
-          args.data.unitKerja !== undefined
-            ? normalizeUnitKerja(args.data.unitKerja)
-            : existing.unitKerja,
+        pangkat:
+          pangkatText !== undefined
+            ? pangkatText || undefined
+            : existing.pangkat,
+        golongan:
+          golonganText !== undefined
+            ? golonganText || undefined
+            : existing.golongan,
         jabatan: nextJabatan,
-        pangkatGolongan:
-          args.data.pangkatGolongan !== undefined
-            ? args.data.pangkatGolongan.trim() || undefined
-            : existing.pangkatGolongan,
-        telepon:
-          args.data.telepon !== undefined
-            ? args.data.telepon.trim() || undefined
-            : existing.telepon,
-        email: nextEmail,
-        fotoAvatar:
-          args.data.fotoAvatar !== undefined
-            ? args.data.fotoAvatar.trim() || undefined
-            : existing.fotoAvatar,
         username: nextUsername,
         password: nextPassword,
         role: nextRole,
+        tokenVersion: nextTokenVersion,
       };
 
       if (sql) {
@@ -427,13 +622,16 @@ export function buildPegawaiRepository(
         if (updated.username) {
           const duplicateUsername = await sql<{ id: string }[]>`
             SELECT id FROM pegawai
-            WHERE LOWER(username) = ${updated.username.toLowerCase()}
+            WHERE (
+              LOWER(username) = ${updated.username.toLowerCase()}
+              OR LOWER(nip) = ${updated.username.toLowerCase()}
+            )
               AND id <> ${updated.id}
             LIMIT 1
           `;
           if (duplicateUsername.length > 0) {
             throw new ConflictException(
-              `Username "${updated.username}" sudah digunakan oleh pegawai lain.`,
+              `Username "${updated.username}" sudah digunakan atau bertabrakan dengan NIP pegawai lain.`,
             );
           }
         }
@@ -443,20 +641,17 @@ export function buildPegawaiRepository(
           SET
             nama = ${updated.nama},
             nip = ${updated.nip},
-            unit_kerja = ${updated.unitKerja},
+            pangkat = ${updated.pangkat ?? null},
+            golongan = ${updated.golongan ?? null},
             jabatan = ${updated.jabatan},
-            pangkat_golongan = ${updated.pangkatGolongan ?? null},
-            telepon = ${updated.telepon ?? null},
-            email = ${updated.email ?? null},
-            foto_avatar = ${updated.fotoAvatar ?? null},
             username = ${updated.username ?? null},
             password = ${nextPassword},
             role = ${updated.role},
+            token_version = ${nextTokenVersion},
             updated_at = NOW()
           WHERE id = ${updated.id}
           RETURNING
-            id, nama, nip, unit_kerja, jabatan, pangkat_golongan,
-            telepon, email, foto_avatar, username, password, role
+            id, nama, nip, pangkat, golongan, jabatan, username, password, role, token_version
         `;
         return mapRowToPegawai(rows[0]);
       }
@@ -473,11 +668,12 @@ export function buildPegawaiRepository(
         list.some(
           (p) =>
             p.id !== updated.id &&
-            p.username?.toLowerCase() === updated.username?.toLowerCase(),
+            (p.username?.toLowerCase() === updated.username?.toLowerCase() ||
+              p.nip.toLowerCase() === updated.username?.toLowerCase()),
         )
       ) {
         throw new ConflictException(
-          `Username "${updated.username}" sudah digunakan oleh pegawai lain.`,
+          `Username "${updated.username}" sudah digunakan atau bertabrakan dengan NIP pegawai lain.`,
         );
       }
       const index = list.findIndex((p) => p.id === updated.id);
@@ -509,8 +705,7 @@ export function buildPegawaiRepository(
           DELETE FROM pegawai
           WHERE id = ${args.where.id}
           RETURNING
-            id, nama, nip, unit_kerja, jabatan, pangkat_golongan,
-            telepon, email, foto_avatar, username, password, role
+            id, nama, nip, pangkat, golongan, jabatan, username, password, role, token_version
         `;
         if (!rows[0]) {
           throw new NotFoundException('Data pegawai tidak ditemukan.');

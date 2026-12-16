@@ -90,6 +90,27 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
   const showPegawaiInserter =
     showPegawaiInserterProp && Boolean(pegawaiOptions && pegawaiOptions.length > 0) && !readOnly;
 
+  const allowedRole: SignatureRole =
+    defaultSignatureRole ?? (user?.role?.toUpperCase() === 'APPROVAL' ? 'approval' : 'user');
+
+  const initialExtractedSigs = extractSignaturesFromHtml(initialHtml);
+
+  const effectiveData: A4DocumentData = {
+    ...data,
+    ttdUserPng: data.ttdUserPng ?? initialExtractedSigs.userPng,
+    ttdUserSignedAt: data.ttdUserSignedAt ?? initialExtractedSigs.userSignedAt,
+    ttdApprovalPng: data.ttdApprovalPng ?? initialExtractedSigs.approvalPng,
+    ttdApprovalSignedAt: data.ttdApprovalSignedAt ?? initialExtractedSigs.approvalSignedAt,
+  };
+
+  function handleEditorInput() {
+    if (readOnly || !editorRef.current) return;
+    setManualEditKey(templateIdentityKey);
+    if (onChangeHtml) {
+      onChangeHtml(enforceSignatureIntegrityHtml(editorRef.current.innerHTML, effectiveData, allowedRole));
+    }
+  }
+
   const rememberEditorSelection = () => {
     if (!editorRef.current) return;
     const selection = window.getSelection();
@@ -212,19 +233,6 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
     );
   });
 
-  const allowedRole: SignatureRole =
-    defaultSignatureRole ?? (user?.role?.toUpperCase() === 'APPROVAL' ? 'approval' : 'user');
-
-  const initialExtractedSigs = extractSignaturesFromHtml(initialHtml);
-
-  const effectiveData: A4DocumentData = {
-    ...data,
-    ttdUserPng: data.ttdUserPng ?? initialExtractedSigs.userPng,
-    ttdUserSignedAt: data.ttdUserSignedAt ?? initialExtractedSigs.userSignedAt,
-    ttdApprovalPng: data.ttdApprovalPng ?? initialExtractedSigs.approvalPng,
-    ttdApprovalSignedAt: data.ttdApprovalSignedAt ?? initialExtractedSigs.approvalSignedAt,
-  };
-
     const activeKategori: KategoriTemplateSurat =
       variantOverride ??
       data.kategoriTemplate ??
@@ -346,14 +354,6 @@ export const A4WordEditorCanvas: React.FC<A4WordEditorCanvasProps> = ({
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [serializeDataKey, autoSyncFromData, hasManualEdit]);
-
-    const handleEditorInput = () => {
-      if (readOnly || !editorRef.current) return;
-      setManualEditKey(templateIdentityKey);
-      if (onChangeHtml) {
-        onChangeHtml(enforceSignatureIntegrityHtml(editorRef.current.innerHTML, effectiveData, allowedRole));
-      }
-    };
 
     const applyTemplateVariant = (variant: KategoriTemplateSurat) => {
       insertedPegawaiRef.current = [];

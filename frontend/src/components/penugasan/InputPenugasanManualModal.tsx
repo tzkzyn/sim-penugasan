@@ -169,7 +169,7 @@ export const InputPenugasanManualModal = ({
       setFileDraftNama(undefined);
       return;
     }
-    const validationErr = validateDocumentFile(file);
+    const validationErr = await validateDocumentFile(file);
     if (validationErr) {
       setErrorMsg(validationErr);
       return;
@@ -242,7 +242,6 @@ export const InputPenugasanManualModal = ({
       return;
     }
 
-    const isSuperAdmin = user?.role === 'SUPER_ADMIN';
     const pengajuPegawai: Pegawai = user
       ? {
           id: user.id,
@@ -299,7 +298,7 @@ export const InputPenugasanManualModal = ({
         fileDraftUrl,
         fileDraftNama,
         isExternalSinde: true,
-        status: isSuperAdmin ? 'SURAT_TERBIT' : 'PERSETUJUAN_PIMPINAN',
+        status: 'SURAT_TERBIT',
       });
       resetForm();
       onSuccess?.(created);
@@ -478,7 +477,7 @@ export const InputPenugasanManualModal = ({
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Berkas Surat Tugas (PDF / DOC / DOCX, maks. 10 MB — opsional)
+              Berkas Surat Tugas (PDF / DOC / DOCX, maks. 3 MB — opsional)
             </label>
             <label className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-3 text-xs text-slate-600 hover:border-[#5A81FA] hover:bg-blue-50/40 transition cursor-pointer">
               <span className="inline-flex items-center gap-2 min-w-0">

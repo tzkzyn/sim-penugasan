@@ -1,13 +1,10 @@
 import axios from 'axios';
 import { axiosInstance } from './axiosInstance';
-import { dummyAjuanSuratTugas, dummyPegawaiList } from '@/data/dummyData';
 import type {
   AjuanSuratTugas,
   AppNotificationItem,
   Pegawai,
-  PengajuanCuti,
   PokjaItem,
-  TemplateSuratResmi,
 } from '@/types';
 
 const extractErrorInfo = (
@@ -79,10 +76,7 @@ const executeFallbackRequest = async <T>(
 export const apiService = {
   // 1. Surat Tugas
   getTugas: () =>
-    executeFallbackRequest(
-      () => axiosInstance.get<AjuanSuratTugas[]>('/tugas'),
-      dummyAjuanSuratTugas,
-    ),
+    executeFallbackRequest(() => axiosInstance.get<AjuanSuratTugas[]>('/tugas')),
   createTugas: (taskData: Partial<AjuanSuratTugas>) =>
     executeRequest(() => axiosInstance.post<AjuanSuratTugas>('/tugas', taskData)),
   updateStatusTugas: (id: string, status: string) =>
@@ -98,50 +92,22 @@ export const apiService = {
 
   // 3. Pegawai (PostgreSQL CRUD)
   getPegawai: () =>
-    executeFallbackRequest(
-      () => axiosInstance.get<Pegawai[]>('/pegawai'),
-      dummyPegawaiList,
-    ),
+    executeFallbackRequest(() => axiosInstance.get<Pegawai[]>('/pegawai')),
   createPegawai: (pegawaiData: Partial<Pegawai>) =>
     executeRequest(() => axiosInstance.post<Pegawai>('/pegawai', pegawaiData)),
+  createPegawaiBulk: (items: (Partial<Pegawai> & { rowNumber?: number })[]) =>
+    executeRequest(() =>
+      axiosInstance.post<{
+        inserted: Pegawai[];
+        skipped: { row: number; nama: string; nip: string; reason: string }[];
+      }>('/pegawai/bulk', { items }),
+    ),
   updatePegawai: (id: string, pegawaiData: Partial<Pegawai>) =>
     executeRequest(() => axiosInstance.patch<Pegawai>(`/pegawai/${id}`, pegawaiData)),
   deletePegawai: (id: string) =>
     executeRequest(() => axiosInstance.delete<Pegawai>(`/pegawai/${id}`)),
 
-  // 4. Template Surat Resmi (PostgreSQL CRUD)
-  getTemplates: () =>
-    executeFallbackRequest(() => axiosInstance.get<TemplateSuratResmi[]>('/templates')),
-  getTemplateById: (id: string) =>
-    executeFallbackRequest(() =>
-      axiosInstance.get<TemplateSuratResmi>(`/templates/${id}`),
-    ),
-  createTemplate: (templateData: Partial<TemplateSuratResmi>) =>
-    executeRequest(() =>
-      axiosInstance.post<TemplateSuratResmi>('/templates', templateData),
-    ),
-  updateTemplate: (id: string, templateData: Partial<TemplateSuratResmi>) =>
-    executeRequest(() =>
-      axiosInstance.patch<TemplateSuratResmi>(`/templates/${id}`, templateData),
-    ),
-  deleteTemplate: (id: string) =>
-    executeRequest(() =>
-      axiosInstance.delete<TemplateSuratResmi>(`/templates/${id}`),
-    ),
-
-  // 5. Pengajuan Cuti (PostgreSQL CRUD)
-  getCuti: () =>
-    executeFallbackRequest(() => axiosInstance.get<PengajuanCuti[]>('/cuti')),
-  createCuti: (cutiData: Partial<PengajuanCuti>) =>
-    executeRequest(() => axiosInstance.post<PengajuanCuti>('/cuti', cutiData)),
-  updateCuti: (id: string, cutiData: Partial<PengajuanCuti>) =>
-    executeRequest(() =>
-      axiosInstance.patch<PengajuanCuti>(`/cuti/${id}`, cutiData),
-    ),
-  deleteCuti: (id: string) =>
-    executeRequest(() => axiosInstance.delete<PengajuanCuti>(`/cuti/${id}`)),
-
-  // 6. Master Pokja (PostgreSQL CRUD)
+  // 4. Master Pokja (PostgreSQL CRUD)
   getPokja: () =>
     executeFallbackRequest(() => axiosInstance.get<PokjaItem[]>('/pokja')),
   createPokja: (pokjaData: { kode: string; nama: string; id?: string }) =>
@@ -178,13 +144,35 @@ export const apiService = {
     ),
 
   // 8. Auth Login & Kredensial
-  login: (identifier: string, password: string) =>
+  getCaptcha: () =>
+    executeRequest(() =>
+      axiosInstance.get<{
+        id: string;
+        image: string;
+        expiresIn: number;
+      }>('/auth/captcha'),
+    ),
+  login: (
+    identifier: string,
+    password: string,
+    captcha?: { id: string; answer: string },
+  ) =>
     executeRequest(() =>
       axiosInstance.post<{
         message: string;
-        token: string;
         user: Pegawai;
-      }>('/auth/login', { identifier, password }),
+      }>('/auth/login', {
+        identifier,
+        password,
+        captchaId: captcha?.id,
+        captchaAnswer: captcha?.answer,
+      }),
+    ),
+  me: () =>
+    executeRequest(() =>
+      axiosInstance.get<{
+        user: Pegawai;
+      }>('/auth/me'),
     ),
   changeCredentials: (data: {
     username: string;
@@ -197,5 +185,13 @@ export const apiService = {
         message: string;
         user: Pegawai;
       }>('/auth/change-credentials', data),
+    ),
+  logout: () => executeRequest(() => axiosInstance.post('/auth/logout')),
+  logAuditEvent: (action: string, detail?: string) =>
+    executeRequest(() =>
+      axiosInstance.post<{ success: boolean }>('/audit-log/event', {
+        action,
+        detail,
+      }),
     ),
 };

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   UserCheck,
@@ -7,9 +7,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { usePenugasan } from '@/context/PenugasanContext';
-import { usePokja } from '@/hooks/usePokja';
-import { buildUnitKerjaOptions } from '@/utils/penugasanHelpers';
-import type { Pegawai, UnitKerjaType } from '@/types';
+import type { Pegawai } from '@/types';
 
 interface EditAnggotaFormProps {
   pegawai: Pegawai;
@@ -18,23 +16,12 @@ interface EditAnggotaFormProps {
 }
 
 const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) => {
-  const { pokjas } = usePokja();
-  const unitOptions = useMemo(
-    () => buildUnitKerjaOptions(pokjas, [pegawai.unitKerja]),
-    [pokjas, pegawai.unitKerja],
-  );
-  const [formData, setFormData] = useState<{
-    nama: string;
-    nip: string;
-    jabatan: string;
-    unitKerja: UnitKerjaType;
-    email: string;
-  }>({
+  const [formData, setFormData] = useState({
     nama: pegawai.nama,
     nip: pegawai.nip,
+    pangkat: pegawai.pangkat || '',
+    golongan: pegawai.golongan || '',
     jabatan: pegawai.jabatan,
-    unitKerja: pegawai.unitKerja,
-    email: pegawai.email || '',
   });
   const [isSaved, setIsSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,13 +32,24 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
     if (isSubmitting) return;
     setErrorMsg(null);
 
+    const nama = formData.nama.trim();
+    const nip = formData.nip.trim();
+    const pangkat = formData.pangkat.trim();
+    const golongan = formData.golongan.trim();
+    const jabatan = formData.jabatan.trim();
+
+    if (!nama || !nip || !pangkat || !golongan || !jabatan) {
+      setErrorMsg('Nama, NIP, Pangkat, Golongan, dan Jabatan wajib diisi.');
+      return;
+    }
+
     setIsSubmitting(true);
     const payload: Partial<Pegawai> = {
-      nama: formData.nama.trim(),
-      nip: formData.nip.trim(),
-      jabatan: formData.jabatan.trim(),
-      unitKerja: formData.unitKerja,
-      email: formData.email.trim(),
+      nama,
+      nip,
+      pangkat,
+      golongan,
+      jabatan,
     };
 
     const res = await onSave(pegawai.id, payload);
@@ -113,18 +111,33 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
 
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-            Email Kedinasan
+            Golongan
           </label>
           <input
-            type="email"
+            type="text"
             required
-            value={formData.email}
-            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            placeholder="Contoh: III/c"
+            value={formData.golongan}
+            onChange={(e) => setFormData({ ...formData, golongan: e.target.value })}
             className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
           />
         </div>
 
         <div>
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Pangkat
+          </label>
+          <input
+            type="text"
+            required
+            placeholder="Contoh: Penata"
+            value={formData.pangkat}
+            onChange={(e) => setFormData({ ...formData, pangkat: e.target.value })}
+            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+          />
+        </div>
+
+        <div className="md:col-span-2">
           <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
             Jabatan / Posisi
           </label>
@@ -135,23 +148,6 @@ const EditAnggotaForm = ({ pegawai, onSave, onCancel }: EditAnggotaFormProps) =>
             onChange={(e) => setFormData({ ...formData, jabatan: e.target.value })}
             className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
           />
-        </div>
-
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-            Unit Kerja / POKJA
-          </label>
-          <select
-            value={formData.unitKerja}
-            onChange={(e) => setFormData({ ...formData, unitKerja: e.target.value as UnitKerjaType })}
-            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 bg-white"
-          >
-            {unitOptions.map((unit) => (
-              <option key={unit.kode} value={unit.kode}>
-                {unit.label}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
@@ -215,7 +211,7 @@ export const EditAnggotaPage = () => {
         >
           {pegawaiList.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.nama} ({p.unitKerja}) - NIP: {p.nip}
+              {p.nama} - NIP: {p.nip}
             </option>
           ))}
         </select>

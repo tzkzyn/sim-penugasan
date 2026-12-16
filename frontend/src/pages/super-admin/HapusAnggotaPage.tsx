@@ -118,7 +118,7 @@ export const HapusAnggotaPage = () => {
         >
           {pegawaiList.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.nama} ({p.unitKerja}) - NIP: {p.nip}
+              {p.nama} - NIP: {p.nip}
             </option>
           ))}
         </select>
@@ -136,11 +136,13 @@ export const HapusAnggotaPage = () => {
             />
             <div className="min-w-0 flex-1">
               <h3 className="font-bold text-base text-slate-800">{currentPegawai.nama}</h3>
-              <p className="text-xs text-slate-500">NIP: {currentPegawai.nip} • {currentPegawai.email || '-'}</p>
+              <p className="text-xs text-slate-500">NIP: {currentPegawai.nip}</p>
               <div className="flex items-center gap-2 mt-1">
-                <span className="text-xs font-semibold bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-md">
-                  Unit: {currentPegawai.unitKerja}
-                </span>
+                {(currentPegawai.pangkat || currentPegawai.golongan) && (
+                  <span className="text-xs font-semibold bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-md">
+                    {[currentPegawai.pangkat, currentPegawai.golongan].filter(Boolean).join(' / ')}
+                  </span>
+                )}
                 <span className="text-xs font-medium text-slate-600">{currentPegawai.jabatan}</span>
               </div>
             </div>

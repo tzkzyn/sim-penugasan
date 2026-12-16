@@ -1,13 +1,11 @@
 import postgres from 'postgres';
 import { hashPassword } from '../modules/auth/crypto.util';
 import {
-  DEFAULT_POKJA_SEED,
   PegawaiEntity,
   SuratTugasEntity,
   asText,
   deriveUsername,
   normalizeRole,
-  normalizeUnitKerja,
 } from './db-entities';
 
 /**
@@ -25,15 +23,13 @@ export async function ensureDatabaseSchemaAndSeed(
       id VARCHAR(40) PRIMARY KEY,
       nama VARCHAR(120) NOT NULL,
       nip VARCHAR(25) NOT NULL UNIQUE,
-      unit_kerja VARCHAR(20) NOT NULL,
+      pangkat VARCHAR(60),
+      golongan VARCHAR(30),
       jabatan VARCHAR(120) NOT NULL,
-      pangkat_golongan VARCHAR(50),
-      telepon VARCHAR(20),
-      email VARCHAR(100),
-      foto_avatar TEXT,
       username VARCHAR(50),
-      password VARCHAR(180) NOT NULL DEFAULT 'password123',
-      role VARCHAR(20) NOT NULL DEFAULT 'ADMIN',
+      password VARCHAR(180) NOT NULL DEFAULT '',
+      role VARCHAR(20) NOT NULL DEFAULT 'PEGAWAI',
+      token_version INTEGER NOT NULL DEFAULT 1,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
@@ -41,30 +37,55 @@ export async function ensureDatabaseSchemaAndSeed(
 
   await sql`
     ALTER TABLE pegawai
-      ADD COLUMN IF NOT EXISTS password VARCHAR(180) NOT NULL DEFAULT 'password123'
+      ADD COLUMN IF NOT EXISTS pangkat VARCHAR(60),
+      ADD COLUMN IF NOT EXISTS golongan VARCHAR(30),
+      ADD COLUMN IF NOT EXISTS password VARCHAR(180) NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 1
   `;
+
+  if (process.env.RUN_LEGACY_CLEANUP === 'true') {
+    await sql`
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'pegawai' AND column_name = 'pangkat_golongan'
+        ) THEN
+          UPDATE pegawai
+          SET pangkat = COALESCE(NULLIF(pangkat, ''), pangkat_golongan)
+          WHERE pangkat_golongan IS NOT NULL AND pangkat_golongan <> '';
+        END IF;
+      END $$;
+    `;
+
+    await sql`
+      ALTER TABLE pegawai
+        DROP COLUMN IF EXISTS unit_kerja,
+        DROP COLUMN IF EXISTS pangkat_golongan,
+        DROP COLUMN IF EXISTS telepon,
+        DROP COLUMN IF EXISTS email,
+        DROP COLUMN IF EXISTS foto_avatar
+    `;
+  }
 
   await sql`
     ALTER TABLE pegawai
       ALTER COLUMN id TYPE VARCHAR(40),
       ALTER COLUMN nama TYPE VARCHAR(120) USING LEFT(nama, 120),
       ALTER COLUMN nip TYPE VARCHAR(25) USING LEFT(nip, 25),
-      ALTER COLUMN unit_kerja TYPE VARCHAR(20) USING LEFT(unit_kerja, 20),
+      ALTER COLUMN pangkat TYPE VARCHAR(60) USING LEFT(pangkat, 60),
+      ALTER COLUMN golongan TYPE VARCHAR(30) USING LEFT(golongan, 30),
       ALTER COLUMN jabatan TYPE VARCHAR(120) USING LEFT(jabatan, 120),
-      ALTER COLUMN pangkat_golongan TYPE VARCHAR(50) USING LEFT(pangkat_golongan, 50),
-      ALTER COLUMN telepon TYPE VARCHAR(20) USING LEFT(telepon, 20),
-      ALTER COLUMN email TYPE VARCHAR(100) USING LEFT(email, 100),
       ALTER COLUMN username TYPE VARCHAR(50) USING LEFT(username, 50),
       ALTER COLUMN password TYPE VARCHAR(180) USING LEFT(password, 180),
       ALTER COLUMN role TYPE VARCHAR(20) USING LEFT(role, 20)
   `;
 
   await sql`
-    UPDATE pegawai
-    SET username = LOWER(SPLIT_PART(email, '@', 1))
-    WHERE (username IS NULL OR username = '')
-      AND email IS NOT NULL
-      AND email LIKE '%@%'
+    CREATE UNIQUE INDEX IF NOT EXISTS pegawai_username_lower_unique
+    ON pegawai (LOWER(username))
+    WHERE username IS NOT NULL AND username <> ''
   `;
 
   await sql`
@@ -100,13 +121,15 @@ export async function ensureDatabaseSchemaAndSeed(
       ALTER COLUMN status TYPE VARCHAR(30) USING LEFT(status, 30)
   `;
 
-  await sql`
-    DROP TABLE IF EXISTS template_surat CASCADE
-  `;
+  if (process.env.RUN_LEGACY_CLEANUP === 'true') {
+    await sql`
+      DROP TABLE IF EXISTS template_surat CASCADE
+    `;
 
-  await sql`
-    DROP TABLE IF EXISTS pengajuan_cuti CASCADE
-  `;
+    await sql`
+      DROP TABLE IF EXISTS pengajuan_cuti CASCADE
+    `;
+  }
 
   await sql`
     CREATE TABLE IF NOT EXISTS pokja (
@@ -124,17 +147,6 @@ export async function ensureDatabaseSchemaAndSeed(
       ALTER COLUMN kode TYPE VARCHAR(20) USING LEFT(kode, 20),
       ALTER COLUMN nama TYPE VARCHAR(120) USING LEFT(nama, 120)
   `;
-
-  for (const seedPokja of DEFAULT_POKJA_SEED) {
-    await sql`
-      INSERT INTO pokja (id, kode, nama)
-      SELECT ${seedPokja.id}, ${seedPokja.kode}, ${seedPokja.nama}
-      WHERE NOT EXISTS (
-        SELECT 1 FROM pokja
-        WHERE id = ${seedPokja.id} OR LOWER(kode) = LOWER(${seedPokja.kode})
-      )
-    `;
-  }
 
   await sql`
     CREATE TABLE IF NOT EXISTS notifikasi (
@@ -163,6 +175,26 @@ export async function ensureDatabaseSchemaAndSeed(
       ALTER COLUMN category TYPE VARCHAR(20) USING LEFT(category, 20)
   `;
 
+  await sql`
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id VARCHAR(50) PRIMARY KEY,
+      actor_id VARCHAR(40),
+      actor_nama VARCHAR(120),
+      actor_role VARCHAR(20),
+      action VARCHAR(50) NOT NULL,
+      target_type VARCHAR(40),
+      target_id VARCHAR(60),
+      detail TEXT,
+      ip_address VARCHAR(80),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_audit_log_created_at
+    ON audit_log (created_at DESC)
+  `;
+
   const [{ total: pegawaiCount }] = await sql<[{ total: number }]>`
     SELECT COUNT(*)::int AS total FROM pegawai
   `;
@@ -171,23 +203,19 @@ export async function ensureDatabaseSchemaAndSeed(
     for (const p of inMemoryPegawai) {
       const seedUsername =
         p.username?.trim().toLowerCase() ||
-        deriveUsername(p.email, p.nama, p.nip);
+        deriveUsername(undefined, p.nama, p.nip);
       await sql`
         INSERT INTO pegawai (
-          id, nama, nip, unit_kerja, jabatan, pangkat_golongan,
-          telepon, email, foto_avatar, username, password, role
+          id, nama, nip, pangkat, golongan, jabatan, username, password, role
         ) VALUES (
           ${p.id},
           ${p.nama},
           ${p.nip},
-          ${normalizeUnitKerja(p.unitKerja)},
+          ${p.pangkat ?? null},
+          ${p.golongan ?? null},
           ${p.jabatan},
-          ${p.pangkatGolongan ?? null},
-          ${p.telepon ?? null},
-          ${p.email ?? null},
-          ${p.fotoAvatar ?? null},
           ${seedUsername},
-          ${hashPassword(p.password || 'password123')},
+          ${p.password ? hashPassword(p.password) : ''},
           ${normalizeRole(p.role)}
         )
         ON CONFLICT (id) DO NOTHING
@@ -198,7 +226,7 @@ export async function ensureDatabaseSchemaAndSeed(
   const plainPasswordRows = await sql<{ id: string; password: string }[]>`
     SELECT id, password
     FROM pegawai
-    WHERE password IS NOT NULL AND password NOT LIKE 'scrypt:%'
+    WHERE password IS NOT NULL AND password <> '' AND password NOT LIKE 'scrypt:%'
   `;
   for (const row of plainPasswordRows) {
     await sql`

@@ -29,6 +29,7 @@ describe('TugasService', () => {
   let findUnique: jest.Mock;
   let createTask: jest.Mock;
   let updateTask: jest.Mock;
+  let auditRecord: jest.Mock;
 
   beforeEach(() => {
     findMany = jest.fn().mockResolvedValue([baseTask]);
@@ -40,8 +41,12 @@ describe('TugasService', () => {
       (args: { where: { id: string }; data: Record<string, unknown> }) =>
         Promise.resolve({ ...baseTask, ...args.data, id: args.where.id }),
     );
+    auditRecord = jest.fn().mockResolvedValue(undefined);
 
     const prismaMock = {
+      auditLog: {
+        record: auditRecord,
+      },
       suratTugas: {
         findMany,
         findUnique,
@@ -95,6 +100,41 @@ describe('TugasService', () => {
         status: 'DRAFT',
       }),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('menolak file tugas yang melebihi batas ukuran data URL', async () => {
+    await expect(
+      service.create({
+        ...baseTask,
+        id: 'st-oversize',
+        nomorSurat: 'ST/OVERSIZE/2026',
+        fileLaporanUrl: `data:application/pdf;base64,${'A'.repeat(4_500_000)}`,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('mencatat audit pembuatan tugas beserta aktor', async () => {
+    const created = await service.create(
+      {
+        ...baseTask,
+        id: 'st-audit',
+        nomorSurat: 'ST/AUDIT/2026',
+        tanggalMulai: '2026-12-10',
+        tanggalSelesai: '2026-12-11',
+      },
+      'ADMIN',
+      { id: 'peg-03', nama: 'Admin Penugasan', role: 'ADMIN' },
+    );
+
+    expect(created.id).toBe('st-audit');
+    expect(auditRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: 'peg-03',
+        actorNama: 'Admin Penugasan',
+        action: 'TUGAS_CREATED',
+        targetId: 'st-audit',
+      }),
+    );
   });
 
   it('mendeteksi bentrok jadwal lintas hari namun mengizinkan jam tidak tumpang tindih', async () => {
@@ -545,7 +585,8 @@ describe('TugasService', () => {
             nip: '198801012012011005',
             unitKerja: 'RBI',
             jabatan: 'Pelaksana',
-            pangkatGolongan: 'Penata / III/c',
+            pangkat: 'Penata',
+            golongan: 'III/c',
             email: 'rahmat@pemda.go.id',
             telepon: '081300001111',
             username: 'rahmat.hidayat',
@@ -574,7 +615,8 @@ describe('TugasService', () => {
             nip: '198801012012011005',
             unitKerja: 'RBI',
             jabatan: 'Pelaksana',
-            pangkatGolongan: 'Penata / III/c',
+            pangkat: 'Penata',
+            golongan: 'III/c',
             email: 'rahmat@pemda.go.id',
             telepon: '081300001111',
             password: 'password123',
@@ -598,11 +640,12 @@ describe('TugasService', () => {
     expect(listForUser[0].nip).toBe('197805122002121003');
     expect(listForUser[0].email).toBe('mulyadi@pemda.go.id');
 
-    // Rekan satu tim (Opsi B): NIP dan pangkatGolongan tampil untuk cetak SPT resmi,
+    // Rekan satu tim (Opsi B): NIP, pangkat, dan golongan tampil untuk cetak SPT resmi,
     // sedangkan kredensial & kontak pribadi tetap terhapus.
     expect(listForUser[1].password).toBeUndefined();
     expect(listForUser[1].nip).toBe('198801012012011005');
-    expect(listForUser[1].pangkatGolongan).toBe('Penata / III/c');
+    expect(listForUser[1].pangkat).toBe('Penata');
+    expect(listForUser[1].golongan).toBe('III/c');
     expect(listForUser[1].email).toBeUndefined();
     expect(listForUser[1].telepon).toBeUndefined();
     expect(listForUser[1].username).toBeUndefined();

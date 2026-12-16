@@ -1,19 +1,34 @@
 export type UnitKerjaBackend = string;
 export type RoleBackend = 'SUPER_ADMIN' | 'ADMIN' | 'PEGAWAI';
 
+export interface AuditActor {
+  id?: string;
+  nama?: string;
+  role?: string;
+}
+
+export const toAuditActor = (
+  user?: { sub?: string; nama?: string; role?: string },
+): AuditActor | undefined =>
+  user
+    ? {
+        id: user.sub,
+        nama: user.nama,
+        role: user.role,
+      }
+    : undefined;
+
 export interface PegawaiEntity {
   id: string;
   nama: string;
   nip: string;
-  unitKerja: UnitKerjaBackend;
+  pangkat?: string;
+  golongan?: string;
   jabatan: string;
-  pangkatGolongan?: string;
-  telepon?: string;
-  email?: string;
-  fotoAvatar?: string;
   username?: string;
   password?: string;
   role: RoleBackend;
+  tokenVersion?: number;
 }
 
 export interface SuratTugasEntity {
@@ -52,27 +67,31 @@ export interface NotifikasiEntity {
   updatedAt?: string;
 }
 
+export interface AuditLogEntity {
+  id: string;
+  actorId?: string;
+  actorNama?: string;
+  actorRole?: string;
+  action: string;
+  targetType?: string;
+  targetId?: string;
+  detail?: string;
+  ipAddress?: string;
+  createdAt?: string;
+}
+
 export interface PegawaiDbRow {
   id: string;
   nama: string;
   nip: string;
-  unit_kerja: string;
+  pangkat: string | null;
+  golongan: string | null;
   jabatan: string;
-  pangkat_golongan: string | null;
-  telepon: string | null;
-  email: string | null;
-  foto_avatar: string | null;
   username: string | null;
   password: string | null;
   role: string;
+  token_version?: number | null;
 }
-
-export const DEFAULT_POKJA_SEED: PokjaEntity[] = [
-  { id: 'pokja-01', kode: 'RBI', nama: 'Reformasi Birokrasi' },
-  { id: 'pokja-02', kode: 'Fastingkom', nama: 'Fasilitas & Mutu' },
-  { id: 'pokja-03', kode: 'Kepeg', nama: 'Kepegawaian' },
-  { id: 'pokja-04', kode: 'PM', nama: 'Penjaminan Mutu' },
-];
 
 const VALID_ROLES = new Set<RoleBackend>([
   'SUPER_ADMIN',
@@ -195,16 +214,15 @@ const PRIVILEGED_PEGAWAI_READ_ROLES = new Set([
 ]);
 
 export const isPrivilegedPegawaiReader = (role?: string): boolean =>
-  PRIVILEGED_PEGAWAI_READ_ROLES.has((role || 'ADMIN').trim().toUpperCase());
+  PRIVILEGED_PEGAWAI_READ_ROLES.has((role || '').trim().toUpperCase());
 
 type DirectoryPegawaiSource = {
   id?: unknown;
   nama?: unknown;
   nip?: unknown;
-  unitKerja?: unknown;
+  pangkat?: unknown;
+  golongan?: unknown;
   jabatan?: unknown;
-  pangkatGolongan?: unknown;
-  fotoAvatar?: unknown;
   role?: unknown;
 };
 
@@ -221,19 +239,22 @@ export const toDirectoryPegawai = <T extends DirectoryPegawaiSource>(
       pegawai.nip.trim()
         ? pegawai.nip
         : '-',
-    unitKerja: pegawai.unitKerja,
     jabatan: pegawai.jabatan,
     role: pegawai.role,
   };
   if (
     options?.includeOfficialSptFields &&
-    typeof pegawai.pangkatGolongan === 'string' &&
-    pegawai.pangkatGolongan.trim()
+    typeof pegawai.pangkat === 'string' &&
+    pegawai.pangkat.trim()
   ) {
-    directory.pangkatGolongan = pegawai.pangkatGolongan;
+    directory.pangkat = pegawai.pangkat;
   }
-  if (pegawai.fotoAvatar !== undefined) {
-    directory.fotoAvatar = pegawai.fotoAvatar;
+  if (
+    options?.includeOfficialSptFields &&
+    typeof pegawai.golongan === 'string' &&
+    pegawai.golongan.trim()
+  ) {
+    directory.golongan = pegawai.golongan;
   }
   return directory as T;
 };
@@ -305,14 +326,15 @@ export const mapRowToPegawai = (row: PegawaiDbRow): PegawaiEntity => ({
   id: row.id,
   nama: row.nama,
   nip: row.nip,
-  unitKerja: normalizeUnitKerja(row.unit_kerja),
+  pangkat: row.pangkat ?? undefined,
+  golongan: row.golongan ?? undefined,
   jabatan: row.jabatan,
-  pangkatGolongan: row.pangkat_golongan ?? undefined,
-  telepon: row.telepon ?? undefined,
-  email: row.email ?? undefined,
-  fotoAvatar: row.foto_avatar ?? undefined,
   username: row.username ?? undefined,
   role: normalizeRole(row.role),
+  tokenVersion:
+    typeof row.token_version === 'number' && row.token_version > 0
+      ? row.token_version
+      : 1,
 });
 
 export const parseJsonPayload = <T>(payload: unknown): T => {

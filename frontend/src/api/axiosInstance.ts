@@ -1,20 +1,17 @@
 import axios from 'axios';
+import {
+  AUTH_STORAGE_KEY,
+  clearStoredSession,
+  SESSION_EXPIRED_NOTICE_KEY,
+} from '@/utils/clientSession';
 
 export const axiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api', // Server NestJS
+  baseURL: import.meta.env?.VITE_API_URL || '/api', // Server NestJS
   timeout: 10000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
-});
-
-// Opsional: Interceptor untuk mengirimkan token JWT jika nanti menggunakan Auth
-axiosInstance.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
 });
 
 axiosInstance.interceptors.response.use(
@@ -24,17 +21,16 @@ axiosInstance.interceptors.response.use(
       const reqUrl = String(error.config?.url || '');
       const isAuthAction =
         reqUrl.includes('/auth/login') ||
+        reqUrl.includes('/auth/logout') ||
         reqUrl.includes('/auth/change-credentials');
       if (
         !isAuthAction &&
         typeof window !== 'undefined' &&
-        localStorage.getItem('token')
+        localStorage.getItem(AUTH_STORAGE_KEY)
       ) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('sim_penugasan_user');
-        localStorage.removeItem('sim_penugasan_session_expires_at');
+        clearStoredSession();
         localStorage.setItem(
-          'sim_session_expired_notice',
+          SESSION_EXPIRED_NOTICE_KEY,
           'Sesi Anda telah berakhir atau tidak valid. Silakan masuk kembali.',
         );
         if (!window.location.pathname.endsWith('/auth/login')) {

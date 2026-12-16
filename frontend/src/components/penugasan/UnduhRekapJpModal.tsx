@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FileImage, FileText, Printer, X } from 'lucide-react';
+import { apiService } from '@/api/apiService';
 import type { AjuanSuratTugas, Pegawai } from '@/types';
 import { getPegawaiDinasStats, resolveLivePegawai } from '@/utils/penugasanHelpers';
 
@@ -293,6 +294,10 @@ export const UnduhRekapJpModal = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    void apiService.logAuditEvent(
+      'EXPORT_DATA',
+      `Rekap penugasan ${periodeLabel} (${format})`,
+    );
     onClose();
   };
 
@@ -322,11 +327,19 @@ export const UnduhRekapJpModal = ({
           </style>
         </head>
         <body>
-          <img src="${imgData}" alt="Rekap Penugasan Pegawai" onload="window.focus(); window.print();" />
+          <img src="${imgData}" alt="Rekap Penugasan Pegawai" />
         </body>
       </html>
     `);
     printWin.document.close();
+    printWin.addEventListener('load', () => {
+      printWin.focus();
+      printWin.print();
+    });
+    void apiService.logAuditEvent(
+      'EXPORT_DATA',
+      `Rekap penugasan ${periodeLabel} (PDF)`,
+    );
     onClose();
   };
 

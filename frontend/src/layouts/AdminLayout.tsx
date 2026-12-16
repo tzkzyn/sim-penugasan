@@ -21,8 +21,8 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
   const isMobileMenuOpen = mobileMenuPath === location.pathname;
   const setIsMobileMenuOpen = (open: boolean) => setMobileMenuPath(open ? location.pathname : null);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/auth/login');
   };
 
@@ -72,7 +72,7 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
               <div className="pt-4 border-t border-[#CDDEFF]/40">
                 <button
                   type="button"
-                  onClick={handleLogout}
+                  onClick={() => void handleLogout()}
                   title={isSidebarCollapsed ? 'Keluar' : undefined}
                   className={`w-full flex items-center gap-3 rounded-xl border border-transparent py-2.5 text-sm font-medium text-[#5A81FA]/80 hover:border-[#CDDEFF]/70 hover:bg-[#F2F5FF]/60 hover:text-[#5A81FA] transition cursor-pointer ${
                     isSidebarCollapsed ? 'justify-center px-0' : 'px-4'
@@ -132,7 +132,7 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
               <div className="relative z-10 pt-4 border-t border-slate-200/80">
                 <button
                   type="button"
-                  onClick={handleLogout}
+                  onClick={() => void handleLogout()}
                   className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2.5 text-sm font-semibold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" /> Keluar
@@ -148,7 +148,7 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
             user={user}
             prefix={prefix}
             onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
-            onLogout={handleLogout}
+            onLogout={() => void handleLogout()}
           />
           <main className="p-4 sm:p-6">{children}</main>
         </div>

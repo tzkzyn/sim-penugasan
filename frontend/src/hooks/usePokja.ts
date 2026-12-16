@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiService } from '@/api/apiService';
 import type { PokjaItem } from '@/types';
-import { DEFAULT_POKJA_ITEMS } from '@/utils/penugasanHelpers';
 
 const POKJA_STORAGE_KEY = 'sim_pokjas';
 
@@ -17,7 +16,7 @@ const readStoredPokja = (): PokjaItem[] => {
   } catch {
     // ignore storage errors
   }
-  return [...DEFAULT_POKJA_ITEMS];
+  return [];
 };
 
 const writeStoredPokja = (list: PokjaItem[]) => {
@@ -39,7 +38,7 @@ export const usePokja = () => {
     const fetchPokja = async () => {
       const res = await apiService.getPokja();
       if (active && res.success && Array.isArray(res.data)) {
-        const nextPokjas = res.data.length > 0 ? res.data : [...DEFAULT_POKJA_ITEMS];
+        const nextPokjas = res.data;
         setPokjas(nextPokjas);
         writeStoredPokja(nextPokjas);
       }

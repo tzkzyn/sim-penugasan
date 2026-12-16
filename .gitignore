@@ -14,6 +14,8 @@ lerna-debug.log*
 
 # Environment files
 .env
+.env.*
+!.env.example
 .env.local
 .env.*.local
 
@@ -23,6 +25,7 @@ lerna-debug.log*
 .DS_Store
 
 # Private and Local Rule File
+aturan/
 backend/*_storage.json
 Hasil_analisis.txt
 Hasil_perbaikan.txt

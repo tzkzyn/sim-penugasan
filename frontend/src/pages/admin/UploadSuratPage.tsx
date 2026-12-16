@@ -18,10 +18,10 @@ export const UploadSuratPage = () => {
   const [errorMsg, setErrorMsg] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
-  const handleSelectFile = (candidate: File | null) => {
+  const handleSelectFile = async (candidate: File | null) => {
     setErrorMsg('');
     if (!candidate) return;
-    const validationError = validateDocumentFile(candidate);
+    const validationError = await validateDocumentFile(candidate);
     if (validationError) {
       setErrorMsg(validationError);
       return;
@@ -76,14 +76,14 @@ export const UploadSuratPage = () => {
     e.stopPropagation();
     setDragActive(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleSelectFile(e.dataTransfer.files[0]);
+      void handleSelectFile(e.dataTransfer.files[0]);
     }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     e.preventDefault();
     if (e.target.files && e.target.files[0]) {
-      handleSelectFile(e.target.files[0]);
+      void handleSelectFile(e.target.files[0]);
     }
   };
 
@@ -163,7 +163,7 @@ export const UploadSuratPage = () => {
                   <UploadCloud className="h-8 w-8" />
                 </div>
                 <p className="text-sm font-bold text-slate-800">Klik atau seret file ke area ini</p>
-                <p className="mt-1 text-xs text-slate-400">Format yang didukung: PDF, DOC, DOCX (Max. 10 MB)</p>
+                <p className="mt-1 text-xs text-slate-400">Format yang didukung: PDF, DOC, DOCX (Max. 3 MB)</p>
               </div>
             ) : (
               <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 p-4 animate-in fade-in slide-in-from-bottom-2 duration-300">

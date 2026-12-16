@@ -182,6 +182,14 @@ export const buildPegawaiTableHtml = (
           },
         ];
 
+  const formatPangkatGolongan = (peg: Pegawai): string => {
+    const combined = [peg.pangkat, peg.golongan]
+      .map((item) => (typeof item === 'string' ? item.trim() : ''))
+      .filter(Boolean)
+      .join(', ');
+    return combined || peg.pangkatGolongan?.trim() || '-';
+  };
+
   if (kategori === 'INDIVIDU') {
     const peg = daftarPegawai[0];
     return `
@@ -202,13 +210,13 @@ export const buildPegawaiTableHtml = (
           <td width="28" style="width:28px;padding:2px 0;">&nbsp;</td>
           <td width="185" style="width:185px;padding:2px 0;">Pangkat dan Golongan</td>
           <td width="14" style="width:14px;padding:2px 0;">:</td>
-          <td style="padding:2px 0;">${escapeHtml(peg.pangkatGolongan || 'Penata Tingkat I, III/d')}</td>
+          <td style="padding:2px 0;">${escapeHtml(formatPangkatGolongan(peg))}</td>
         </tr>
         <tr>
           <td width="28" style="width:28px;padding:2px 0;">&nbsp;</td>
           <td width="185" style="width:185px;padding:2px 0;">jabatan</td>
           <td width="14" style="width:14px;padding:2px 0;">:</td>
-          <td style="padding:2px 0;">${escapeHtml(peg.jabatan || 'Pranata Laboratorium Pendidikan Ahli Muda')}</td>
+          <td style="padding:2px 0;">${escapeHtml(peg.jabatan || '-')}</td>
         </tr>
       </table>
     `;
@@ -239,14 +247,14 @@ export const buildPegawaiTableHtml = (
             <td width="22" style="width:22px;">&nbsp;</td>
             <td width="170" style="width:170px;padding:2px 0;">Pangkat dan Golongan</td>
             <td width="14" style="width:14px;">:</td>
-            <td style="padding:2px 0;">${escapeHtml(peg.pangkatGolongan || 'Penata Tingkat I, III/d')}</td>
+            <td style="padding:2px 0;">${escapeHtml(formatPangkatGolongan(peg))}</td>
           </tr>
           <tr>
             <td width="28" style="width:28px;padding:2px 0;">&nbsp;</td>
             <td width="22" style="width:22px;">&nbsp;</td>
             <td width="170" style="width:170px;padding:2px 0;">jabatan</td>
             <td width="14" style="width:14px;">:</td>
-            <td style="padding:2px 0;">${escapeHtml(peg.jabatan || 'Pelaksana Teknis')}</td>
+            <td style="padding:2px 0;">${escapeHtml(peg.jabatan || '-')}</td>
           </tr>
         </table>
       `,
@@ -263,8 +271,8 @@ export const buildPegawaiTableHtml = (
         <td style="text-align:center;font-weight:400;border:1px solid #334155;padding:6px;">${idx + 1}</td>
         <td style="font-weight:400;border:1px solid #334155;padding:6px;">${escapeHtml(peg.nama)}</td>
         <td style="text-align:center;border:1px solid #334155;padding:6px;">${escapeHtml(peg.nip || '-')}</td>
-        <td style="text-align:center;border:1px solid #334155;padding:6px;">${escapeHtml(peg.pangkatGolongan || 'Penata Tingkat I, III/d')}</td>
-        <td style="border:1px solid #334155;padding:6px;">${escapeHtml(peg.jabatan || 'Pelaksana Teknis')}</td>
+        <td style="text-align:center;border:1px solid #334155;padding:6px;">${escapeHtml(formatPangkatGolongan(peg))}</td>
+        <td style="border:1px solid #334155;padding:6px;">${escapeHtml(peg.jabatan || '-')}</td>
       </tr>`,
     )
     .join('');

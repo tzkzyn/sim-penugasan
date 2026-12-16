@@ -31,7 +31,8 @@ registerHooks({
       if (resolved) return nextResolve(resolved, context);
     } else if (
       (specifier.startsWith('./') || specifier.startsWith('../')) &&
-      context.parentURL?.startsWith('file://')
+      context.parentURL?.startsWith('file://') &&
+      !context.parentURL.includes('/node_modules/')
     ) {
       const parentDir = path.dirname(fileURLToPath(context.parentURL));
       const resolved = resolveTsCandidate(path.resolve(parentDir, specifier));
@@ -126,8 +127,7 @@ void test('Unit Test Utilitas Frontend', async (t) => {
 
     assert.equal(formatter.getRoleBasePath('SUPER_ADMIN'), '/super-admin');
     assert.equal(formatter.getRoleBasePath('ADMIN'), '/admin');
-    assert.equal(formatter.getRoleBasePath('APPROVAL'), '/approval');
-    assert.equal(formatter.getRoleBasePath('PEGAWAI'), '/user');
+    assert.equal(formatter.getRoleBasePath('PEGAWAI'), '/admin');
     assert.equal(formatter.getAdminBasePath('SUPER_ADMIN'), '/super-admin');
     assert.equal(formatter.getAdminBasePath('ADMIN'), '/admin');
 
@@ -413,7 +413,6 @@ void test('Unit Test Utilitas Frontend', async (t) => {
     ]);
 
     const fallbackOptions = penugasanHelpers.buildUnitKerjaOptions([]);
-    assert.equal(fallbackOptions.length, 4);
-    assert.equal(fallbackOptions[0].kode, 'RBI');
+    assert.equal(fallbackOptions.length, 0);
   });
 });

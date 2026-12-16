@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { SESSION_EXPIRED_NOTICE_KEY } from '@/context/AuthContext';
+import { SESSION_EXPIRED_NOTICE_KEY } from '@/utils/clientSession';
 import { Captcha } from '@/components/ui/captcha';
 import {
   User,
@@ -21,7 +21,8 @@ export const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [userCaptcha, setUserCaptcha] = useState('');
-  const [generatedCaptcha, setGeneratedCaptcha] = useState('');
+  const [captchaId, setCaptchaId] = useState('');
+  const [captchaVersion, setCaptchaVersion] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(() => {
@@ -149,26 +150,22 @@ export const LoginPage: React.FC = () => {
       setErrorMsg('Silakan masukkan Password Anda.');
       return;
     }
+    if (!captchaId) {
+      setErrorMsg('CAPTCHA belum siap. Tunggu sebentar atau muat ulang CAPTCHA.');
+      return;
+    }
     if (!userCaptcha.trim()) {
       setErrorMsg('Silakan masukkan kode CAPTCHA keamanan.');
       return;
     }
 
-    // 2. Validasi CAPTCHA (case insensitive)
-    if (userCaptcha.trim().toLowerCase() !== generatedCaptcha.toLowerCase()) {
-      const locked = recordFailedAttempt();
-      setErrorMsg(
-        locked
-          ? 'Terlalu banyak percobaan gagal. Login dikunci sementara selama 30 detik.'
-          : 'Kode CAPTCHA tidak cocok! Silakan coba lagi.'
-      );
-      return;
-    }
-
-    // 3. Proses Login
+    // 2. Proses Login dengan validasi CAPTCHA di server
     setIsLoading(true);
     void (async () => {
-      const res = await login(username, password);
+      const res = await login(username, password, {
+        id: captchaId,
+        answer: userCaptcha.trim(),
+      });
       setIsLoading(false);
 
       if (res.success) {
@@ -185,6 +182,8 @@ export const LoginPage: React.FC = () => {
         }, 700);
       } else {
         const locked = recordFailedAttempt();
+        setUserCaptcha('');
+        setCaptchaVersion((value) => value + 1);
         setErrorMsg(
           locked
             ? 'Terlalu banyak percobaan gagal (5x). Login dikunci sementara 30 detik. Jika lupa password, klik "Lupa password?".'
@@ -293,7 +292,7 @@ export const LoginPage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 items-center">
-                <Captcha onCaptchaChange={setGeneratedCaptcha} />
+                <Captcha key={captchaVersion} onCaptchaChange={setCaptchaId} />
 
                 <input
                   type="text"
@@ -302,7 +301,7 @@ export const LoginPage: React.FC = () => {
                   placeholder="Ketik kode"
                   aria-label="Kode CAPTCHA"
                   className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#5A81FA] focus:ring-2 focus:ring-[#5A81FA]/20 uppercase font-mono tracking-wider text-center transition-all"
-                  maxLength={6}
+                  maxLength={5}
                 />
               </div>
             </div>
@@ -331,37 +330,6 @@ export const LoginPage: React.FC = () => {
               )}
             </button>
           </form>
-        </div>
-
-        {/* Quick Demo Buttons */}
-        <div className="mt-5 text-center">
-          <p className="text-[11px] font-medium text-slate-400 mb-2">Akun Demo Pengujian Cepat</p>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setUsername('taryadi');
-                setPassword('password123');
-                setUserCaptcha(generatedCaptcha);
-                setErrorMsg(null);
-              }}
-              className="inline-flex items-center justify-center px-3 py-1.5 text-xs text-blue-700 hover:text-blue-900 bg-blue-50/80 hover:bg-blue-100 border border-blue-200/80 rounded-xl font-semibold transition cursor-pointer"
-            >
-              Super Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setUsername('admin');
-                setPassword('password123');
-                setUserCaptcha(generatedCaptcha);
-                setErrorMsg(null);
-              }}
-              className="inline-flex items-center justify-center px-3 py-1.5 text-xs text-indigo-700 hover:text-indigo-900 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200/80 rounded-xl font-semibold transition cursor-pointer"
-            >
-              Admin TU
-            </button>
-          </div>
         </div>
       </div>
     </div>

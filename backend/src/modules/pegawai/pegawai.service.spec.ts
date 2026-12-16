@@ -80,6 +80,15 @@ describe('PegawaiService', () => {
     );
   });
 
+  it('mengabaikan tokenVersion yang dikirim dari body update', async () => {
+    await service.update('peg-04', { nama: 'Nama Baru', tokenVersion: 999 });
+
+    expect(updatePegawai).toHaveBeenCalledWith({
+      where: { id: 'peg-04' },
+      data: { nama: 'Nama Baru' },
+    });
+  });
+
   it('menolak penghapusan pegawai yang masih memiliki tugas aktif SURAT_TERBIT', async () => {
     findManyTasks.mockResolvedValueOnce([
       {

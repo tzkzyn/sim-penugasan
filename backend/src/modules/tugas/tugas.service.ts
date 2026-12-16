@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  type AuditActor,
   isSamePegawaiRef,
   isSafeTaskFileUrl,
   sanitizeTaskPegawaiData,
@@ -140,11 +141,22 @@ const TASK_FILE_URL_FIELDS = [
   'filePerbaikanUrl',
 ] as const;
 
+const MAX_TASK_FILE_URL_LENGTH = 4_500_000;
+
 const validateTaskFileUrls = (data: Record<string, unknown>): void => {
   for (const field of TASK_FILE_URL_FIELDS) {
     const val = data[field];
-    if (typeof val === 'string' && !isSafeTaskFileUrl(val)) {
-      throw new BadRequestException(`Skema URL pada ${field} tidak diizinkan.`);
+    if (typeof val === 'string') {
+      if (val.length > MAX_TASK_FILE_URL_LENGTH) {
+        throw new BadRequestException(
+          `Ukuran berkas pada ${field} melebihi batas maksimal yang diizinkan.`,
+        );
+      }
+      if (!isSafeTaskFileUrl(val)) {
+        throw new BadRequestException(
+          `Skema URL pada ${field} tidak diizinkan.`,
+        );
+      }
     }
   }
 };
@@ -341,6 +353,7 @@ export class TugasService {
   async create(
     data: Record<string, unknown>,
     callerRole?: string,
+    actor?: AuditActor,
   ): Promise<SuratTugasEntity> {
     if (data.status !== undefined && typeof data.status !== 'string') {
       throw new BadRequestException('Status surat tugas tidak valid.');
@@ -357,11 +370,16 @@ export class TugasService {
         'Hanya Admin yang dapat membuat surat tugas berstatus Draft.',
       );
     }
+    const isAdminCreatingExternalSinde =
+      initialStatus === 'SURAT_TERBIT' &&
+      data.isExternalSinde === true &&
+      isAdminCaller(callerRole);
     if (
       initialStatus &&
       APPROVAL_DECISION_STATUSES.has(initialStatus) &&
       callerRole &&
-      !canMakeApprovalDecision(callerRole)
+      !canMakeApprovalDecision(callerRole) &&
+      !isAdminCreatingExternalSinde
     ) {
       throw new ForbiddenException(
         'Hanya Pimpinan (Approval) atau Super Admin yang dapat mengesahkan (SURAT_TERBIT) atau menolak (DITOLAK) surat tugas.',
@@ -391,6 +409,15 @@ export class TugasService {
     });
 
     await this.emitTaskCreatedNotifications(created, callerRole);
+    void this.prisma.auditLog?.record({
+      actorId: actor?.id,
+      actorNama: actor?.nama,
+      actorRole: actor?.role,
+      action: 'TUGAS_CREATED',
+      targetType: 'TUGAS',
+      targetId: created.id,
+      detail: `Membuat surat tugas "${created.nomorSurat || '-'}" (${created.perihal || '-'}) status ${created.status || '-'}.`,
+    });
     return sanitizeTaskPegawaiData(created, callerRole);
   }
 
@@ -517,6 +544,7 @@ export class TugasService {
     data: Record<string, unknown>,
     callerRole?: string,
     viewerId?: string,
+    actor?: AuditActor,
   ): Promise<SuratTugasEntity | null> {
     const existing = await this.prisma.suratTugas.findUnique({
       where: { id },
@@ -696,13 +724,34 @@ export class TugasService {
     });
     if (updated) {
       await this.emitTaskStatusNotifications(currentStatus, updated);
+      const action =
+        nextStatus && nextStatus !== currentStatus
+          ? 'TUGAS_STATUS_CHANGED'
+          : 'TUGAS_UPDATED';
+      const statusDetail =
+        nextStatus && nextStatus !== currentStatus
+          ? `status ${currentStatus || '-'} -> ${nextStatus}`
+          : `status ${currentStatus || '-'}`;
+      void this.prisma.auditLog?.record({
+        actorId: actor?.id,
+        actorNama: actor?.nama,
+        actorRole: actor?.role,
+        action,
+        targetType: 'TUGAS',
+        targetId: updated.id,
+        detail: `Memperbarui surat tugas "${updated.nomorSurat || '-'}" (${updated.perihal || '-'}), ${statusDetail}.`,
+      });
     }
     return updated
       ? sanitizeTaskPegawaiData(updated, callerRole, viewerId)
       : null;
   }
 
-  async delete(id: string, callerRole?: string): Promise<SuratTugasEntity> {
+  async delete(
+    id: string,
+    callerRole?: string,
+    actor?: AuditActor,
+  ): Promise<SuratTugasEntity> {
     const existing = await this.prisma.suratTugas.findUnique({
       where: { id },
     });
@@ -724,6 +773,15 @@ export class TugasService {
     if (!deleted) {
       throw new NotFoundException('Surat tugas tidak ditemukan.');
     }
+    void this.prisma.auditLog?.record({
+      actorId: actor?.id,
+      actorNama: actor?.nama,
+      actorRole: actor?.role,
+      action: 'TUGAS_DELETED',
+      targetType: 'TUGAS',
+      targetId: deleted.id,
+      detail: `Menghapus surat tugas "${deleted.nomorSurat || '-'}" (${deleted.perihal || '-'}).`,
+    });
     return deleted;
   }
 }

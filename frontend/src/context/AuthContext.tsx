@@ -1,6 +1,12 @@
-import React, { createContext, useState, useEffect } from 'react';
+import React, { createContext, useState, useEffect, useRef } from 'react';
 import type { Pegawai, UnitKerjaType } from '@/types';
 import { apiService } from '@/api/apiService';
+import {
+  AUTH_STORAGE_KEY,
+  clearStoredSession,
+  SESSION_EXPIRES_AT_KEY,
+  SESSION_EXPIRED_NOTICE_KEY,
+} from '@/utils/clientSession';
 import { sanitizeCustomAvatar } from '@/utils/formatter';
 
 export interface AuthContextType {
@@ -9,6 +15,7 @@ export interface AuthContextType {
   login: (
     usernameOrNip: string,
     password: string,
+    captcha?: { id: string; answer: string },
   ) => Promise<{ success: boolean; message?: string }>;
   updateCredentials: (data: {
     username: string;
@@ -18,15 +25,12 @@ export interface AuthContextType {
   updateAvatar: (
     fotoAvatar: string,
   ) => Promise<{ success: boolean; message?: string }>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const AUTH_STORAGE_KEY = 'sim_penugasan_user';
-const SESSION_EXPIRES_AT_KEY = 'sim_penugasan_session_expires_at';
-export const SESSION_EXPIRED_NOTICE_KEY = 'sim_session_expired_notice';
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8 jam
 
 const VALID_ROLES = ['SUPER_ADMIN', 'ADMIN'] as const;
@@ -61,6 +65,8 @@ const sanitizeUserSession = (parsed: unknown): Pegawai | null => {
     nip: String(candidate.nip || '-'),
     unitKerja,
     jabatan: String(candidate.jabatan || 'Pegawai'),
+    pangkat: typeof candidate.pangkat === 'string' ? candidate.pangkat : undefined,
+    golongan: typeof candidate.golongan === 'string' ? candidate.golongan : undefined,
     pangkatGolongan: candidate.pangkatGolongan,
     telepon: candidate.telepon,
     email: candidate.email,
@@ -75,44 +81,76 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<Pegawai | null>(() => {
     try {
       const stored = localStorage.getItem(AUTH_STORAGE_KEY);
-      const token = localStorage.getItem('token');
-      if (stored && !token) {
-        localStorage.removeItem(AUTH_STORAGE_KEY);
-        localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
+      if (!stored) return null;
+      const expiresRaw = localStorage.getItem(SESSION_EXPIRES_AT_KEY);
+      const expiresAt = expiresRaw ? Number(expiresRaw) : 0;
+      if (expiresRaw && (!Number.isFinite(expiresAt) || Date.now() > expiresAt)) {
+        clearStoredSession();
+        localStorage.setItem(
+          SESSION_EXPIRED_NOTICE_KEY,
+          'Sesi Anda telah berakhir (lebih dari 8 jam). Silakan masuk kembali.',
+        );
         return null;
       }
-      if (stored) {
-        const expiresRaw = localStorage.getItem(SESSION_EXPIRES_AT_KEY);
-        const expiresAt = expiresRaw ? Number(expiresRaw) : 0;
-        if (expiresRaw && (!Number.isFinite(expiresAt) || Date.now() > expiresAt)) {
-          localStorage.removeItem('token');
-          localStorage.removeItem(AUTH_STORAGE_KEY);
-          localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
-          localStorage.setItem(
-            SESSION_EXPIRED_NOTICE_KEY,
-            'Sesi Anda telah berakhir (lebih dari 8 jam). Silakan masuk kembali.',
-          );
-          return null;
+      const parsed: unknown = JSON.parse(stored);
+      const sanitized = sanitizeUserSession(parsed);
+      if (sanitized) {
+        if (!expiresRaw) {
+          localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_DURATION_MS));
         }
-        const parsed: unknown = JSON.parse(stored);
-        const sanitized = sanitizeUserSession(parsed);
-        if (sanitized) {
-          if (!expiresRaw) {
-            localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_DURATION_MS));
-          }
-          return sanitized;
-        }
-        localStorage.removeItem(AUTH_STORAGE_KEY);
+        return sanitized;
       }
+      localStorage.removeItem(AUTH_STORAGE_KEY);
     } catch {
       // ignore invalid storage
     }
     return null;
   });
+  const initialUserRef = useRef(user);
 
   const isAuthenticated = !!user;
 
-  const login: AuthContextType['login'] = async (usernameOrNip, password) => {
+  useEffect(() => {
+    if (!initialUserRef.current) return;
+    let cancelled = false;
+    void (async () => {
+      const res = await apiService.me();
+      if (cancelled) return;
+      if (res.success) {
+        const sanitized = sanitizeUserSession(res.data.user);
+        if (sanitized) {
+          setUser((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  id: sanitized.id,
+                  nama: sanitized.nama,
+                  role: sanitized.role,
+                  username: sanitized.username,
+                }
+              : sanitized,
+          );
+        } else {
+          clearStoredSession();
+          setUser(null);
+        }
+        return;
+      }
+      if (!res.fallback && res.status === 401) {
+        clearStoredSession();
+        setUser(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const login: AuthContextType['login'] = async (
+    usernameOrNip,
+    password,
+    captcha,
+  ) => {
     const cleanInput = usernameOrNip.trim();
     if (!cleanInput) {
       return { success: false, message: 'Username / NIP wajib diisi.' };
@@ -121,15 +159,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return { success: false, message: 'Password wajib diisi.' };
     }
 
-    const apiRes = await apiService.login(cleanInput, password);
-    if (apiRes.success && apiRes.data?.token && apiRes.data?.user) {
+    const apiRes = await apiService.login(cleanInput, password, captcha);
+    if (apiRes.success && apiRes.data?.user) {
       const safePegawai: Pegawai = {
         ...apiRes.data.user,
-        fotoAvatar: resolveAvatar(apiRes.data.user.fotoAvatar),
       };
       delete safePegawai.password;
       setUser(safePegawai);
-      localStorage.setItem('token', apiRes.data.token);
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(safePegawai));
       localStorage.setItem(SESSION_EXPIRES_AT_KEY, String(Date.now() + SESSION_DURATION_MS));
       localStorage.removeItem(SESSION_EXPIRED_NOTICE_KEY);
@@ -157,8 +193,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const trimmedUsername = username.trim();
     if (!trimmedUsername) return { success: false, message: 'Username wajib diisi.' };
     if (!currentPassword) return { success: false, message: 'Password lama wajib diisi.' };
-    if (!newPassword || newPassword.length < 6) {
-      return { success: false, message: 'Password baru minimal 6 karakter.' };
+    if (!newPassword || newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      return {
+        success: false,
+        message: 'Password baru minimal 8 karakter dan harus mengandung kombinasi huruf dan angka.',
+      };
     }
 
     const res = await apiService.changeCredentials({
@@ -214,11 +253,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   };
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
+  const logout = async () => {
+    try {
+      await apiService.logout();
+    } finally {
+      setUser(null);
+      clearStoredSession();
+    }
   };
 
   useEffect(() => {
@@ -233,9 +274,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             'Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.',
           );
           setUser(null);
-          localStorage.removeItem('token');
-          localStorage.removeItem(AUTH_STORAGE_KEY);
-          localStorage.removeItem(SESSION_EXPIRES_AT_KEY);
+          clearStoredSession();
         }
       } catch {
         // ignore

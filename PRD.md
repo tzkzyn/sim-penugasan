@@ -1,23 +1,21 @@
 # Product Requirements Document (PRD)
-## SIM-Penugasan (Sistem Informasi Manajemen Penugasan & Presensi Pegawai)
+## SIM-Penugasan (Sistem Informasi Manajemen & Monitoring Penugasan Pegawai)
 
 ---
 
 ### 1. Latar Belakang & Masalah
-Dalam instansi pemerintah daerah, proses koordinasi penugasan dinas luar pegawai sering kali menghadapi kendala efisiensi, akuntabilitas, dan keterpaduan data:
-1. **Pengajuan Penugasan Masih Manual / Terpisah**: Draf tugas dan nota dinas masih disusun lewat dokumen terpisah, memperlambat proses persetujuan (*approval*).
-2. **Ketiadaan Pemantauan Spasial Real-Time**: Sulit bagi pimpinan untuk memantau sebaran lokasi dan beban penugasan pegawai di lapangan secara geografis.
-3. **Keterlambatan Penerbitan Naskah Resmi**: Pencetakan Surat Perintah Tugas (SPT) resmi sering memakan waktu karena format surat tidak otomatis terhubung ke sistem kepegawaian.
-4. **Disiplin & Validasi Presensi**: Diperlukan pencatatan absensi yang terintegrasi langsung dengan status dinas luar, keterlambatan, serta izin/cuti pegawai.
+Dalam operasional instansi, penerbitan surat dinas resmi dilakukan melalui sistem persuratan kementerian (**SINDE**). Namun sistem persuratan tersebut belum menyediakan pemantauan beban kerja dan deteksi bentrokan jadwal pegawai sebelum surat diterbitkan. Oleh karena itu dibutuhkan aplikasi pendukung untuk:
+1. **Monitoring Beban & Bentrokan Jadwal Pegawai**: Memastikan pegawai tidak menerima penugasan ganda pada tanggal dan jam yang bentrok sebelum surat tugas dibuat di SINDE.
+2. **Pencatatan Penugasan Manual & Arsip Terpusat**: Mencatat penugasan pegawai beserta berkas surat yang sudah diterbitkan oleh SINDE agar terdokumentasi rapi per pegawai.
+3. **Pemantauan Spasial**: Memvisualisasikan sebaran lokasi penugasan pegawai di seluruh wilayah Indonesia secara interaktif.
 
 ---
 
 ### 2. Tujuan Produk (*Product Goals*)
-1. Menyediakan platform terpadu untuk pengajuan, verifikasi, dan penerbitan Surat Perintah Tugas (SPT) secara digital.
-2. Memfasilitasi alur persetujuan (*Approval Workflow*) bertingkat secara transparan dan *real-time*.
-3. Menyajikan visualisasi pemetaan sebaran penugasan berbasis GIS (Leaflet) untuk pemerataan beban tugas pegawai.
-4. Mengintegrasikan pencatatan presensi kehadiran dan pengajuan izin/cuti dalam satu ekosistem kepegawaian.
-5. Mendukung pencetakan naskah dinas resmi SPT standar pemerintah secara instan di peramban web (*native browser print*).
+1. Menyediakan fitur **Cek Jadwal Pegawai** dan **Deteksi Bentrokan Otomatis** berdasarkan nama/NIP dan rentang tanggal sebelum penugasan dicatat.
+2. Menyediakan formulir **Input Penugasan Manual** (termasuk unggah berkas surat dari SINDE) yang langsung masuk ke **Rekap Penugasan**, **Arsip & Rekap Tugas**, **Pemetaan**, dan **Dashboard**.
+3. Menyediakan pengelolaan **Data Pegawai** yang ringkas (**Nama**, **NIP**, **Golongan**, **Pangkat**, **Jabatan**) lengkap dengan **Import Massal dari Excel (`.xls`, `.xlsx`, `.csv`)** langsung ke database PostgreSQL.
+4. Memisahkan manajemen **Data Pegawai** dari manajemen **Kelola Akun** (pemilihan pegawai untuk diberikan akses login `ADMIN` atau `SUPER_ADMIN`, ubah role, reset password, dan pencabutan akses).
 
 ---
 
@@ -25,38 +23,25 @@ Dalam instansi pemerintah daerah, proses koordinasi penugasan dinas luar pegawai
 
 | Peran (Role) | Tanggung Jawab Utama | Akses Halaman |
 | :--- | :--- | :--- |
-| **Super Admin** | Manajemen penuh master data, manajemen akun pengguna, reset password, POKJA, unit kerja, dan konfigurasi sistem. | `/super-admin/*` |
-| **Admin Unit** | Pembuatan dan penjadwalan tugas dinas pegawai, monitoring progres tugas, dan verifikasi upload laporan pelaksanaan tugas. | `/admin/*` |
-| **Approval (Pimpinan)** | Menelaah usulan tugas dari subbagian, menyetujui (*ACC*) atau menolak (*Reject*) ajuan tugas dinas, dan melihat riwayat keputusan. | `/approval/*` |
-| **User (Pegawai)** | Mengajukan draf tugas baru, menyusun naskah usulan di web, memantau progres tugas dinas, presensi harian, dan pengajuan izin/cuti. | `/user/*` |
+| **Super Admin** | Monitoring keseluruhan (Dashboard, Rekap Penugasan, Arsip, Pemetaan), manajemen penuh Data Pegawai (+ Import Excel), Kelola Akun (`ADMIN`/`SUPER_ADMIN`), dan Data POKJA. | `/super-admin/*` |
+| **Admin** | Operasional monitoring penugasan: Dashboard, Rekap Penugasan (+ Input Penugasan Manual), Arsip & Rekap Tugas (+ unggah laporan), melihat Data Pegawai, dan Pemetaan. | `/admin/*` |
+
+*(Catatan: Entri pegawai biasa di Data Pegawai memiliki role `PEGAWAI` sebagai data master pelaksana tugas tanpa akses login web.)*
 
 ---
 
 ### 4. Lingkup Fitur Utama (*Scope of Features*)
 
-#### A. Modul Penugasan & Approval
-* **Pengajuan Draf Tugas**: Penginputan perihal, pemilihan pegawai pelaksana lintas-unit, rentang tanggal dinas, pemilihan domisili (Provinsi/Kabupaten/Kota), dan koordinat GPS.
-* **Editor Naskah Dokumen Langsung di Web**: Penyusunan isi surat tugas atau nota usulan langsung di web browser dengan template instansi otomatis.
-* **Alur Persetujuan 4 Tahap**:
-  1. `DRAFT`: Tugas baru diajukan pegawai/admin.
-  2. `VERIFIKASI_SUBBAGIAN`: Telaah kelengkapan administrasi oleh kepala subbagian.
-  3. `PERSETUJUAN_PIMPINAN`: Keputusan persetujuan oleh Kepala Dinas / Pejabat Penyetuju.
-  4. `SURAT_TERBIT`: Penomoran otomatis dan penerbitan SPT resmi.
-* **Pencetakan SPT Standar Resmi**: Template naskah dinas berstandar Pemda DIY Diskominfo lengkap dengan Kop Surat resmi, dasar hukum, tabel pegawai, waktu/lokasi, barcode/QR verifikasi digital, dan tanda tangan pejabat.
+#### A. Modul Monitoring & Input Penugasan
+* **Cek Jadwal & Bentrokan**: Pencarian nama/NIP pegawai dan rentang tanggal untuk melihat status tersedia/bentrok beserta riwayat jadwal penugasannya.
+* **Input Penugasan Manual (Admin)**: Memilih satu atau lebih pegawai, mengisi kegiatan, unit kerja/POKJA, rentang tanggal & jam, domisili + lokasi spesifik, pembiayaan, serta mengunggah berkas surat dari SINDE; langsung tersimpan sebagai `SURAT_TERBIT`.
+* **Rekap Penugasan Pegawai**: Grafik peringkat beban tugas pegawai, ringkasan per unit kerja & per jabatan, rincian penugasan per pegawai, serta ekspor ringkasan.
+* **Arsip & Rekap Tugas**: Folder arsip per pegawai dan daftar semua penugasan terbit, detail penugasan, serta unggah/lihat laporan pelaksanaan tugas.
 
-#### B. Modul Presensi & Izin/Cuti
-* **Presensi Harian**: Pencatatan status *Hadir*, *Terlambat*, *Izin*, *Sakit*, dan *Alfa* beserta estimasi tunjangan kinerja (tukin).
-* **Indikator Perhatian Khusus**: Penanda visual merah menyala untuk status yang membutuhkan konfirmasi atasan (`TERLAMBAT`, `ALFA`, dan tugas `DITOLAK`).
-* **Pengajuan Izin & Cuti**: Formulir pengajuan cuti tahunan, sakit, atau alasan penting lengkap dengan pelacak sisa kuota cuti.
+#### B. Modul Kepegawaian & Akun
+* **Data Pegawai**: Menyimpan dan mengelola data pegawai (**Nama**, **NIP**, **Golongan**, **Pangkat**, **Jabatan**), termasuk **Import Massal Excel (`.xls`, `.xlsx`, `.csv`)** dengan preview validasi baris sebelum masuk ke database.
+* **Kelola Akun (Super Admin)**: Memilih pegawai dari Data Pegawai untuk diberikan akses akun (`ADMIN` / `SUPER_ADMIN`), mengubah role (mendukung pergantian Super Admin selama minimal 1 Super Admin aktif), mereset password, dan mencabut akses login tanpa menghapus data pegawai.
+* **Data POKJA**: Pengelolaan master unit kerja / POKJA.
 
-#### C. Modul Geospasial & Monitoring
-* **Pemetaan Interaktif Leaflet**: Pin lokasi dinas interaktif yang mencerminkan tugas berstatus aktif dan surat terbit.
-* **Filter Multifaktor**: Filter sebaran berdasarkan unit kerja (RBI, Fastingkom, Kepeg, PM), status penugasan, dan rentang periode dinas.
-
----
-
-### 5. Batasan Sistem (*System Constraints*)
-1. Menjaga kode tetap bersih, modular, dan mematuhi batasan dependensi (tidak menambahkan pustaka eksternal sembarangan).
-2. Kompatibilitas cetak format A4 portrait murni menggunakan `@media print` CSS tanpa pustaka konversi PDF berat di sisi klien.
-3. Proteksi rute navigasi menggunakan `ProtectedRoute` agar hak akses antar-peran tidak bocor.
-
+#### C. Modul Geospasial
+* **Pemetaan Interaktif Leaflet**: Pin lokasi penugasan dengan filter semua data, per unit kerja, atau per individu pegawai.
